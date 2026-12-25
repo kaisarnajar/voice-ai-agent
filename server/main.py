@@ -1,5 +1,6 @@
 """The voice server. The page itself is the Next.js app in web/."""
 
+import asyncio
 import logging
 from dataclasses import dataclass
 
@@ -13,6 +14,8 @@ from server.messages import (
 )
 
 app = FastAPI(title="Voice AI Agent")
+
+STATS_INTERVAL = 1.0  # seconds between two stats messages
 
 # Uvicorn runs our server. Using its logger shows our lines in the same terminal.
 logger = logging.getLogger("uvicorn.error")
@@ -40,6 +43,8 @@ async def voice_connection(ws: WebSocket) -> None:
     """One open connection to one browser."""
     await ws.accept()
     received = ReceivedAudio()
+    # The timer runs on its own, next to the loop below that waits for messages.
+    stats_timer = asyncio.create_task(send_stats(ws, received))
     try:
         while True:
             message = await ws.receive()
@@ -48,7 +53,21 @@ async def voice_connection(ws: WebSocket) -> None:
             await handle_message(ws, message, received)
     except WebSocketDisconnect:
         pass  # the browser left while we were sending
+    finally:
+        stats_timer.cancel()
     logger.info("Audio received: %d frames, %d bytes", received.frames, received.bytes)
+
+
+async def send_stats(ws: WebSocket, received: ReceivedAudio) -> None:
+    """Tell the page again and again how much sound has arrived so far."""
+    try:
+        while True:
+            await asyncio.sleep(STATS_INTERVAL)
+            await ws.send_json(
+                {"type": "stats", "frames": received.frames, "bytes": received.bytes}
+            )
+    except WebSocketDisconnect:
+        pass  # the browser left while we were sending
 
 
 async def handle_message(ws: WebSocket, message: dict, received: ReceivedAudio) -> None:
