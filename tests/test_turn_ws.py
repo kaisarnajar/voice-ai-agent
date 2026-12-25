@@ -25,11 +25,14 @@ def test_a_turn_sends_the_text_the_sound_and_the_times():
         talk(ws)
         assert ws.receive_json() == {"type": "question", "text": "Hello?"}
         assert ws.receive_json() == {"type": "sentence", "text": "Answer to: Hello?"}
-        assert ws.receive_json() == {"type": "audio_start", "sample_rate": 24000}
+        start = ws.receive_json()
+        assert start["type"] == "audio_start"
+        assert start["sample_rate"] == 24000
+        assert "first_audio" in start["marks"]
         assert ws.receive_bytes() == b"Answer to: Hello?"
         done = ws.receive_json()
         assert done["type"] == "turn_done"
-        assert "first_audio" in done["marks"]
+        assert "tts_done" in done["marks"]
 
 
 @pytest.mark.parametrize(

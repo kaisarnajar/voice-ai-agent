@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { formatSeconds, type Turn } from "@/lib/turns";
+import { TimingChart } from "@/components/TimingChart";
+import type { Turn } from "@/lib/turns";
 
 /** Everything said so far, with the newest turn at the bottom. */
 export function Turns({ turns }: { turns: Turn[] }) {
@@ -9,6 +10,9 @@ export function Turns({ turns }: { turns: Turn[] }) {
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [turns]);
+
+  const waits = turns.map((turn) => turn.marks?.first_audio ?? 0);
+  const slowest = Math.max(...waits);
 
   return (
     <ol ref={list} className="turn-list">
@@ -25,11 +29,7 @@ export function Turns({ turns }: { turns: Turn[] }) {
               <p>{turn.answer}</p>
             </div>
           )}
-          {turn.marks && (
-            <p className="timing">
-              Ready in {formatSeconds(turn.marks.first_audio)}
-            </p>
-          )}
+          {turn.marks && <TimingChart marks={turn.marks} slowest={slowest} />}
         </li>
       ))}
     </ol>

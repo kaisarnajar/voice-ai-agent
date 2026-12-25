@@ -5,7 +5,22 @@ import {
   addSentence,
   addTurn,
   formatSeconds,
+  getSteps,
 } from "../src/lib/turns.ts";
+
+const MARKS = {
+  stt_done: 500,
+  first_words: 1100,
+  first_sentence: 1300,
+  first_audio: 1700,
+};
+
+test("each step is the time between two marks", () => {
+  assert.deepEqual(
+    getSteps(MARKS).map((step) => step.milliseconds),
+    [500, 600, 200, 400],
+  );
+});
 
 test("times are easy to read", () => {
   assert.equal(formatSeconds(1376), "1.4 s");
@@ -17,7 +32,7 @@ test("the answer grows and the times go to the newest turn", () => {
   let turns = addTurn(first, "Two?");
   turns = addSentence(turns, "2.");
   turns = addSentence(turns, "Is that right?");
-  turns = addMarks(turns, { first_audio: 900 });
+  turns = addMarks(turns, MARKS);
 
   assert.deepEqual(turns, [
     { id: 0, question: "One?", answer: "1.", marks: null },
@@ -25,7 +40,7 @@ test("the answer grows and the times go to the newest turn", () => {
       id: 1,
       question: "Two?",
       answer: "2. Is that right?",
-      marks: { first_audio: 900 },
+      marks: MARKS,
     },
   ]);
   assert.equal(first.length, 1); // the old list did not change

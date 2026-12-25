@@ -8,6 +8,7 @@ import pytest
 from server.errors import ServiceError
 
 AUDIO = bytes(640)
+TIMES_UNTIL_SOUND = ["stt_done", "first_words", "first_sentence", "first_audio"]
 
 
 def read_traces(conversation):
@@ -28,8 +29,16 @@ async def test_a_turn_gives_text_sound_and_times(conversation, page):
     [saved] = read_traces(conversation)
     assert saved["turn_id"] == 1
     assert saved["status"] == "done"
-    assert set(saved["marks"]) == {"stt_done", "llm_done", "first_audio", "tts_done"}
+    assert set(saved["marks"]) == {*TIMES_UNTIL_SOUND, "llm_done", "tts_done"}
     assert saved["marks"] == trace.marks
+
+
+@pytest.mark.asyncio
+async def test_the_page_gets_the_times_with_the_first_sound(conversation, page):
+    await conversation.run_turn(AUDIO, page)
+
+    times = [page.marks[name] for name in TIMES_UNTIL_SOUND]
+    assert times == sorted(times)
 
 
 @pytest.mark.asyncio

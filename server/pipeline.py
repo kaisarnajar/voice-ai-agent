@@ -85,6 +85,7 @@ class Turn:
         splitter = SentenceSplitter()
         try:
             async for piece in self.services.language_model.stream_reply(messages):
+                self.trace.mark_first("first_words")
                 for sentence in splitter.add(piece):
                     await self.hand_over(sentence)
             last_sentence = splitter.finish()
@@ -94,11 +95,13 @@ class Turn:
         if last_sentence:
             await self.hand_over(last_sentence)
         if not self.answer:
+            self.trace.mark_first("first_words")  # Claude may have sent nothing
             await self.hand_over(APOLOGY)
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
 
     async def hand_over(self, sentence: str) -> None:
+        self.trace.mark_first("first_sentence")
         self.answer.append(sentence)
         await self.page.show_sentence(sentence)
         await self.sentences.put(sentence)
@@ -126,7 +129,7 @@ class Turn:
             if not has_sound:
                 has_sound = True
                 self.trace.mark("first_audio")
-                await self.page.start_sound()
+                await self.page.start_sound(self.trace.marks)
             await self.page.play(piece)
 
         if not has_sound:

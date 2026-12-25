@@ -16,9 +16,11 @@ class Page:
         """Add one sentence to the answer on the page."""
         await self.ws.send_json({"type": "sentence", "text": text})
 
-    async def start_sound(self) -> None:
-        """Say that pieces of sound will follow."""
-        await self.ws.send_json({"type": "audio_start", "sample_rate": TTS_RATE})
+    async def start_sound(self, marks: dict[str, int]) -> None:
+        """Say that pieces of sound will follow, and how long each step took."""
+        await self.ws.send_json(
+            {"type": "audio_start", "sample_rate": TTS_RATE, "marks": marks}
+        )
 
     async def play(self, piece: bytes) -> None:
         await self.ws.send_bytes(piece)

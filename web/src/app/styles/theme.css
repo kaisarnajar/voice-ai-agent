@@ -12,4 +12,9 @@
   --ink: #12272c;
   --ink-soft: #4a6166;
   --paper-raised: #fbfdfc;
+  /* The four steps in the timing chart. */
+  --step-speech: #0087a3;
+  --step-words: #c96f12;
+  --step-sentence: #b03a6e;
+  --step-voice: #5b6fc9;
 }

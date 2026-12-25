@@ -30,6 +30,17 @@ def test_marks_count_from_the_start_of_the_turn():
     assert trace.marks == {"stt_done": 250, "llm_done": 1750}
 
 
+def test_mark_first_keeps_the_first_time():
+    clock = FakeClock()
+    trace = Trace(turn_id=1, clock=clock)
+    clock.wait(1)
+    trace.mark_first("first_words")
+    clock.wait(1)
+    trace.mark_first("first_words")
+
+    assert trace.marks == {"first_words": 1000}
+
+
 def test_duration_is_the_time_between_two_marks():
     clock = FakeClock()
     trace = Trace(turn_id=1, clock=clock)

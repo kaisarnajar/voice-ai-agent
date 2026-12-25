@@ -27,6 +27,11 @@ class Trace:
         seconds = self.clock() - self.started_at
         self.marks[name] = round(seconds * 1000)
 
+    def mark_first(self, name: str) -> None:
+        """Like mark, but only the first time counts."""
+        if name not in self.marks:
+            self.mark(name)
+
     def duration(self, first: str, second: str) -> int:
         """How many milliseconds passed between two marks?"""
         return self.marks[second] - self.marks[first]

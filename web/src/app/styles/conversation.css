@@ -81,3 +81,72 @@
   color: var(--ink-soft);
   font-size: 0.8125rem;
 }
+
+.timing-total {
+  margin-bottom: 0.35rem;
+}
+
+.timing-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.5rem;
+}
+
+.timing-step {
+  flex-basis: 0;
+  background: var(--step-color);
+}
+
+.timing-step:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.timing-step:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+/* The bar and the list use the same four colors, in the same order. */
+.timing-step:nth-child(1),
+.timing-label:nth-child(1) {
+  --step-color: var(--step-speech);
+}
+
+.timing-step:nth-child(2),
+.timing-label:nth-child(2) {
+  --step-color: var(--step-words);
+}
+
+.timing-step:nth-child(3),
+.timing-label:nth-child(3) {
+  --step-color: var(--step-sentence);
+}
+
+.timing-step:nth-child(4),
+.timing-label:nth-child(4) {
+  --step-color: var(--step-voice);
+}
+
+.timing-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timing-label::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  background: var(--step-color);
+}
+
+.timing-label strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

@@ -36,5 +36,7 @@ async def test_the_answer_ends_well(
     spoken = [event[1].decode() for event in page.events if event[0] == "play"]
     assert " ".join(shown) == answer
     assert spoken == shown
+    # The timing bar needs these, also when Claude sent nothing.
+    assert {"first_words", "first_sentence", "first_audio"} <= page.marks.keys()
     # The next request to the language model needs a text that is not empty.
     assert conversation.messages[-1] == {"role": "assistant", "content": answer}

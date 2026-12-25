@@ -33,10 +33,10 @@ export function useVoiceAgent() {
     }
     if (message.type === "audio_start") {
       speaker.current?.start(message.sample_rate, () => setTurnState("idle"));
+      setTurns((turns) => addMarks(turns, message.marks));
     }
     if (message.type === "turn_done") {
       speaker.current?.finish();
-      setTurns((turns) => addMarks(turns, message.marks));
     }
     if (message.type === "turn_failed") {
       if (isTalking.current) return; // the user has already moved on
