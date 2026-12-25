@@ -19,7 +19,7 @@ export const STATUS_INFO: Record<Status, StatusInfo> = {
   connected: {
     label: "Connected",
     title: "Hello there.",
-    text: "The voice server is ready. Talking is not available yet.",
+    text: "Press Start and allow your microphone.",
     canRetry: false,
   },
   offline: {
