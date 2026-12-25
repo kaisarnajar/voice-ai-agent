@@ -4,6 +4,7 @@ import asyncio
 from pathlib import Path
 
 from server.errors import ServiceError
+from server.llm import AnswerCutOff
 from server.page import Page
 from server.sentences import SentenceSplitter
 from server.services import Services
@@ -11,6 +12,7 @@ from server.trace import TRACE_FILE, Trace
 from server.tts import SpeechStream
 
 NOTHING_HEARD = "We did not hear anything. Please try again."
+APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
 NO_MORE_SENTENCES = None  # the last thing in the queue
 
 
@@ -53,6 +55,7 @@ class Turn:
         self.trace = trace
         # The writer puts sentences in, and the speaker takes them out.
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
+        self.answer: list[str] = []  # every sentence so far
 
     async def run(self, audio: bytes, earlier_messages: list[dict]) -> list[dict]:
         """Returns what the user and the agent said."""
@@ -62,10 +65,10 @@ class Turn:
 
         # Both run at the same time. If one fails, the other one stops too.
         async with asyncio.TaskGroup() as tasks:
-            writing = tasks.create_task(self.write([*earlier_messages, user_message]))
+            tasks.create_task(self.write([*earlier_messages, user_message]))
             tasks.create_task(self.speak())
 
-        agent_message = {"role": "assistant", "content": writing.result()}
+        agent_message = {"role": "assistant", "content": " ".join(self.answer)}
         return [user_message, agent_message]
 
     async def understand(self, audio: bytes) -> str:
@@ -77,23 +80,26 @@ class Turn:
             raise ServiceError(NOTHING_HEARD)
         return question
 
-    async def write(self, messages: list[dict]) -> str:
+    async def write(self, messages: list[dict]) -> None:
         """Write the answer, and hand over each sentence when it is complete."""
         splitter = SentenceSplitter()
-        answer = ""
-        async for piece in self.services.language_model.stream_reply(messages):
-            answer += piece
-            for sentence in splitter.add(piece):
-                await self.hand_over(sentence)
+        try:
+            async for piece in self.services.language_model.stream_reply(messages):
+                for sentence in splitter.add(piece):
+                    await self.hand_over(sentence)
+            last_sentence = splitter.finish()
+        except AnswerCutOff:
+            last_sentence = ""  # it stops in the middle, so we leave it out
 
-        last_sentence = splitter.finish()
         if last_sentence:
             await self.hand_over(last_sentence)
+        if not self.answer:
+            await self.hand_over(APOLOGY)
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
-        return answer.strip()
 
     async def hand_over(self, sentence: str) -> None:
+        self.answer.append(sentence)
         await self.page.show_sentence(sentence)
         await self.sentences.put(sentence)
 

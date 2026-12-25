@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 import pytest
 
 from server.main import app
+from server.pipeline import Conversation
 from server.services import Services
 
 
@@ -58,6 +59,27 @@ class StandIn:
             self.is_speech_open = False
 
 
+class StandInPage:
+    """Remembers everything that the page gets, in order."""
+
+    def __init__(self):
+        self.events = []
+        self.has_sound = asyncio.Event()
+
+    async def show_question(self, text):
+        self.events.append(("question", text))
+
+    async def show_sentence(self, text):
+        self.events.append(("sentence", text))
+
+    async def start_sound(self):
+        self.events.append(("start_sound",))
+
+    async def play(self, piece):
+        self.events.append(("play", piece))
+        self.has_sound.set()
+
+
 @pytest.fixture
 def stand_in():
     return StandIn()
@@ -66,6 +88,16 @@ def stand_in():
 @pytest.fixture
 def services(stand_in):
     return Services(stand_in, stand_in, stand_in)
+
+
+@pytest.fixture
+def page():
+    return StandInPage()
+
+
+@pytest.fixture
+def conversation(services, tmp_path):
+    return Conversation(services, tmp_path / "traces.jsonl")
 
 
 @pytest.fixture(autouse=True)

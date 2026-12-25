@@ -15,6 +15,10 @@ STOPPED_EARLY = "The AI model stopped in the middle of its answer."
 logger = logging.getLogger("uvicorn.error")
 
 
+class AnswerCutOff(Exception):
+    """The answer reached MAX_TOKENS, so its last sentence is not complete."""
+
+
 def create_client(api_key: str) -> anthropic.AsyncAnthropic:
     # One retry only: the user is waiting for the answer.
     return anthropic.AsyncAnthropic(api_key=api_key, timeout=TIMEOUT, max_retries=1)
@@ -26,8 +30,11 @@ class ClaudeLanguageModel:
         self.client = client  # tests pass one that never uses the internet
 
     async def stream_reply(self, messages: list[dict]) -> AsyncIterator[str]:
-        """Write the answer, and hand over each piece of text when it arrives."""
-        has_text = False
+        """Write the answer, and hand over each piece of text when it arrives.
+
+        The answer may be empty. At the end, it raises AnswerCutOff if the answer
+        was too long.
+        """
         try:
             async with self.client.messages.stream(
                 model=self.model,
@@ -38,24 +45,22 @@ class ClaudeLanguageModel:
             ) as stream:
                 # text_stream skips the model's thinking.
                 async for piece in stream.text_stream:
-                    if piece.strip():
-                        has_text = True
                     yield piece
                 message = await stream.get_final_message()
         except anthropic.APIError as error:
             raise explain_error(error) from None
 
-        check_ending(message.stop_reason, has_text)
+        check_ending(message.stop_reason)
 
 
-def check_ending(stop_reason: str | None, has_text: bool) -> None:
+def check_ending(stop_reason: str | None) -> None:
     """Did the answer end in a normal way?"""
     if stop_reason is None:  # the connection closed too early
         raise ServiceError(STOPPED_EARLY)
     if stop_reason == "refusal":
         raise ServiceError("The AI model did not want to answer this.")
-    if not has_text:
-        raise ServiceError("The AI model gave an empty answer.")
+    if stop_reason == "max_tokens":
+        raise AnswerCutOff
 
 
 def explain_error(error: anthropic.APIError) -> ServiceError:

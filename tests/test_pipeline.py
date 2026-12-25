@@ -6,40 +6,8 @@ import json
 import pytest
 
 from server.errors import ServiceError
-from server.pipeline import Conversation
 
 AUDIO = bytes(640)
-
-
-class StandInPage:
-    """Remembers everything that the page gets, in order."""
-
-    def __init__(self):
-        self.events = []
-        self.has_sound = asyncio.Event()
-
-    async def show_question(self, text):
-        self.events.append(("question", text))
-
-    async def show_sentence(self, text):
-        self.events.append(("sentence", text))
-
-    async def start_sound(self):
-        self.events.append(("start_sound",))
-
-    async def play(self, piece):
-        self.events.append(("play", piece))
-        self.has_sound.set()
-
-
-@pytest.fixture
-def page():
-    return StandInPage()
-
-
-@pytest.fixture
-def conversation(services, tmp_path):
-    return Conversation(services, tmp_path / "traces.jsonl")
 
 
 def read_traces(conversation):

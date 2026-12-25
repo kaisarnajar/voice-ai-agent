@@ -8,7 +8,7 @@ import httpx2
 import pytest
 
 from server.errors import ServiceError
-from server.llm import ClaudeLanguageModel
+from server.llm import AnswerCutOff, ClaudeLanguageModel
 from server.prompts import VOICE_PROMPT
 
 QUESTION = [{"role": "user", "content": "What is the capital of France?"}]
@@ -138,14 +138,24 @@ async def test_the_first_piece_does_not_wait_for_the_last():
 
 
 @pytest.mark.asyncio
+async def test_an_empty_answer_is_not_an_error():
+    assert await ask(lambda request: stream(make_start(), make_end())) == []
+
+
+@pytest.mark.asyncio
+async def test_an_answer_that_is_too_long_is_reported():
+    recorded = stream(make_start(), make_text("One. Tw"), make_end("max_tokens"))
+    with pytest.raises(AnswerCutOff):
+        await ask(lambda request: recorded)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("response", "error"),
     [
         (httpx2.Response(401), "Check ANTHROPIC_API_KEY"),
         (httpx2.Response(400), "error 400"),
         (httpx2.Response(529), "error 529"),
-        (stream(make_start(), make_end()), "empty answer"),
-        (stream(make_start(), make_text(" "), make_end()), "empty answer"),
         (stream(make_start(), make_end("refusal")), "did not want to answer"),
         (stream(make_start(), make_text("Par")), "in the middle"),
         (
