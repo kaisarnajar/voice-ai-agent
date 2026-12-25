@@ -5,7 +5,10 @@ type MicrophoneProblem = {
   text: string;
 };
 
-/** Browsers give each problem a fixed name. We turn it into clear words. */
+/**
+ * Browsers give each problem a fixed name. We turn it into clear words.
+ * "MicrophoneLost" is our own name, for a microphone that stops while in use.
+ */
 export function explainMicrophoneError(errorName: string): MicrophoneProblem {
   if (errorName === "NotFoundError") {
     return {
@@ -23,6 +26,12 @@ export function explainMicrophoneError(errorName: string): MicrophoneProblem {
     return {
       title: "Mic is busy.",
       text: "Another app may be using the microphone. Close that app, then try again.",
+    };
+  }
+  if (errorName === "MicrophoneLost") {
+    return {
+      title: "Microphone lost.",
+      text: "It was unplugged or turned off. Connect it, then try again.",
     };
   }
   return {

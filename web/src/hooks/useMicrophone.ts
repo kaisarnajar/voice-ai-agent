@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from "react";
+import { Microphone } from "@/lib/capture";
+
+type MicrophoneState = "off" | "starting" | "on" | "failed";
+
+/** Turns the microphone on, and off again when nobody is listening. */
+export function useMicrophone(
+  isConnected: boolean,
+  onFrame: (frame: Int16Array<ArrayBuffer>) => void,
+) {
+  const [state, setState] = useState<MicrophoneState>("off");
+  const [errorName, setErrorName] = useState("");
+  const currentMicrophone = useRef<Microphone | null>(null);
+
+  // React runs the inner function when the connection ends or the page closes.
+  useEffect(() => {
+    if (!isConnected) return;
+
+    return () => {
+      currentMicrophone.current?.stop();
+      setState("off");
+    };
+  }, [isConnected]);
+
+  async function start() {
+    const microphone = new Microphone();
+    currentMicrophone.current = microphone;
+    setState("starting");
+
+    function fail(name: string) {
+      microphone.stop();
+      setErrorName(name);
+      setState("failed");
+    }
+
+    try {
+      await microphone.start({
+        onFrame,
+        onLost: () => fail("MicrophoneLost"),
+      });
+      if (!microphone.isStopped) setState("on");
+    } catch (error) {
+      console.warn("The microphone did not start:", error);
+      if (!microphone.isStopped) {
+        fail(error instanceof Error ? error.name : "");
+      }
+    }
+  }
+
+  return { state, errorName, start };
+}

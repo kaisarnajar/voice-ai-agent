@@ -6,6 +6,7 @@ test("each microphone problem has its own message", () => {
   assert.equal(explainMicrophoneError("NotFoundError").title, "No microphone.");
   assert.equal(explainMicrophoneError("NotAllowedError").title, "Mic is blocked.");
   assert.equal(explainMicrophoneError("NotReadableError").title, "Mic is busy.");
+  assert.equal(explainMicrophoneError("MicrophoneLost").title, "Microphone lost.");
 });
 
 test("an unknown problem still gets a message", () => {

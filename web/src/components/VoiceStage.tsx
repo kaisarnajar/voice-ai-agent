@@ -1,52 +1,36 @@
 "use client"; // this part runs in the browser, because it opens a connection
 
-import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Stats } from "@/components/Stats";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Waveform } from "@/components/Waveform";
+import { useMicrophone } from "@/hooks/useMicrophone";
 import { useVoiceSocket } from "@/hooks/useVoiceSocket";
-import { startMicrophone } from "@/lib/capture";
 import { STATUS_INFO } from "@/lib/connection";
 import { explainMicrophoneError } from "@/lib/microphoneErrors";
 import styles from "./VoiceStage.module.css";
-
-type MicrophoneState = "off" | "starting" | "on" | "failed";
 
 /** The main area: the name, the waveform, and what is happening now. */
 export function VoiceStage() {
   const { status, errorMessage, retry, sendFrame, speed, roundTrip } =
     useVoiceSocket();
-  const [microphone, setMicrophone] = useState<MicrophoneState>("off");
-  const [microphoneErrorName, setMicrophoneErrorName] = useState("");
   const isConnected = status === "connected";
-
-  async function start() {
-    setMicrophone("starting");
-    try {
-      await startMicrophone(sendFrame);
-      setMicrophone("on");
-    } catch (error) {
-      console.warn("The microphone did not start:", error);
-      setMicrophoneErrorName(error instanceof Error ? error.name : "");
-      setMicrophone("failed");
-    }
-  }
+  const microphone = useMicrophone(isConnected, sendFrame);
 
   const info = STATUS_INFO[status];
   let title = info.title;
   let text = info.text;
-  if (isConnected && microphone === "starting") {
+  if (isConnected && microphone.state === "starting") {
     title = "May I listen?";
     text = "Allow the microphone when your browser asks.";
   }
-  if (isConnected && microphone === "on") {
+  if (isConnected && microphone.state === "on") {
     title = "Microphone on.";
     text =
       "Your voice is going to the server. Reload the page to turn the microphone off.";
   }
-  if (isConnected && microphone === "failed") {
-    const problem = explainMicrophoneError(microphoneErrorName);
+  if (isConnected && microphone.state === "failed") {
+    const problem = explainMicrophoneError(microphone.errorName);
     title = problem.title;
     text = problem.text;
   }
@@ -69,11 +53,11 @@ export function VoiceStage() {
           </p>
         </div>
         {info.canRetry && <Button onClick={retry}>Try again</Button>}
-        {isConnected && microphone === "off" && (
-          <Button onClick={start}>Start</Button>
+        {isConnected && microphone.state === "off" && (
+          <Button onClick={microphone.start}>Start</Button>
         )}
-        {isConnected && microphone === "failed" && (
-          <Button onClick={start}>Try again</Button>
+        {isConnected && microphone.state === "failed" && (
+          <Button onClick={microphone.start}>Try again</Button>
         )}
       </div>
 
