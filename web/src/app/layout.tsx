@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import type { ReactNode } from "react";
-import "./globals.css";
+// The order matters: a later file wins over an earlier one.
+import "./styles/theme.css";
+import "./styles/base.css";
+import "./styles/stage.css";
+import "./styles/waveform.css";
+import "./styles/conversation.css";
 
 const font = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font" });
 

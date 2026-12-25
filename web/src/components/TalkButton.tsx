@@ -1,5 +1,4 @@
 import type { KeyboardEvent, PointerEvent } from "react";
-import styles from "./Button.module.css";
 
 type TalkButtonProps = {
   isBusy: boolean; // the agent is thinking, so we cannot ask now
@@ -30,7 +29,7 @@ export function TalkButton({ isBusy, onPress, onRelease }: TalkButtonProps) {
   return (
     <button
       type="button"
-      className={`${styles.button} ${styles.hold}`}
+      className="hold"
       aria-disabled={isBusy}
       onPointerDown={handlePointerDown}
       onLostPointerCapture={onRelease}

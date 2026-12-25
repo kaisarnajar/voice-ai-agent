@@ -10,7 +10,7 @@
   Every bar is as tall as the whole wave, but we cut off its top and bottom.
   Changing the cut moves the bar smoothly and keeps its ends round.
 */
-.bar {
+.wave-bar {
   --cut: calc((100% - var(--height)) / 2);
   flex: 1;
   height: 100%;
@@ -22,7 +22,7 @@
 }
 
 /* Connected: the bars breathe slowly. */
-.wave[data-status="connected"] .bar {
+.wave[data-status="connected"] .wave-bar {
   animation: breathe 3.6s ease-in-out infinite alternate;
   animation-delay: calc(var(--position) * -0.23s);
 }
@@ -34,7 +34,7 @@
 }
 
 /* Connecting: a small ripple runs from left to right. */
-.wave[data-status="connecting"] .bar {
+.wave[data-status="connecting"] .wave-bar {
   --height: 5% !important;
   animation: ripple 1.6s ease-in-out infinite;
   animation-delay: calc(var(--position) * 0.035s);
@@ -50,15 +50,15 @@
 }
 
 /* No connection: a flat grey line. */
-.wave[data-status="offline"] .bar,
-.wave[data-status="refused"] .bar {
+.wave[data-status="offline"] .wave-bar,
+.wave[data-status="refused"] .wave-bar {
   --height: 3% !important;
   background: var(--on-deep-soft);
 }
 
 /* Some people turn off movement in their system settings. */
 @media (prefers-reduced-motion: reduce) {
-  .wave .bar {
+  .wave .wave-bar {
     animation: none;
     transition: none;
   }

@@ -1,0 +1,95 @@
+.stage {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 2rem;
+  padding: 2.25rem clamp(1.5rem, 4vw, 3.5rem) clamp(2rem, 5vw, 3.5rem);
+  color: var(--on-deep);
+}
+
+.stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.stage-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.stage-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.stage-title {
+  font-size: clamp(2.75rem, 6.5vw, 5.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.stage-text {
+  max-width: 30rem;
+  margin-top: 1rem;
+  color: var(--on-deep-soft);
+  font-size: 1.125rem;
+}
+
+.stage-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.status-badge {
+  --dot: var(--amber);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 99rem;
+  background: var(--deep-raised);
+  font-size: 0.9375rem;
+}
+
+.status-badge::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.status-badge[data-status="connected"] {
+  --dot: var(--good);
+}
+
+.status-badge[data-status="offline"],
+.status-badge[data-status="refused"] {
+  --dot: var(--bad);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 1rem clamp(1.25rem, 4vw, 3rem);
+}
+
+.stats-name {
+  color: var(--on-deep-soft);
+  font-size: 0.8125rem;
+}
+
+.stats-value {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums; /* digits keep their place */
+}

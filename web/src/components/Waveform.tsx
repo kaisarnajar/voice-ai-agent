@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import type { Status } from "@/lib/connection";
-import styles from "./Waveform.module.css";
 
 // The height of each bar in percent. Together they look like a voice.
 const BAR_HEIGHTS = [
@@ -14,14 +13,14 @@ const BAR_HEIGHTS = [
 export function Waveform({ status }: { status: Status }) {
   return (
     // aria-hidden: only decoration, so screen readers skip it.
-    <div className={styles.wave} data-status={status} aria-hidden="true">
+    <div className="wave" data-status={status} aria-hidden="true">
       {BAR_HEIGHTS.map((height, position) => {
         // The CSS uses these two values to draw and animate the bar.
         const style = { "--height": `${height}%`, "--position": position };
         return (
           <span
             key={position}
-            className={styles.bar}
+            className="wave-bar"
             style={style as CSSProperties}
           />
         );

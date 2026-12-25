@@ -9,7 +9,6 @@ import { useMicrophone, type MicrophoneState } from "@/hooks/useMicrophone";
 import { useVoiceSocket, type TurnState } from "@/hooks/useVoiceSocket";
 import { STATUS_INFO, type Status } from "@/lib/connection";
 import { explainMicrophoneError } from "@/lib/microphoneErrors";
-import styles from "./VoiceStage.module.css";
 
 /** The main area: the name, the waveform, and what is happening now. */
 export function VoiceStage() {
@@ -36,19 +35,19 @@ export function VoiceStage() {
   }
 
   return (
-    <section className={styles.stage}>
-      <header className={styles.header}>
-        <h1 className={styles.name}>Voice AI Agent</h1>
+    <section className="stage">
+      <header className="stage-header">
+        <h1 className="stage-name">Voice AI Agent</h1>
         <StatusBadge status={status} />
       </header>
 
       <Waveform status={status} />
 
-      <div className={styles.message}>
+      <div className="stage-message">
         {/* aria-live: screen readers announce this text when it changes. */}
         <div aria-live="polite">
-          <p className={styles.title}>{title}</p>
-          <p className={styles.text}>
+          <p className="stage-title">{title}</p>
+          <p className="stage-text">
             {text} {voice.errorMessage}
           </p>
         </div>
@@ -61,7 +60,7 @@ export function VoiceStage() {
               <Button onClick={microphone.start}>Start</Button>
             )}
             {microphone.state === "on" && (
-              <div className={styles.buttons}>
+              <div className="stage-buttons">
                 <TalkButton
                   isBusy={voice.turnState === "thinking"}
                   onPress={voice.startTalking}

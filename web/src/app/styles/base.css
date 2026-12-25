@@ -1,0 +1,84 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--deep);
+  color: var(--ink);
+  font-family: var(--font), system-ui, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+}
+
+button {
+  min-height: 3.25rem;
+  padding: 0 1.75rem;
+  border: 0;
+  border-radius: 99rem;
+  background: var(--amber);
+  color: var(--deep);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+button:hover {
+  background: var(--amber-soft);
+}
+
+button.quiet {
+  background: var(--deep-raised);
+  color: var(--on-deep);
+}
+
+button.quiet:hover {
+  background: var(--on-deep-soft);
+  color: var(--deep);
+}
+
+button.hold {
+  touch-action: none; /* holding must not scroll the page */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button.hold:active {
+  background: var(--amber-soft);
+}
+
+button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The two halves of the page: side by side, or stacked on small screens. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
+  min-height: 100dvh;
+  padding: 0.75rem 0.75rem 0.75rem 0;
+}
+
+@media (max-width: 56rem) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    padding: 0 0.5rem 0.5rem;
+  }
+}

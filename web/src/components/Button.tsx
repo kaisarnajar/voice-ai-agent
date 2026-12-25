@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import styles from "./Button.module.css";
 
 type ButtonProps = {
   onClick: () => void;
@@ -8,9 +7,12 @@ type ButtonProps = {
 };
 
 export function Button({ onClick, children, isQuiet }: ButtonProps) {
-  const look = isQuiet ? `${styles.button} ${styles.quiet}` : styles.button;
   return (
-    <button type="button" className={look} onClick={onClick}>
+    <button
+      type="button"
+      className={isQuiet ? "quiet" : undefined}
+      onClick={onClick}
+    >
       {children}
     </button>
   );
