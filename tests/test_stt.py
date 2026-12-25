@@ -3,17 +3,18 @@
 import httpx
 import pytest
 
+from server.deepgram import DeepgramClient
 from server.errors import ServiceError
 from server.stt import DeepgramSpeechToText
 
 AUDIO = bytes(640)
 
 
-async def transcribe(deepgram):
+async def transcribe(pretend_deepgram):
     """Run transcribe(). The function we pass in plays the part of Deepgram."""
-    transport = httpx.MockTransport(deepgram)
-    async with httpx.AsyncClient(transport=transport) as client:
-        stt = DeepgramSpeechToText("test-key", "nova-3", client)
+    transport = httpx.MockTransport(pretend_deepgram)
+    async with httpx.AsyncClient(transport=transport) as http:
+        stt = DeepgramSpeechToText("nova-3", DeepgramClient("test-key", http))
         return await stt.transcribe(AUDIO)
 
 
@@ -28,11 +29,11 @@ def answer_with(text):
 async def test_audio_is_sent_and_text_comes_back():
     requests = []
 
-    def deepgram(request):
+    def pretend_deepgram(request):
         requests.append(request)
         return answer_with("Hello there.")
 
-    assert await transcribe(deepgram) == "Hello there."
+    assert await transcribe(pretend_deepgram) == "Hello there."
 
     request = requests[0]
     assert request.method == "POST"
@@ -75,8 +76,8 @@ async def test_a_bad_answer_is_explained(response, error):
     ],
 )
 async def test_a_failed_connection_is_explained(problem, error):
-    def deepgram(request):
+    def pretend_deepgram(request):
         raise problem
 
     with pytest.raises(ServiceError, match=error):
-        await transcribe(deepgram)
+        await transcribe(pretend_deepgram)

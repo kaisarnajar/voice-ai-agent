@@ -7,8 +7,14 @@ app does not need to know which ones it is using.
 from dataclasses import dataclass
 from typing import Protocol
 
+import httpx
+
 from server.config import Settings
+from server.deepgram import DeepgramClient
 from server.fakes import FakeLanguageModel, FakeSpeechToText, FakeTextToSpeech
+from server.llm import ClaudeLanguageModel, create_client
+from server.stt import DeepgramSpeechToText
+from server.tts import DeepgramTextToSpeech
 
 
 class SpeechToText(Protocol):
@@ -37,7 +43,11 @@ def create_services(settings: Settings) -> Services:
     if settings.use_fake_services:
         return Services(FakeSpeechToText(), FakeLanguageModel(), FakeTextToSpeech())
 
-    raise RuntimeError(
-        "The real services are not ready yet. "
-        "Add USE_FAKE_SERVICES=true to your .env file."
+    settings.require_keys()
+    deepgram = DeepgramClient(settings.deepgram_api_key, httpx.AsyncClient())
+    claude = create_client(settings.anthropic_api_key)
+    return Services(
+        DeepgramSpeechToText(settings.stt_model, deepgram),
+        ClaudeLanguageModel(settings.llm_model, claude),
+        DeepgramTextToSpeech(settings.tts_model, deepgram),
     )
