@@ -4,6 +4,8 @@ import type { AudioFrame } from "@/lib/protocol";
 
 export type MicrophoneState = "off" | "starting" | "on" | "failed";
 
+export type MicrophoneControl = ReturnType<typeof useMicrophone>;
+
 /** Turns the microphone on, and off again when nobody is listening. */
 export function useMicrophone(
   isConnected: boolean,

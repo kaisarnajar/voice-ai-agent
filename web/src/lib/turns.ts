@@ -14,6 +14,19 @@ export type Turn = {
   marks: Marks | null; // null until the server sends the times
 };
 
+/** Returns a new list, because React only notices a new one. */
+export function addTurn(turns: Turn[], question: string, answer: string) {
+  const newTurn: Turn = { id: turns.length, question, answer, marks: null };
+  return [...turns, newTurn];
+}
+
+/** The times always belong to the newest turn. */
+export function addMarks(turns: Turn[], marks: Marks) {
+  const olderTurns = turns.slice(0, -1);
+  const newestTurn = turns[turns.length - 1];
+  return [...olderTurns, { ...newestTurn, marks }];
+}
+
 export type Step = {
   name: "Speech to text" | "Answer" | "Voice";
   milliseconds: number;

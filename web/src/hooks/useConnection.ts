@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Status } from "@/lib/connection";
-import { Speaker } from "@/lib/playback";
 import {
   getServerUrl,
   HELLO,
@@ -8,28 +7,28 @@ import {
   type ServerMessage,
 } from "@/lib/protocol";
 import { calculateSpeed, NO_SOUND, type Totals } from "@/lib/stats";
-import type { Turn } from "@/lib/turns";
 
-/** What is happening with the current question. */
-export type TurnState = "idle" | "listening" | "thinking" | "speaking";
+type ConnectionEvents = {
+  onMessage: (message: ServerMessage) => void;
+  onSound: (sound: ArrayBuffer) => void;
+  onEnd: () => void; // the connection is gone
+};
 
-export type VoiceSocket = ReturnType<typeof useVoiceSocket>;
-
-/** Connects to the voice server and tells the page how it is going. */
-export function useVoiceSocket() {
+/** Connects to the voice server, and measures how well the connection works. */
+export function useConnection(events: ConnectionEvents) {
   const [status, setStatus] = useState<Status>("connecting");
   const [errorMessage, setErrorMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [speed, setSpeed] = useState(NO_SOUND);
   const [roundTrip, setRoundTrip] = useState<number | null>(null);
-  const [turnState, setTurnState] = useState<TurnState>("idle");
-  const [turnError, setTurnError] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
 
   // The connection we may send sound to. Empty until the server says "ready".
   const readySocket = useRef<WebSocket | null>(null);
-  const speaker = useRef<Speaker | null>(null);
-  const isTalking = useRef(false);
+
+  // useEffectEvent: the connection stays open when these functions change.
+  const onMessage = useEffectEvent(events.onMessage);
+  const onSound = useEffectEvent(events.onSound);
+  const onEnd = useEffectEvent(events.onEnd);
 
   // Runs when the page opens, and again each time retryCount changes.
   useEffect(() => {
@@ -39,7 +38,6 @@ export function useVoiceSocket() {
     const socket = new WebSocket(url);
     socket.binaryType = "arraybuffer";
     let previousTotals: Totals = { frames: 0, bytes: 0 };
-    let sampleRate = 0; // of the next answer
 
     socket.onopen = () => {
       socket.send(JSON.stringify(HELLO));
@@ -47,16 +45,18 @@ export function useVoiceSocket() {
 
     socket.onmessage = (event) => {
       if (event.data instanceof ArrayBuffer) {
-        setTurnState("speaking");
-        speaker.current?.play(event.data, sampleRate, () => setTurnState("idle"));
+        onSound(event.data);
         return;
       }
 
       const message: ServerMessage = JSON.parse(event.data);
-
       if (message.type === "ready") {
         readySocket.current = socket;
         setStatus("connected");
+      }
+      if (message.type === "error") {
+        setErrorMessage(message.message);
+        setStatus("refused");
       }
       if (message.type === "stats") {
         setSpeed(calculateSpeed(previousTotals, message));
@@ -69,45 +69,14 @@ export function useVoiceSocket() {
       if (message.type === "pong") {
         setRoundTrip(performance.now() - message.t);
       }
-      if (message.type === "audio_start") {
-        sampleRate = message.sample_rate;
-        const { question, answer } = message;
-        setTurns((turns) => [
-          ...turns,
-          { id: turns.length, question, answer, marks: null },
-        ]);
-      }
-      if (message.type === "turn_done") {
-        const { marks } = message;
-        // The times belong to the newest turn.
-        setTurns((turns) => [
-          ...turns.slice(0, -1),
-          { ...turns[turns.length - 1], marks },
-        ]);
-      }
-      if (message.type === "turn_failed") {
-        setTurnError(message.message);
-        setTurnState("idle");
-      }
-      if (message.type === "error") {
-        setErrorMessage(message.message);
-        setStatus("refused");
-      }
+      onMessage(message);
     };
 
-    function endTurn() {
-      readySocket.current = null;
-      isTalking.current = false;
-      speaker.current?.close();
-      speaker.current = null;
-    }
-
     socket.onclose = () => {
-      endTurn();
-      setTurnState("idle");
-      setTurnError("");
+      readySocket.current = null;
       setErrorMessage("");
       setStatus("offline");
+      onEnd();
     };
 
     // Clean up when the page closes or we retry. We stop listening first,
@@ -117,7 +86,8 @@ export function useVoiceSocket() {
       socket.onmessage = null;
       socket.onclose = null;
       socket.close();
-      endTurn();
+      readySocket.current = null;
+      onEnd();
     };
   }, [retryCount]);
 
@@ -126,7 +96,6 @@ export function useVoiceSocket() {
     setStatus("connecting");
     setSpeed(NO_SOUND);
     setRoundTrip(null);
-    setTurns([]); // a new connection starts a new conversation
     setRetryCount(retryCount + 1);
   }
 
@@ -139,42 +108,13 @@ export function useVoiceSocket() {
     readySocket.current?.send(JSON.stringify({ type }));
   }
 
-  function startTalking() {
-    speaker.current ??= new Speaker();
-    speaker.current.stop(); // the agent stops when the user talks
-    isTalking.current = true;
-    sendMessage("start");
-    setTurnError("");
-    setTurnState("listening");
-  }
-
-  /** Does nothing if the user is not talking, so it is safe to call twice. */
-  function stopTalking() {
-    if (!isTalking.current) return;
-    isTalking.current = false;
-    sendMessage("end_of_speech");
-    setTurnState("thinking");
-  }
-
-  function stopSpeaking() {
-    setTurnError("");
-    if (turnState !== "speaking") return;
-    speaker.current?.stop();
-    setTurnState("idle");
-  }
-
   return {
     status,
     errorMessage,
-    retry,
-    sendFrame,
     speed,
     roundTrip,
-    turnState,
-    turnError,
-    turns,
-    startTalking,
-    stopTalking,
-    stopSpeaking,
+    retry,
+    sendFrame,
+    sendMessage,
   };
 }

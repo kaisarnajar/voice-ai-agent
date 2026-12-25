@@ -2,11 +2,11 @@
 
 import { ConversationPanel } from "@/components/ConversationPanel";
 import { VoiceStage } from "@/components/VoiceStage";
-import { useVoiceSocket } from "@/hooks/useVoiceSocket";
+import { useVoiceAgent } from "@/hooks/useVoiceAgent";
 
 /** Both halves of the page. They share one connection to the server. */
 export function VoiceAgent() {
-  const voice = useVoiceSocket();
+  const voice = useVoiceAgent();
 
   return (
     <>
