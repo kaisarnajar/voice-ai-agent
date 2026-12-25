@@ -17,20 +17,20 @@ export function useVoiceAgent() {
 
   const isTalking = useRef(false);
   const speaker = useRef<Speaker | null>(null);
-  const sampleRate = useRef(0); // of the next answer
 
   const connection = useConnection({
     onMessage: handleMessage,
-    onSound: playAnswer,
+    onSound: playSound,
     onEnd: endTurn,
   });
 
   function handleMessage(message: ServerMessage) {
     if (message.type === "audio_start") {
-      sampleRate.current = message.sample_rate;
+      speaker.current?.start(message.sample_rate, () => setTurnState("idle"));
       setTurns((turns) => addTurn(turns, message.question, message.answer));
     }
     if (message.type === "turn_done") {
+      speaker.current?.finish();
       setTurns((turns) => addMarks(turns, message.marks));
     }
     if (message.type === "turn_failed") {
@@ -39,11 +39,10 @@ export function useVoiceAgent() {
     }
   }
 
-  function playAnswer(sound: ArrayBuffer) {
+  function playSound(sound: ArrayBuffer) {
+    if (!speaker.current?.isActive) return; // the user stopped this answer
+    speaker.current.add(sound);
     setTurnState("speaking");
-    speaker.current?.play(sound, sampleRate.current, () => {
-      setTurnState("idle");
-    });
   }
 
   /** The connection is gone, so nobody can talk or answer any more. */
