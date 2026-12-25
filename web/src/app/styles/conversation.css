@@ -4,6 +4,10 @@
   padding: 1.75rem 2rem;
   border-radius: 1.5rem;
   background: var(--paper);
+  /* A long conversation scrolls inside the panel, which stays in view. */
+  position: sticky;
+  top: 0.75rem;
+  height: calc(100dvh - 1.5rem);
 }
 
 .conversation-heading {
@@ -22,7 +26,105 @@
 
 @media (max-width: 56rem) {
   .conversation {
+    position: static;
+    height: auto;
     min-height: 13rem;
+    max-height: 32rem;
     padding: 1.25rem 1.5rem;
   }
+}
+
+.turn-list {
+  flex: 1;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+
+.turn + .turn {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--paper-line);
+}
+
+.turn-speaker {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.turn-question {
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.timing {
+  margin-top: 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.timing-total {
+  margin-bottom: 0.35rem;
+}
+
+.timing-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.5rem;
+}
+
+.timing-step {
+  flex-basis: 0;
+  background: var(--step-color);
+}
+
+.timing-step:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.timing-step:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+/* The bar and the list use the same three colors, in the same order. */
+.timing-step:nth-child(1),
+.timing-label:nth-child(1) {
+  --step-color: var(--step-speech);
+}
+
+.timing-step:nth-child(2),
+.timing-label:nth-child(2) {
+  --step-color: var(--step-answer);
+}
+
+.timing-step:nth-child(3),
+.timing-label:nth-child(3) {
+  --step-color: var(--step-voice);
+}
+
+.timing-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timing-label::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  background: var(--step-color);
+}
+
+.timing-label strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

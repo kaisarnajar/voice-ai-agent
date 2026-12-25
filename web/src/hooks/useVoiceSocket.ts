@@ -8,9 +8,12 @@ import {
   type ServerMessage,
 } from "@/lib/protocol";
 import { calculateSpeed, NO_SOUND, type Totals } from "@/lib/stats";
+import type { Turn } from "@/lib/turns";
 
 /** What is happening with the current question. */
 export type TurnState = "idle" | "listening" | "thinking" | "speaking";
+
+export type VoiceSocket = ReturnType<typeof useVoiceSocket>;
 
 /** Connects to the voice server and tells the page how it is going. */
 export function useVoiceSocket() {
@@ -21,6 +24,7 @@ export function useVoiceSocket() {
   const [roundTrip, setRoundTrip] = useState<number | null>(null);
   const [turnState, setTurnState] = useState<TurnState>("idle");
   const [turnError, setTurnError] = useState("");
+  const [turns, setTurns] = useState<Turn[]>([]);
 
   // The connection we may send sound to. Empty until the server says "ready".
   const readySocket = useRef<WebSocket | null>(null);
@@ -67,6 +71,19 @@ export function useVoiceSocket() {
       }
       if (message.type === "audio_start") {
         sampleRate = message.sample_rate;
+        const { question, answer } = message;
+        setTurns((turns) => [
+          ...turns,
+          { id: turns.length, question, answer, marks: null },
+        ]);
+      }
+      if (message.type === "turn_done") {
+        const { marks } = message;
+        // The times belong to the newest turn.
+        setTurns((turns) => [
+          ...turns.slice(0, -1),
+          { ...turns[turns.length - 1], marks },
+        ]);
       }
       if (message.type === "turn_failed") {
         setTurnError(message.message);
@@ -109,6 +126,7 @@ export function useVoiceSocket() {
     setStatus("connecting");
     setSpeed(NO_SOUND);
     setRoundTrip(null);
+    setTurns([]); // a new connection starts a new conversation
     setRetryCount(retryCount + 1);
   }
 
@@ -154,6 +172,7 @@ export function useVoiceSocket() {
     roundTrip,
     turnState,
     turnError,
+    turns,
     startTalking,
     stopTalking,
     stopSpeaking,

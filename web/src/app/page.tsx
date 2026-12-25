@@ -1,11 +1,9 @@
-import { ConversationPanel } from "@/components/ConversationPanel";
-import { VoiceStage } from "@/components/VoiceStage";
+import { VoiceAgent } from "@/components/VoiceAgent";
 
 export default function Home() {
   return (
     <main className="page">
-      <VoiceStage />
-      <ConversationPanel />
+      <VoiceAgent />
     </main>
   );
 }

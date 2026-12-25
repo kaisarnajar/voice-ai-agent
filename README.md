@@ -7,6 +7,7 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 ## What works today
 
 - Hold a button, ask a question, and hear the agent answer. It remembers the conversation.
+- Read everything you both said, and see how long each step of an answer took.
 - The page connects to the voice server and shows the connection status.
 - Start and Stop turn the microphone on and off, with clear messages when something goes wrong.
 - Your voice travels to the server in small pieces, 50 times per second.

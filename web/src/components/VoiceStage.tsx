@@ -1,18 +1,15 @@
-"use client"; // this part runs in the browser, because it opens a connection
-
 import { Button } from "@/components/Button";
 import { Stats } from "@/components/Stats";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TalkButton } from "@/components/TalkButton";
 import { Waveform } from "@/components/Waveform";
 import { useMicrophone, type MicrophoneState } from "@/hooks/useMicrophone";
-import { useVoiceSocket, type TurnState } from "@/hooks/useVoiceSocket";
+import type { TurnState, VoiceSocket } from "@/hooks/useVoiceSocket";
 import { STATUS_INFO, type Status } from "@/lib/connection";
 import { explainMicrophoneError } from "@/lib/microphoneErrors";
 
 /** The main area: the name, the waveform, and what is happening now. */
-export function VoiceStage() {
-  const voice = useVoiceSocket();
+export function VoiceStage({ voice }: { voice: VoiceSocket }) {
   const { status } = voice;
   const isConnected = status === "connected";
   const microphone = useMicrophone(

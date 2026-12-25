@@ -1,5 +1,7 @@
 // The messages we exchange with the voice server.
 
+import type { Marks } from "./turns.ts";
+
 export const SAMPLES_PER_SECOND = 16000; // the server expects this rate
 
 /** 20 ms of microphone sound, as 16-bit whole numbers. */
@@ -20,7 +22,7 @@ export type ServerMessage =
   | { type: "pong"; t: number }
   | { type: "stats"; frames: number; bytes: number }
   | { type: "audio_start"; question: string; answer: string; sample_rate: number }
-  | { type: "turn_done"; marks: Record<string, number> }
+  | { type: "turn_done"; marks: Marks }
   | { type: "turn_failed"; message: string }
   | { type: "error"; message: string };
 
