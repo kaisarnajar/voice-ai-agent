@@ -1,0 +1,73 @@
+"""One user's visit, from opening the page until leaving it."""
+
+import asyncio
+import logging
+from dataclasses import dataclass
+
+from fastapi import WebSocket, WebSocketDisconnect
+
+from server.errors import ServiceError
+from server.messages import MessageError
+from server.page import Page
+from server.pipeline import Conversation
+from server.recorder import Recorder
+from server.services import Services
+
+logger = logging.getLogger("uvicorn.error")
+
+
+@dataclass
+class ReceivedAudio:
+    """Counts the microphone sound we got from this user."""
+
+    frames: int = 0
+    bytes: int = 0
+
+    def add(self, frame: bytes) -> None:
+        self.frames += 1
+        self.bytes += len(frame)
+
+
+class Session:
+    def __init__(self, ws: WebSocket, services: Services):
+        self.page = Page(ws)
+        self.conversation = Conversation(services)
+        self.received = ReceivedAudio()
+        self.recorder = Recorder()
+        self.turn_task: asyncio.Task | None = None
+
+    def add_audio(self, frame: bytes) -> None:
+        self.received.add(frame)
+        self.recorder.add(frame)
+
+    def start_listening(self) -> None:
+        self.stop_turn()  # the user wants to say something new
+        self.recorder.start()
+
+    def start_turn(self) -> None:
+        """The user has finished talking, so the agent answers."""
+        if not self.recorder.is_recording:
+            raise MessageError("end_of_speech needs a start before it")
+        audio = self.recorder.finish()
+        # The turn takes seconds. As a task, it does not block other messages.
+        self.turn_task = asyncio.create_task(self.run_turn(audio))
+
+    def stop_turn(self) -> None:
+        """Stop the answer. Does nothing if it is already complete."""
+        if self.turn_task:
+            self.turn_task.cancel()
+
+    async def run_turn(self, audio: bytes) -> None:
+        """Run one turn. Every failure is logged and shown."""
+        try:
+            trace = await self.conversation.run_turn(audio, self.page)
+            await self.page.finish(trace.marks)
+        except WebSocketDisconnect:
+            pass  # the browser left while we were sending
+        except ServiceError as error:
+            logger.warning("Turn failed: %s", error)
+            await self.page.show_problem(str(error))
+        except Exception:
+            # A mistake in our own code. The user gets no details, but we do.
+            logger.exception("Turn failed")
+            await self.page.show_problem("Something went wrong on the server.")
