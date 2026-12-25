@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Microphone } from "@/lib/capture";
+import type { AudioFrame } from "@/lib/protocol";
 
-type MicrophoneState = "off" | "starting" | "on" | "failed";
+export type MicrophoneState = "off" | "starting" | "on" | "failed";
 
 /** Turns the microphone on, and off again when nobody is listening. */
 export function useMicrophone(
   isConnected: boolean,
-  onFrame: (frame: Int16Array<ArrayBuffer>) => void,
+  onFrame: (frame: AudioFrame) => void,
 ) {
   const [state, setState] = useState<MicrophoneState>("off");
   const [errorName, setErrorName] = useState("");

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Status } from "@/lib/connection";
-import { getServerUrl, HELLO, type ServerMessage } from "@/lib/protocol";
+import {
+  getServerUrl,
+  HELLO,
+  type AudioFrame,
+  type ServerMessage,
+} from "@/lib/protocol";
 import { calculateSpeed, NO_SOUND, type Totals } from "@/lib/stats";
 
 /** Connects to the voice server and tells the page how it is going. */
@@ -76,7 +81,7 @@ export function useVoiceSocket() {
   }
 
   /** Sends one microphone frame. Without a ready connection it is dropped. */
-  function sendFrame(frame: Int16Array<ArrayBuffer>) {
+  function sendFrame(frame: AudioFrame) {
     readySocket.current?.send(frame);
   }
 

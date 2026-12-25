@@ -4,9 +4,9 @@ import { Button } from "@/components/Button";
 import { Stats } from "@/components/Stats";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Waveform } from "@/components/Waveform";
-import { useMicrophone } from "@/hooks/useMicrophone";
+import { useMicrophone, type MicrophoneState } from "@/hooks/useMicrophone";
 import { useVoiceSocket } from "@/hooks/useVoiceSocket";
-import { STATUS_INFO } from "@/lib/connection";
+import { STATUS_INFO, type Status } from "@/lib/connection";
 import { explainMicrophoneError } from "@/lib/microphoneErrors";
 import styles from "./VoiceStage.module.css";
 
@@ -17,22 +17,11 @@ export function VoiceStage() {
   const isConnected = status === "connected";
   const microphone = useMicrophone(isConnected, sendFrame);
 
-  const info = STATUS_INFO[status];
-  let title = info.title;
-  let text = info.text;
-  if (isConnected && microphone.state === "starting") {
-    title = "May I listen?";
-    text = "Allow the microphone when your browser asks.";
-  }
-  if (isConnected && microphone.state === "on") {
-    title = "Microphone on.";
-    text = "Your voice is going to the server.";
-  }
-  if (isConnected && microphone.state === "failed") {
-    const problem = explainMicrophoneError(microphone.errorName);
-    title = problem.title;
-    text = problem.text;
-  }
+  const { title, text } = chooseMessage(
+    status,
+    microphone.state,
+    microphone.errorName,
+  );
 
   return (
     <section className={styles.stage}>
@@ -51,19 +40,48 @@ export function VoiceStage() {
             {text} {errorMessage}
           </p>
         </div>
-        {info.canRetry && <Button onClick={retry}>Try again</Button>}
-        {isConnected && microphone.state === "off" && (
-          <Button onClick={microphone.start}>Start</Button>
-        )}
-        {isConnected && microphone.state === "on" && (
-          <Button onClick={microphone.stop}>Stop</Button>
-        )}
-        {isConnected && microphone.state === "failed" && (
-          <Button onClick={microphone.start}>Try again</Button>
+        {STATUS_INFO[status].canRetry && <Button onClick={retry}>Try again</Button>}
+        {isConnected && (
+          <>
+            {microphone.state === "off" && (
+              <Button onClick={microphone.start}>Start</Button>
+            )}
+            {microphone.state === "on" && (
+              <Button onClick={microphone.stop}>Stop</Button>
+            )}
+            {microphone.state === "failed" && (
+              <Button onClick={microphone.start}>Try again</Button>
+            )}
+          </>
         )}
       </div>
 
       {isConnected && <Stats speed={speed} roundTrip={roundTrip} />}
     </section>
   );
+}
+
+/** The big text and its explanation. The connection matters most. */
+function chooseMessage(
+  status: Status,
+  microphoneState: MicrophoneState,
+  errorName: string,
+) {
+  if (status !== "connected") return STATUS_INFO[status];
+
+  if (microphoneState === "starting") {
+    return {
+      title: "May I listen?",
+      text: "Allow the microphone when your browser asks.",
+    };
+  }
+  if (microphoneState === "on") {
+    return {
+      title: "Microphone on.",
+      text: "Your voice is going to the server.",
+    };
+  }
+  if (microphoneState === "failed") return explainMicrophoneError(errorName);
+
+  return STATUS_INFO.connected;
 }

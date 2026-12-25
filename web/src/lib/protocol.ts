@@ -1,11 +1,16 @@
 // The messages we exchange with the voice server.
 
+export const SAMPLES_PER_SECOND = 16000; // the server expects this rate
+
+/** 20 ms of microphone sound, as 16-bit whole numbers. */
+export type AudioFrame = Int16Array<ArrayBuffer>;
+
 /** Our first message: it tells the server which audio format we use. */
 export const HELLO = {
   type: "hello",
   version: 1,
   encoding: "pcm16",
-  sample_rate: 16000,
+  sample_rate: SAMPLES_PER_SECOND,
   channels: 1,
 };
 

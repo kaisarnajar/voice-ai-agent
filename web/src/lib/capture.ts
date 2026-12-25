@@ -1,6 +1,6 @@
 // Opens the microphone and turns its sound into frames for the server.
 
-const SAMPLES_PER_SECOND = 16000; // the server expects this rate
+import { SAMPLES_PER_SECOND, type AudioFrame } from "@/lib/protocol";
 
 const MICROPHONE_SETTINGS = {
   channelCount: 1,
@@ -10,7 +10,7 @@ const MICROPHONE_SETTINGS = {
 };
 
 type MicrophoneEvents = {
-  onFrame: (frame: Int16Array<ArrayBuffer>) => void; // 50 times per second
+  onFrame: (frame: AudioFrame) => void; // 50 times per second
   onLost: () => void; // the microphone was unplugged or turned off
 };
 

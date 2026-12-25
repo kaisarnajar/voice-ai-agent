@@ -1,7 +1,7 @@
 // The microphone gives us sound as decimals between -1 and 1.
 // The server wants whole numbers, packed into frames of 320.
 
-export const SAMPLES_PER_FRAME = 320; // 20 ms of sound
+const SAMPLES_PER_FRAME = 320; // 20 ms of sound
 
 // The smallest and largest numbers that fit in 16 bits.
 const LOWEST = -32768;
