@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
-from server.messages import MessageError, check_frame, parse_text
+from server.messages import HELLO, MessageError, check_frame, parse_text
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -39,8 +39,11 @@ async def handle_message(ws: WebSocket, data: dict) -> None:
         check_frame(data["bytes"])
         return
     message = parse_text(data["text"])
-    # Send the client's own time back, so it can measure the round trip.
-    await ws.send_json({"type": "pong", "t": message["t"]})
+    if message["type"] == "hello":
+        await ws.send_json({"type": "ready", "version": HELLO["version"]})
+    elif message["type"] == "ping":
+        # Send the client's own time back, so it can measure the round trip.
+        await ws.send_json({"type": "pong", "t": message["t"]})
 
 
 # Mounted last so routes above win over the static files.

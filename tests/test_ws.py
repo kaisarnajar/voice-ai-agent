@@ -1,5 +1,6 @@
 """Tests for the WebSocket endpoint."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from server.main import app
@@ -12,3 +13,35 @@ def test_ping_returns_pong_with_same_time():
         for t in (123.5, 456):
             ws.send_json({"type": "ping", "t": t})
             assert ws.receive_json() == {"type": "pong", "t": t}
+
+
+HELLO = {
+    "type": "hello",
+    "version": 1,
+    "encoding": "pcm16",
+    "sample_rate": 16000,
+    "channels": 1,
+}
+
+
+def test_correct_hello_gets_ready():
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json(HELLO)
+        assert ws.receive_json() == {"type": "ready", "version": 1}
+
+
+@pytest.mark.parametrize(
+    ("name", "bad", "expected"),
+    [
+        ("sample_rate", 48000, 16000),
+        ("encoding", "opus", "pcm16"),
+        ("channels", 2, 1),
+        ("version", 99, 1),
+        ("version", None, 1),
+    ],
+)
+def test_wrong_hello_is_refused(name, bad, expected):
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json(HELLO | {name: bad})
+        error = f"hello needs {name} = {expected}"
+        assert ws.receive_json() == {"type": "error", "message": error}
