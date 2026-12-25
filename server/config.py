@@ -17,9 +17,12 @@ class Settings:
     tts_model: str  # text to speech
     # How sure we must be that the user has finished talking, from 0 to 1.
     end_of_turn_threshold: float
+    use_fake_services: bool  # pretend AI services, see server/fakes.py
 
     def require_keys(self) -> None:
         """Stop with a clear message if an API key is missing."""
+        if self.use_fake_services:
+            return  # the fakes need no keys
         if not self.deepgram_api_key:
             raise RuntimeError("Add DEEPGRAM_API_KEY to your .env file.")
         if not self.openrouter_api_key:
@@ -40,6 +43,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         llm_model=env.get("LLM_MODEL") or "anthropic/claude-haiku-4.5",
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),
+        use_fake_services=read_true_or_false(env, "USE_FAKE_SERVICES", default=False),
     )
 
 
@@ -51,3 +55,14 @@ def read_number(env: Mapping[str, str], name: str, default: float) -> float:
         return float(text)
     except ValueError:
         raise ValueError(f"{name} must be a number, for example {default}") from None
+
+
+def read_true_or_false(env: Mapping[str, str], name: str, default: bool) -> bool:
+    text = env.get(name)
+    if not text:
+        return default
+    if text.lower() == "true":
+        return True
+    if text.lower() == "false":
+        return False
+    raise ValueError(f"{name} must be true or false")
