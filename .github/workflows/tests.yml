@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  server:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -19,10 +19,6 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements*.txt
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
 
       - name: Install Python packages
         run: pip install -r requirements-dev.txt
@@ -37,6 +33,32 @@ jobs:
       - name: Python tests
         run: pytest
 
-      # Finds nothing until the first browser test is added.
-      - name: JavaScript tests
-        run: node --test "tests/js/**/*.test.js"
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check types
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build

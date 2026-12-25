@@ -1,0 +1,28 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem 2rem;
+  border-radius: 1.5rem;
+  background: var(--paper);
+}
+
+.heading {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.empty {
+  max-width: 17rem;
+  margin: auto;
+  color: var(--ink-soft);
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (max-width: 56rem) {
+  .panel {
+    min-height: 13rem;
+    padding: 1.25rem 1.5rem;
+  }
+}

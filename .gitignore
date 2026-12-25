@@ -9,3 +9,7 @@ __pycache__/
 traces.jsonl
 calls/
 docs/
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo

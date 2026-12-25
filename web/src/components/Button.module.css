@@ -1,0 +1,16 @@
+.button {
+  min-height: 3.25rem;
+  padding: 0 1.75rem;
+  border: 0;
+  border-radius: 99rem;
+  background: var(--amber);
+  color: var(--deep);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.button:hover {
+  background: var(--amber-soft);
+}

@@ -1,0 +1,27 @@
+.badge {
+  --dot: var(--amber);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 99rem;
+  background: var(--deep-raised);
+  font-size: 0.9375rem;
+}
+
+.badge::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.badge[data-status="connected"] {
+  --dot: var(--good);
+}
+
+.badge[data-status="offline"],
+.badge[data-status="refused"] {
+  --dot: var(--bad);
+}

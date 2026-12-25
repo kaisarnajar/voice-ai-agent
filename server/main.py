@@ -1,13 +1,8 @@
-"""FastAPI app: health check, WebSocket and the static page."""
-
-from pathlib import Path
+"""FastAPI app: health check and WebSocket. The page is the Next.js app in web/."""
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.staticfiles import StaticFiles
 
 from server.messages import HELLO, MessageError, check_frame, parse_text
-
-WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 app = FastAPI(title="Voice AI Agent")
 
@@ -44,7 +39,3 @@ async def handle_message(ws: WebSocket, data: dict) -> None:
     elif message["type"] == "ping":
         # Send the client's own time back, so it can measure the round trip.
         await ws.send_json({"type": "pong", "t": message["t"]})
-
-
-# Mounted last so routes above win over the static files.
-app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

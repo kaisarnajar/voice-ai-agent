@@ -1,0 +1,62 @@
+.wave {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.55vw, 8px);
+  height: clamp(10rem, 42dvh, 26rem);
+  align-self: center;
+}
+
+.wave i {
+  flex: 1;
+  height: 100%;
+  border-radius: 99rem;
+  background: var(--amber);
+  /* clip-path keeps the round ends round; scaling would squash them. */
+  --size: calc(var(--h) * 100%);
+  clip-path: inset(calc((100% - var(--size)) / 2) 0 round 99rem);
+  transition:
+    clip-path 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 400ms;
+}
+
+/* Calm breathing while the agent is ready. */
+.wave[data-status="connected"] i {
+  animation: breathe 3.6s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.23s);
+}
+
+/* A small ripple runs from left to right while connecting. */
+.wave[data-status="connecting"] i {
+  --size: 5%;
+  animation: ripple 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.035s);
+}
+
+/* A flat line when there is no connection. */
+.wave[data-status="offline"] i,
+.wave[data-status="refused"] i {
+  --size: 3%;
+  background: var(--on-deep-soft);
+}
+
+@keyframes breathe {
+  to {
+    clip-path: inset(calc((100% - var(--size) * 0.55) / 2) 0 round 99rem);
+  }
+}
+
+@keyframes ripple {
+  40% {
+    clip-path: inset(41% 0 round 99rem);
+  }
+  80% {
+    clip-path: inset(calc((100% - var(--size)) / 2) 0 round 99rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave i {
+    animation: none !important;
+    transition: none;
+  }
+}
