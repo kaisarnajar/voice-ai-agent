@@ -6,12 +6,13 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 
 ## What works today
 
-- Hold a button, ask a question, and hear the agent answer. It remembers the conversation.
+- Hold a button or the space bar, ask a question, and hear the agent answer. It remembers the conversation.
 - Read everything you both said, and see how long each step of an answer took.
 - The page connects to the voice server and shows the connection status.
 - Start and Stop turn the microphone on and off, with clear messages when something goes wrong.
 - Your voice travels to the server in small pieces, 50 times per second.
-- The page shows live numbers: frames, bytes and round trip time.
+- The waveform moves with your voice and the agent's voice.
+- **Details** shows live numbers: frames, bytes and round trip time.
 
 ## What comes next
 
@@ -49,7 +50,7 @@ npm install
 npm run dev
 ```
 
-**4.** Open http://localhost:3000, press **Start** and allow the microphone. Then hold **Hold to talk** while you speak.
+**4.** Open http://localhost:3000, press **Start** and allow the microphone. Then hold **Hold to talk** or the space bar while you speak.
 
 ## Measure the speed
 

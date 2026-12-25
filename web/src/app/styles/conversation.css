@@ -36,27 +36,44 @@
 
 .turn-list {
   flex: 1;
-  margin: 1.25rem 0 0;
-  padding: 0;
+  /* The list is a little wider than its text, so the scrollbar has its own place. */
+  margin: 1.25rem -1rem 0 0;
+  padding: 0 1rem 0 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
   list-style: none;
 }
 
 .turn + .turn {
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--paper-line);
+  margin-top: 2rem;
 }
 
-.turn-speaker {
+/* The user's words are on the right, the agent's on the left. */
+.bubble {
+  width: fit-content;
+  max-width: 88%;
+  padding: 0.6rem 1rem 0.75rem;
+}
+
+.bubble.user {
+  margin: 0 0 0.75rem auto;
+  border-radius: 1.25rem 1.25rem 0.3rem 1.25rem;
+  background: var(--deep);
+  color: var(--on-deep);
+}
+
+.bubble.agent {
+  border-radius: 1.25rem 1.25rem 1.25rem 0.3rem;
+  background: var(--paper-raised);
+}
+
+.bubble-speaker {
   color: var(--ink-soft);
   font-size: 0.8125rem;
 }
 
-.turn-question {
-  margin-bottom: 0.75rem;
-  font-weight: 600;
+.bubble.user .bubble-speaker {
+  color: var(--on-deep-soft);
 }
 
 .timing {

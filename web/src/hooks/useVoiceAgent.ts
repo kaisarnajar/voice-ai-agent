@@ -55,7 +55,12 @@ export function useVoiceAgent() {
     setTurnError("");
   }
 
+  function readLoudness() {
+    return speaker.current?.readLoudness() ?? 0;
+  }
+
   function startTalking() {
+    if (isTalking.current) return; // the button and the space bar together
     speaker.current ??= new Speaker();
     speaker.current.stop(); // the agent stops when the user talks
     isTalking.current = true;
@@ -92,6 +97,7 @@ export function useVoiceAgent() {
     startTalking,
     stopTalking,
     stopSpeaking,
+    readLoudness,
     retry,
   };
 }

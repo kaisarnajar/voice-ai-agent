@@ -31,7 +31,7 @@ export function Controls({ voice, microphone }: ControlsProps) {
   }
   if (microphone.state === "on") {
     return (
-      <div className="stage-buttons">
+      <>
         <TalkButton
           isBusy={voice.turnState === "thinking"}
           onPress={voice.startTalking}
@@ -40,7 +40,8 @@ export function Controls({ voice, microphone }: ControlsProps) {
         <Button onClick={stop} isQuiet>
           Stop
         </Button>
-      </div>
+        <p className="space-bar-hint">or hold the space bar</p>
+      </>
     );
   }
   return null; // the browser is asking for the microphone

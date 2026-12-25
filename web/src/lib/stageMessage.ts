@@ -36,7 +36,7 @@ export function chooseMessage(now: Situation) {
   if (now.turnState === "speaking") {
     return {
       title: "Speaking.",
-      text: "To ask something else, just hold the button again.",
+      text: "To ask something else, just hold to talk again.",
     };
   }
   if (now.turnError) return { title: "Sorry.", text: now.turnError };

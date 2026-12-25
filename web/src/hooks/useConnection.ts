@@ -75,6 +75,8 @@ export function useConnection(events: ConnectionEvents) {
     socket.onclose = () => {
       readySocket.current = null;
       setErrorMessage("");
+      setSpeed(NO_SOUND);
+      setRoundTrip(null);
       setStatus("offline");
       onEnd();
     };

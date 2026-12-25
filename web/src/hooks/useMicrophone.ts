@@ -59,5 +59,9 @@ export function useMicrophone(
     setState("off");
   }
 
-  return { state, errorName, start, stop };
+  function readLoudness() {
+    return currentMicrophone.current?.readLoudness() ?? 0;
+  }
+
+  return { state, errorName, start, stop, readLoudness };
 }

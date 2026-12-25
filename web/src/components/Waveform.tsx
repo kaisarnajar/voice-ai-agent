@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Status } from "@/lib/connection";
+import { useLiveBars } from "@/hooks/useLiveBars";
 
 // The height of each bar in percent. Together they look like a voice.
 const BAR_HEIGHTS = [
@@ -9,12 +9,27 @@ const BAR_HEIGHTS = [
   28, 27, 11, 5, 5,
 ];
 
-/** The row of bars. The CSS moves them in a different way for each status. */
-export function Waveform({ status }: { status: Status }) {
+const LOWEST_BAR = 4; // percent, so silence is still a visible line
+
+/** How the bars move. The CSS has one style for each. */
+export type WaveMood = "calm" | "waiting" | "live" | "off";
+
+type WaveformProps = {
+  mood: WaveMood;
+  readLoudness: () => number; // used when the mood is "live"
+};
+
+/** The row of bars. When it is live, it draws the real voice. */
+export function Waveform({ mood, readLoudness }: WaveformProps) {
+  const isLive = mood === "live";
+  const liveBars = useLiveBars(BAR_HEIGHTS.length, isLive, readLoudness);
+
   return (
     // aria-hidden: only decoration, so screen readers skip it.
-    <div className="wave" data-status={status} aria-hidden="true">
-      {BAR_HEIGHTS.map((height, position) => {
+    <div className="wave" data-mood={mood} aria-hidden="true">
+      {BAR_HEIGHTS.map((calmHeight, position) => {
+        const liveHeight = Math.max(LOWEST_BAR, liveBars[position] * 100);
+        const height = isLive ? liveHeight : calmHeight;
         // The CSS uses these two values to draw and animate the bar.
         const style = { "--height": `${height}%`, "--position": position };
         return (

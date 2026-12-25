@@ -21,8 +21,8 @@
     background 400ms;
 }
 
-/* Connected: the bars breathe slowly. */
-.wave[data-status="connected"] .wave-bar {
+/* Calm: the bars breathe slowly. */
+.wave[data-mood="calm"] .wave-bar {
   animation: breathe 3.6s ease-in-out infinite alternate;
   animation-delay: calc(var(--position) * -0.23s);
 }
@@ -33,8 +33,8 @@
   }
 }
 
-/* Connecting: a small ripple runs from left to right. */
-.wave[data-status="connecting"] .wave-bar {
+/* Waiting: a small ripple runs from left to right. */
+.wave[data-mood="waiting"] .wave-bar {
   --height: 5% !important;
   animation: ripple 1.6s ease-in-out infinite;
   animation-delay: calc(var(--position) * 0.035s);
@@ -49,9 +49,13 @@
   }
 }
 
-/* No connection: a flat grey line. */
-.wave[data-status="offline"] .wave-bar,
-.wave[data-status="refused"] .wave-bar {
+/* Live: the bars follow a real voice, so they must move quickly. */
+.wave[data-mood="live"] .wave-bar {
+  transition-duration: 80ms;
+}
+
+/* Off: a flat grey line. */
+.wave[data-mood="off"] .wave-bar {
   --height: 3% !important;
   background: var(--on-deep-soft);
 }

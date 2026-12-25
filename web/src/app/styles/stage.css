@@ -1,6 +1,6 @@
 .stage {
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto 1fr auto auto auto;
   gap: 2rem;
   padding: 2.25rem clamp(1.5rem, 4vw, 3.5rem) clamp(2rem, 5vw, 3.5rem);
   color: var(--on-deep);
@@ -19,14 +19,6 @@
   letter-spacing: -0.01em;
 }
 
-.stage-message {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
 .stage-title {
   font-size: clamp(2.75rem, 6.5vw, 5.5rem);
   font-weight: 600;
@@ -39,12 +31,6 @@
   margin-top: 1rem;
   color: var(--on-deep-soft);
   font-size: 1.125rem;
-}
-
-.stage-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
 }
 
 .status-badge {
@@ -75,20 +61,56 @@
   --dot: var(--bad);
 }
 
-.stats {
+/* This row keeps its height without a button, so nothing jumps. */
+.stage-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+}
+
+.space-bar-hint {
+  margin-left: 0.5rem;
+  color: var(--on-deep-soft);
+}
+
+/* Phones and tablets have no space bar. */
+@media (hover: none) {
+  .space-bar-hint {
+    display: none;
+  }
+}
+
+.details {
+  color: var(--on-deep-soft);
+  font-size: 0.875rem;
+}
+
+.details summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.details summary:hover {
+  color: var(--on-deep);
+}
+
+.details-list {
   display: grid;
   grid-template-columns: repeat(3, auto);
   justify-content: start;
   gap: 1rem clamp(1.25rem, 4vw, 3rem);
+  margin: 1rem 0 0;
 }
 
-.stats-name {
-  color: var(--on-deep-soft);
+.details-name {
   font-size: 0.8125rem;
 }
 
-.stats-value {
+.details-value {
   margin: 0;
+  color: var(--on-deep);
   font-size: 1.125rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums; /* digits keep their place */

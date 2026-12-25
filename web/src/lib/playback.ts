@@ -1,5 +1,7 @@
 // Plays the agent's voice.
 
+import { LoudnessMeter } from "./loudness.ts";
+
 /**
  * The server sends sound as 16-bit whole numbers. The browser plays decimals
  * between -1 and 1. Example: 16384 becomes 0.5.
@@ -16,7 +18,13 @@ export function toDecimals(sound: ArrayBuffer) {
 /** Make this when the user clicks: browsers block sound before a click. */
 export class Speaker {
   private audio = new AudioContext();
+  private meter = new LoudnessMeter(this.audio);
   private playing: AudioBufferSourceNode | null = null;
+
+  constructor() {
+    // The sound goes through the meter to the speakers.
+    this.meter.input.connect(this.audio.destination);
+  }
 
   /** Plays one clip. A clip that is still playing stops first. */
   play(sound: ArrayBuffer, sampleRate: number, onEnd: () => void) {
@@ -30,8 +38,13 @@ export class Speaker {
     this.playing = this.audio.createBufferSource();
     this.playing.buffer = clip;
     this.playing.onended = onEnd;
-    this.playing.connect(this.audio.destination);
+    this.playing.connect(this.meter.input);
     this.playing.start();
+  }
+
+  /** How loud is the agent right now? From 0 to 1. */
+  readLoudness() {
+    return this.meter.read();
   }
 
   stop() {

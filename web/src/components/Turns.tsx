@@ -19,10 +19,14 @@ export function Turns({ turns }: { turns: Turn[] }) {
       {turns.map((turn) => (
         <li key={turn.id} className="turn">
           {/* React shows this as plain text, so HTML in it cannot run. */}
-          <p className="turn-speaker">You</p>
-          <p className="turn-question">{turn.question}</p>
-          <p className="turn-speaker">Agent</p>
-          <p>{turn.answer}</p>
+          <div className="bubble user">
+            <p className="bubble-speaker">You</p>
+            <p>{turn.question}</p>
+          </div>
+          <div className="bubble agent">
+            <p className="bubble-speaker">Agent</p>
+            <p>{turn.answer}</p>
+          </div>
           {turn.marks && <TimingChart marks={turn.marks} slowest={slowest} />}
         </li>
       ))}
