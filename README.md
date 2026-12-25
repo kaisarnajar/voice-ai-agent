@@ -51,6 +51,14 @@ npm run dev
 
 **4.** Open http://localhost:3000, press **Start** and allow the microphone. Then hold **Hold to talk** while you speak.
 
+## Measure the speed
+
+This plays a recorded question to the running server and prints how long the answer took. It uses a little of your Deepgram and Anthropic credit.
+
+```bash
+python -m benchmarks.simulate
+```
+
 ## Run the checks
 
 Server, from the main folder with `.venv` active:
@@ -76,6 +84,7 @@ npm run build
 | --- | --- |
 | `server/` | The voice server (Python, FastAPI) |
 | `tests/` | Tests for the server |
+| `benchmarks/` | A simulated caller that measures the speed |
 | `web/src/` | The page (Next.js, React, TypeScript) |
 | `web/public/` | The code that turns microphone sound into frames |
 | `web/tests/` | Tests for the page |
