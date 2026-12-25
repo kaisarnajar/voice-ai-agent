@@ -1,26 +1,43 @@
 # Results
 
-How long the caller waits, from the end of the question to the start of the answer.
+How long the caller waits, from the end of the question to the first sound of the answer.
 
 - **p50:** the middle result. This is a normal wait.
 - **p95:** a bad wait. With only 10 runs, it is simply the slowest one.
 
-Every row uses the same question, `question.wav` ("What is the capital of France?"), asked 10 times, one after another, with `python -m benchmarks.simulate`. The server runs on our own computer.
+We ask the same question after every phase: `question.wav` ("Tell me four sentences about the moon."), 10 times, one after another. The server runs on our own computer. To ask it once, run `python -m benchmarks.simulate`.
 
-| Date | Version | p50 | p95 |
-| --- | --- | --- | --- |
-| 2026-12-25 | Batch: each step waits for the one before | 2,560 ms | 3,774 ms |
+| Phase | p50 | p95 |
+| --- | --- | --- |
+| 1. Batch: each step waits for the one before | 9,685 ms | 11,387 ms |
+| 2. Streaming output: the voice starts after the first sentence | 2,479 ms | 3,111 ms |
 
-## Batch
+We measured phases 1 and 2 side by side and in turns, so a slow moment on the internet affected both. The answers were about equally long (47 and 49 words, p50).
+
+## Phase 1: batch
+
+Measured with commit `07bed9b`.
 
 | Step | p50 | p95 |
 | --- | --- | --- |
-| Speech to text | 511 ms | 1,598 ms |
-| Answer | 676 ms | 752 ms |
-| Voice | 1,369 ms | 1,534 ms |
+| Speech to text | 1,496 ms | 1,932 ms |
+| Whole answer | 979 ms | 1,174 ms |
+| Whole voice | 7,062 ms | 8,907 ms |
 
-- Making the voice is the slowest step. It takes about half of the wait.
-- The first run was the slowest (3,774 ms), because speech to text took 1,598 ms. The other nine took between 2,378 and 2,920 ms.
-- The answer here is one short sentence. Longer answers take longer.
+- Making the voice is the slowest step, because the caller waits for the sound of the whole answer (about 16 seconds of speech).
 
-All 10 delays, in order: 3774, 2812, 2420, 2535, 2519, 2378, 2920, 2396, 2585, 2685 ms.
+All 10 delays, in order: 9102, 8605, 9816, 8434, 9962, 11387, 9789, 9065, 9581, 10296 ms.
+
+## Phase 2: streaming output
+
+| Step | p50 | p95 |
+| --- | --- | --- |
+| Speech to text | 1,464 ms | 1,899 ms |
+| First words | 546 ms | 677 ms |
+| First sentence | 107 ms | 164 ms |
+| Voice, until the first piece of sound | 392 ms | 515 ms |
+
+- The caller waits about 7 seconds less. A longer answer does not make the wait longer any more.
+- Speech to text is now the slowest step. We send the whole recording only when the user has finished talking. The next phase sends it while they talk.
+
+All 10 delays, in order: 2389, 2783, 2579, 3111, 2257, 2521, 2255, 2490, 2453, 2468 ms.
