@@ -5,6 +5,8 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
+from server.messages import MessageError, check_frame, parse_text
+
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 app = FastAPI(title="Voice AI Agent")
@@ -20,12 +22,25 @@ async def ws_endpoint(ws: WebSocket) -> None:
     await ws.accept()
     try:
         while True:
-            message = await ws.receive_json()
-            if message["type"] == "ping":
-                # Send the client's own time back, so it can measure the round trip.
-                await ws.send_json({"type": "pong", "t": message["t"]})
+            data = await ws.receive()
+            if data["type"] == "websocket.disconnect":
+                break
+            try:
+                await handle_message(ws, data)
+            except MessageError as error:
+                await ws.send_json({"type": "error", "message": str(error)})
     except WebSocketDisconnect:
-        pass  # The browser closed the page.
+        pass  # The browser left while we were sending.
+
+
+async def handle_message(ws: WebSocket, data: dict) -> None:
+    """Handle one message. Binary is audio, text is JSON."""
+    if data.get("bytes") is not None:
+        check_frame(data["bytes"])
+        return
+    message = parse_text(data["text"])
+    # Send the client's own time back, so it can measure the round trip.
+    await ws.send_json({"type": "pong", "t": message["t"]})
 
 
 # Mounted last so routes above win over the static files.
