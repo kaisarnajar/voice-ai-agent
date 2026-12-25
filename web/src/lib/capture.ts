@@ -10,7 +10,9 @@ const MICROPHONE_SETTINGS = {
 };
 
 /** Starts listening. Calls onFrame 50 times per second, once for each frame. */
-export async function startMicrophone(onFrame: (frame: Int16Array) => void) {
+export async function startMicrophone(
+  onFrame: (frame: Int16Array<ArrayBuffer>) => void,
+) {
   // 1. Load our converter into the browser's audio thread.
   const audio = new AudioContext({ sampleRate: SAMPLES_PER_SECOND });
   await audio.audioWorklet.addModule("/worklet.js");

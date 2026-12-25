@@ -14,7 +14,7 @@ type MicrophoneState = "off" | "starting" | "on" | "failed";
 
 /** The main area: the name, the waveform, and what is happening now. */
 export function VoiceStage() {
-  const { status, errorMessage, retry } = useVoiceSocket();
+  const { status, errorMessage, retry, sendFrame } = useVoiceSocket();
   const [microphone, setMicrophone] = useState<MicrophoneState>("off");
   const [microphoneErrorName, setMicrophoneErrorName] = useState("");
   const isConnected = status === "connected";
@@ -22,7 +22,7 @@ export function VoiceStage() {
   async function start() {
     setMicrophone("starting");
     try {
-      await startMicrophone(createFrameLogger());
+      await startMicrophone(sendFrame);
       setMicrophone("on");
     } catch (error) {
       console.warn("The microphone did not start:", error);
@@ -41,7 +41,7 @@ export function VoiceStage() {
   if (isConnected && microphone === "on") {
     title = "Microphone on.";
     text =
-      "Your voice stays in this browser for now. Reload the page to turn the microphone off.";
+      "Your voice is going to the server. Reload the page to turn the microphone off.";
   }
   if (isConnected && microphone === "failed") {
     const problem = explainMicrophoneError(microphoneErrorName);
@@ -76,16 +76,4 @@ export function VoiceStage() {
       </div>
     </section>
   );
-}
-
-/** For now we only show in the console that frames arrive, once per second. */
-function createFrameLogger() {
-  let frameCount = 0;
-
-  return (frame: Int16Array) => {
-    frameCount += 1;
-    if (frameCount % 50 === 0) {
-      console.log(`${frameCount} frames, ${frame.byteLength} bytes each`);
-    }
-  };
 }

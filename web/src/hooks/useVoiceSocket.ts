@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Status } from "@/lib/connection";
 import { getServerUrl, HELLO, type ServerMessage } from "@/lib/protocol";
 
@@ -7,6 +7,9 @@ export function useVoiceSocket() {
   const [status, setStatus] = useState<Status>("connecting");
   const [errorMessage, setErrorMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+
+  // The connection we may send sound to. Empty until the server says "ready".
+  const readySocket = useRef<WebSocket | null>(null);
 
   // Runs when the page opens, and again each time retryCount changes.
   useEffect(() => {
@@ -23,6 +26,7 @@ export function useVoiceSocket() {
       const message: ServerMessage = JSON.parse(event.data);
 
       if (message.type === "ready") {
+        readySocket.current = socket;
         setStatus("connected");
       }
       if (message.type === "error") {
@@ -32,6 +36,7 @@ export function useVoiceSocket() {
     };
 
     socket.onclose = () => {
+      readySocket.current = null;
       setErrorMessage("");
       setStatus("offline");
     };
@@ -43,6 +48,7 @@ export function useVoiceSocket() {
       socket.onmessage = null;
       socket.onclose = null;
       socket.close();
+      readySocket.current = null;
     };
   }, [retryCount]);
 
@@ -52,5 +58,10 @@ export function useVoiceSocket() {
     setRetryCount(retryCount + 1);
   }
 
-  return { status, errorMessage, retry };
+  /** Sends one microphone frame. Without a ready connection it is dropped. */
+  function sendFrame(frame: Int16Array<ArrayBuffer>) {
+    readySocket.current?.send(frame);
+  }
+
+  return { status, errorMessage, retry, sendFrame };
 }

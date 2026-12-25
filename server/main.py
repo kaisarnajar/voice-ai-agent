@@ -1,5 +1,8 @@
 """The voice server. The page itself is the Next.js app in web/."""
 
+import logging
+from dataclasses import dataclass
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from server.messages import (
@@ -11,6 +14,21 @@ from server.messages import (
 
 app = FastAPI(title="Voice AI Agent")
 
+# Uvicorn runs our server. Using its logger shows our lines in the same terminal.
+logger = logging.getLogger("uvicorn.error")
+
+
+@dataclass
+class ReceivedAudio:
+    """Counts the microphone sound we got on one connection."""
+
+    frames: int = 0
+    bytes: int = 0
+
+    def add(self, frame: bytes) -> None:
+        self.frames += 1
+        self.bytes += len(frame)
+
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -21,23 +39,26 @@ def health() -> dict[str, str]:
 async def voice_connection(ws: WebSocket) -> None:
     """One open connection to one browser."""
     await ws.accept()
+    received = ReceivedAudio()
     try:
         while True:
             message = await ws.receive()
             if message["type"] == "websocket.disconnect":
                 break
-            await handle_message(ws, message)
+            await handle_message(ws, message, received)
     except WebSocketDisconnect:
         pass  # the browser left while we were sending
+    logger.info("Audio received: %d frames, %d bytes", received.frames, received.bytes)
 
 
-async def handle_message(ws: WebSocket, message: dict) -> None:
+async def handle_message(ws: WebSocket, message: dict, received: ReceivedAudio) -> None:
     """Handle one message. If it is wrong, say so and keep the connection open."""
     audio = message.get("bytes")
     text = message.get("text")
     try:
         if audio is not None:
             check_audio_frame(audio)
+            received.add(audio)
         else:
             await answer_text_message(ws, text)
     except MessageError as error:
