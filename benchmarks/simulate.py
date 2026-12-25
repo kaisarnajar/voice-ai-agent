@@ -81,17 +81,19 @@ async def ask(ws, sound: bytes) -> Reply:
 
     question = ""
     answer = ""
-    delay_ms = 0.0
+    delay_ms = None  # until the first piece of sound arrives
     while True:
         data = await ws.recv()
         if isinstance(data, bytes):
-            delay_ms = (time.perf_counter() - end_of_question) * 1000
+            if delay_ms is None:
+                delay_ms = (time.perf_counter() - end_of_question) * 1000
             continue
 
         message = json.loads(data)
-        if message["type"] == "audio_start":
-            question = message["question"]
-            answer = message["answer"]
+        if message["type"] == "question":
+            question = message["text"]
+        if message["type"] == "sentence":
+            answer = f"{answer} {message['text']}".strip()
         if message["type"] == "turn_done":
             return Reply(question, answer, delay_ms, message["marks"])
         if message["type"] in ("turn_failed", "error"):
@@ -101,8 +103,7 @@ async def ask(ws, sound: bytes) -> Reply:
 async def call(url: str, sound: bytes) -> Reply:
     """Connect to the server, ask the question and hang up."""
     try:
-        # max_size=None: the sound of a long answer is bigger than the normal limit.
-        async with websockets.connect(url, max_size=None) as ws:
+        async with websockets.connect(url) as ws:
             return await ask(ws, sound)
     except OSError:
         raise CallError(f"No server at {url}. Start it first.") from None
@@ -116,7 +117,7 @@ def show(reply: Reply) -> None:
     print(f"Delay:    {reply.delay_ms:.0f} ms from the end of the question")
     print("Finished on the server after:")
     for name, milliseconds in reply.marks.items():
-        print(f"  {name:<9} {milliseconds:.0f} ms")
+        print(f"  {name:<11} {milliseconds:.0f} ms")
 
 
 def main() -> None:

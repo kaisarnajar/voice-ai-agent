@@ -17,7 +17,11 @@ from benchmarks.simulate import (
 
 ANSWER = [
     json.dumps({"type": "stats", "frames": 5, "bytes": 3200}),
-    json.dumps({"type": "audio_start", "question": "Hello?", "answer": "Hi."}),
+    json.dumps({"type": "question", "text": "Hello?"}),
+    json.dumps({"type": "sentence", "text": "Hi."}),
+    json.dumps({"type": "audio_start", "sample_rate": 24000}),
+    bytes(4),
+    json.dumps({"type": "sentence", "text": "How are you?"}),
     bytes(4),
     json.dumps({"type": "turn_done", "marks": {"stt_done": 10}}),
 ]
@@ -74,7 +78,7 @@ async def test_it_speaks_in_real_time_and_returns_the_reply():
     assert ws.sent[1:-1] == [bytes(640)] * 5
     assert json.loads(ws.sent[-1]) == {"type": "end_of_speech"}
 
-    assert (reply.question, reply.answer) == ("Hello?", "Hi.")
+    assert (reply.question, reply.answer) == ("Hello?", "Hi. How are you?")
     assert reply.marks == {"stt_done": 10}
     assert 0 < reply.delay_ms < 100  # the time we spoke is not counted
 

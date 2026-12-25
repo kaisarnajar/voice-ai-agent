@@ -138,17 +138,6 @@ async def test_the_first_piece_does_not_wait_for_the_last():
 
 
 @pytest.mark.asyncio
-async def test_reply_joins_the_pieces(monkeypatch):
-    async def stream_reply(messages):
-        for piece in ["Paris", " it", " is. "]:
-            yield piece
-
-    model = ClaudeLanguageModel("test-model", client=None)
-    monkeypatch.setattr(model, "stream_reply", stream_reply)
-    assert await model.reply(QUESTION) == "Paris it is."
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("response", "error"),
     [

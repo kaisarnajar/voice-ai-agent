@@ -25,11 +25,6 @@ class ClaudeLanguageModel:
         self.model = model
         self.client = client  # tests pass one that never uses the internet
 
-    async def reply(self, messages: list[dict]) -> str:
-        """Write the whole answer to the conversation so far."""
-        pieces = [piece async for piece in self.stream_reply(messages)]
-        return "".join(pieces).strip()
-
     async def stream_reply(self, messages: list[dict]) -> AsyncIterator[str]:
         """Write the answer, and hand over each piece of text when it arrives."""
         has_text = False

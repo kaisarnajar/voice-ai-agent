@@ -10,7 +10,7 @@ export type AudioFrame = Int16Array<ArrayBuffer>;
 /** Our first message: it tells the server which audio format we use. */
 export const HELLO = {
   type: "hello",
-  version: 1,
+  version: 2,
   encoding: "pcm16",
   sample_rate: SAMPLES_PER_SECOND,
   channels: 1,
@@ -21,7 +21,9 @@ export type ServerMessage =
   | { type: "ready"; version: number }
   | { type: "pong"; t: number }
   | { type: "stats"; frames: number; bytes: number }
-  | { type: "audio_start"; question: string; answer: string; sample_rate: number }
+  | { type: "question"; text: string } // what the user said
+  | { type: "sentence"; text: string } // the next sentence of the answer
+  | { type: "audio_start"; sample_rate: number }
   | { type: "turn_done"; marks: Marks }
   | { type: "turn_failed"; message: string }
   | { type: "error"; message: string };

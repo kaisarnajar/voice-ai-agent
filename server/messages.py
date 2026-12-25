@@ -4,7 +4,7 @@ import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
 
-PROTOCOL_VERSION = 1  # raise this when the messages change
+PROTOCOL_VERSION = 2  # raise this when the messages change
 
 # The page introduces itself with "hello". These are the values we accept.
 ACCEPTED_FORMAT = {

@@ -1,23 +1,17 @@
 """Runs a whole turn: the user's speech goes in, the agent's speech comes out."""
 
-from dataclasses import dataclass
+import asyncio
 from pathlib import Path
 
 from server.errors import ServiceError
+from server.page import Page
+from server.sentences import SentenceSplitter
 from server.services import Services
 from server.trace import TRACE_FILE, Trace
+from server.tts import SpeechStream
 
 NOTHING_HEARD = "We did not hear anything. Please try again."
-
-
-@dataclass
-class Turn:
-    """Everything that one finished turn produced."""
-
-    question: str
-    answer: str
-    sound: bytes
-    trace: Trace
+NO_MORE_SENTENCES = None  # the last thing in the queue
 
 
 class Conversation:
@@ -29,37 +23,114 @@ class Conversation:
         self.messages: list[dict] = []
         self.turn_count = 0
 
-    async def run_turn(self, audio: bytes) -> Turn:
+    async def run_turn(self, audio: bytes, page: Page) -> Trace:
         self.turn_count += 1
         trace = Trace(turn_id=self.turn_count)
+        turn = Turn(self.services, page, trace)
         status = "error"  # until every step has worked
         try:
-            turn = await self.run_steps(audio, trace)
+            new_messages = await turn.run(audio, self.messages)
+            # Remember the turn only now, so a failed turn leaves nothing behind.
+            self.messages += new_messages
             status = "done"
-            return turn
+            return trace
+        except asyncio.CancelledError:
+            status = "stopped"  # the user interrupted, or left
+            raise
+        except ExceptionGroup as group:
+            raise find_first_error(group) from None
         finally:
             # This also runs when a step fails, so failed turns are saved too.
             trace.save(status, self.trace_file)
 
-    async def run_steps(self, audio: bytes, trace: Trace) -> Turn:
-        """The three steps. Each one waits for the one before it."""
+
+class Turn:
+    """One question and its answer. The agent speaks while it is still writing."""
+
+    def __init__(self, services: Services, page: Page, trace: Trace):
+        self.services = services
+        self.page = page
+        self.trace = trace
+        # The writer puts sentences in, and the speaker takes them out.
+        self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
+
+    async def run(self, audio: bytes, earlier_messages: list[dict]) -> list[dict]:
+        """Returns what the user and the agent said."""
+        question = await self.understand(audio)
+        await self.page.show_question(question)
+        user_message = {"role": "user", "content": question}
+
+        # Both run at the same time. If one fails, the other one stops too.
+        async with asyncio.TaskGroup() as tasks:
+            writing = tasks.create_task(self.write([*earlier_messages, user_message]))
+            tasks.create_task(self.speak())
+
+        agent_message = {"role": "assistant", "content": writing.result()}
+        return [user_message, agent_message]
+
+    async def understand(self, audio: bytes) -> str:
         if not audio:
             raise ServiceError(NOTHING_HEARD)
         question = await self.services.speech_to_text.transcribe(audio)
-        trace.mark("stt_done")
+        self.trace.mark("stt_done")
         if not question:
             raise ServiceError(NOTHING_HEARD)
+        return question
 
-        user_message = {"role": "user", "content": question}
-        answer = await self.services.language_model.reply(
-            [*self.messages, user_message]
-        )
-        trace.mark("llm_done")
+    async def write(self, messages: list[dict]) -> str:
+        """Write the answer, and hand over each sentence when it is complete."""
+        splitter = SentenceSplitter()
+        answer = ""
+        async for piece in self.services.language_model.stream_reply(messages):
+            answer += piece
+            for sentence in splitter.add(piece):
+                await self.hand_over(sentence)
 
-        sound = await self.services.text_to_speech.speak(answer)
-        trace.mark("tts_done")
+        last_sentence = splitter.finish()
+        if last_sentence:
+            await self.hand_over(last_sentence)
+        self.trace.mark("llm_done")
+        await self.sentences.put(NO_MORE_SENTENCES)
+        return answer.strip()
 
-        # Remember the turn only now, so a failed turn leaves nothing behind.
-        agent_message = {"role": "assistant", "content": answer}
-        self.messages += [user_message, agent_message]
-        return Turn(question, answer, sound, trace)
+    async def hand_over(self, sentence: str) -> None:
+        await self.page.show_sentence(sentence)
+        await self.sentences.put(sentence)
+
+    async def speak(self) -> None:
+        """Turn the sentences into sound."""
+        # We connect while the first sentence is still being written.
+        async with self.services.text_to_speech.open_stream() as stream:
+            first_sentence = await self.sentences.get()
+            await stream.speak(first_sentence)
+            # Send the other sentences, and play the sound at the same time.
+            async with asyncio.TaskGroup() as tasks:
+                tasks.create_task(self.send_other_sentences(stream))
+                tasks.create_task(self.play_sound(stream))
+
+    async def send_other_sentences(self, stream: SpeechStream) -> None:
+        while (sentence := await self.sentences.get()) is not NO_MORE_SENTENCES:
+            await stream.speak(sentence)
+        await stream.finish()
+
+    async def play_sound(self, stream: SpeechStream) -> None:
+        """Send each piece of sound to the page as soon as it arrives."""
+        has_sound = False
+        async for piece in stream.listen():
+            if not has_sound:
+                has_sound = True
+                self.trace.mark("first_audio")
+                await self.page.start_sound()
+            await self.page.play(piece)
+
+        if not has_sound:
+            raise ServiceError("Deepgram sent no sound.")
+        self.trace.mark("tts_done")
+
+
+def find_first_error(group: ExceptionGroup) -> Exception:
+    """Tasks that run together put their errors in a group. Take the first one out."""
+    error = group.exceptions[0]
+    if isinstance(error, ExceptionGroup):  # a group inside a group
+        return find_first_error(error)
+    return error

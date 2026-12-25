@@ -23,16 +23,13 @@ def talk(ws):
 def test_a_turn_sends_the_text_the_sound_and_the_times():
     with client.websocket_connect("/ws") as ws:
         talk(ws)
-        assert ws.receive_json() == {
-            "type": "audio_start",
-            "question": "Hello?",
-            "answer": "Answer to: Hello?",
-            "sample_rate": 24000,
-        }
-        assert ws.receive_bytes() == bytes([1, 2, 3, 4])
+        assert ws.receive_json() == {"type": "question", "text": "Hello?"}
+        assert ws.receive_json() == {"type": "sentence", "text": "Answer to: Hello?"}
+        assert ws.receive_json() == {"type": "audio_start", "sample_rate": 24000}
+        assert ws.receive_bytes() == b"Answer to: Hello?"
         done = ws.receive_json()
         assert done["type"] == "turn_done"
-        assert list(done["marks"]) == ["stt_done", "llm_done", "tts_done"]
+        assert "first_audio" in done["marks"]
 
 
 @pytest.mark.parametrize(
@@ -48,12 +45,15 @@ def test_a_failed_turn_is_shown_and_the_next_one_works(
     stand_in.speak_error = problem
     with client.websocket_connect("/ws") as ws:
         talk(ws)
+        assert ws.receive_json()["type"] == "question"
+        assert ws.receive_json()["type"] == "sentence"
         assert ws.receive_json() == {"type": "turn_failed", "message": message}
         assert "Turn failed" in caplog.text
 
         stand_in.speak_error = None
         talk(ws)
-        assert ws.receive_json()["type"] == "audio_start"
+        received = [ws.receive_json()["type"] for _ in range(3)]
+        assert received == ["question", "sentence", "audio_start"]
 
 
 def test_no_sound_at_all_is_explained():
@@ -71,21 +71,47 @@ def test_finishing_without_starting_is_an_error():
         assert ws.receive_json()["message"] == "end_of_speech needs a start before it"
 
 
-def test_the_connection_keeps_working_during_a_turn(stand_in, monkeypatch):
-    async def never_answer(messages):
+def test_talking_again_stops_the_answer(stand_in, monkeypatch):
+    normal_reply = stand_in.stream_reply
+
+    async def never_finish(messages):
+        yield "One. "
         await asyncio.sleep(60)
 
-    monkeypatch.setattr(stand_in, "reply", never_answer)
     with client.websocket_connect("/ws") as ws:
+        monkeypatch.setattr(stand_in, "stream_reply", never_finish)
         talk(ws)
+        received = [ws.receive_json()["type"] for _ in range(3)]
+        assert received == ["question", "sentence", "audio_start"]
+        assert ws.receive_bytes() == b"One."
+
+        # The connection keeps working during a turn.
         ws.send_json({"type": "ping", "t": 1})
         assert ws.receive_json() == {"type": "pong", "t": 1}
-        ws.send_json({"type": "start"})
-        assert ws.receive_json()["message"] == "Wait until the agent has answered"
 
-    # The browser left, so the turn was stopped, and still saved.
+        monkeypatch.setattr(stand_in, "stream_reply", normal_reply)
+        talk(ws)
+        received = [ws.receive_json()["type"] for _ in range(3)]
+        assert received == ["question", "sentence", "audio_start"]
+        assert ws.receive_bytes() == b"Answer to: Hello?"
+        assert ws.receive_json()["type"] == "turn_done"
+
+    lines = Path("traces.jsonl").read_text().splitlines()
+    assert [json.loads(line)["status"] for line in lines] == ["stopped", "done"]
+
+
+def test_the_turn_stops_when_the_browser_leaves(stand_in, monkeypatch):
+    async def never_answer(messages):
+        await asyncio.sleep(60)
+        yield "Too late."
+
+    monkeypatch.setattr(stand_in, "stream_reply", never_answer)
+    with client.websocket_connect("/ws") as ws:
+        talk(ws)
+        assert ws.receive_json()["type"] == "question"
+
     [line] = Path("traces.jsonl").read_text().splitlines()
-    assert json.loads(line)["status"] == "error"
+    assert json.loads(line)["status"] == "stopped"
 
 
 def test_the_server_does_not_start_without_keys(monkeypatch):

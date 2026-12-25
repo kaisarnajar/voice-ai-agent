@@ -1,8 +1,4 @@
-"""Text to speech, done by Deepgram.
-
-speak() sends the whole answer and waits for its whole sound.
-open_stream() sends sentence by sentence, and the sound comes in small pieces.
-"""
+"""Text to speech, done by Deepgram. The sound comes back in small pieces."""
 
 import asyncio
 import json
@@ -81,23 +77,6 @@ class DeepgramTextToSpeech:
         self.model = model  # the model also decides the voice
         self.deepgram = deepgram
 
-    async def speak(self, text: str) -> bytes:
-        """Turn the answer into sound (24 kHz)."""
-        response = await self.deepgram.post(
-            "/speak",
-            params={
-                "model": self.model,
-                "encoding": "linear16",  # Deepgram's name for 16-bit PCM
-                "sample_rate": TTS_RATE,
-                "container": "none",  # only the sound, without a file header
-            },
-            body=json.dumps({"text": text}).encode(),
-            content_type="application/json",
-        )
-        if not response.content:
-            raise ServiceError("Deepgram sent no sound.")
-        return response.content
-
     @asynccontextmanager
     async def open_stream(self) -> AsyncIterator[SpeechStream]:
         """Use it with "async with", so the connection is always closed."""
@@ -105,7 +84,7 @@ class DeepgramTextToSpeech:
             "/speak",
             params={
                 "model": self.model,
-                "encoding": "linear16",
+                "encoding": "linear16",  # Deepgram's name for 16-bit PCM
                 "sample_rate": TTS_RATE,
             },
         )

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useConnection } from "@/hooks/useConnection";
 import { Speaker } from "@/lib/playback";
 import type { ServerMessage } from "@/lib/protocol";
-import { addMarks, addTurn, type Turn } from "@/lib/turns";
+import { addMarks, addSentence, addTurn, type Turn } from "@/lib/turns";
 
 /** What is happening with the current question. */
 export type TurnState = "idle" | "listening" | "thinking" | "speaking";
@@ -25,15 +25,22 @@ export function useVoiceAgent() {
   });
 
   function handleMessage(message: ServerMessage) {
+    if (message.type === "question") {
+      setTurns((turns) => addTurn(turns, message.text));
+    }
+    if (message.type === "sentence") {
+      setTurns((turns) => addSentence(turns, message.text));
+    }
     if (message.type === "audio_start") {
       speaker.current?.start(message.sample_rate, () => setTurnState("idle"));
-      setTurns((turns) => addTurn(turns, message.question, message.answer));
     }
     if (message.type === "turn_done") {
       speaker.current?.finish();
       setTurns((turns) => addMarks(turns, message.marks));
     }
     if (message.type === "turn_failed") {
+      if (isTalking.current) return; // the user has already moved on
+      speaker.current?.stop();
       setTurnError(message.message);
       setTurnState("idle");
     }

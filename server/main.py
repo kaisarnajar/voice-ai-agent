@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from server.audio import TTS_RATE
 from server.config import load_settings
 from server.errors import ServiceError
 from server.messages import (
@@ -16,6 +15,7 @@ from server.messages import (
     check_audio_frame,
     read_text_message,
 )
+from server.page import Page
 from server.pipeline import Conversation
 from server.recorder import Recorder
 from server.services import create_services
@@ -58,8 +58,10 @@ class Connection:
     recorder: Recorder = field(default_factory=Recorder)
     turn_task: asyncio.Task | None = None
 
-    def is_turn_running(self) -> bool:
-        return self.turn_task is not None and not self.turn_task.done()
+    def stop_turn(self) -> None:
+        """Stop the answer. Does nothing if it is already complete."""
+        if self.turn_task:
+            self.turn_task.cancel()
 
 
 @app.get("/health")
@@ -83,8 +85,7 @@ async def voice_connection(ws: WebSocket) -> None:
         pass  # the browser left while we were sending
     finally:
         stats_timer.cancel()
-        if connection.turn_task:
-            connection.turn_task.cancel()  # nobody is there to hear the answer
+        connection.stop_turn()  # nobody is there to hear the answer
     received = connection.received
     logger.info("Audio received: %d frames, %d bytes", received.frames, received.bytes)
 
@@ -129,16 +130,11 @@ async def answer_text_message(connection: Connection, text: str) -> None:
         await ws.send_json({"type": "pong", "t": message["t"]})
 
     if message["type"] == "start":
-        start_recording(connection)
+        connection.stop_turn()  # the user wants to say something new
+        connection.recorder.start()
 
     if message["type"] == "end_of_speech":
         start_turn(connection)
-
-
-def start_recording(connection: Connection) -> None:
-    if connection.is_turn_running():
-        raise MessageError("Wait until the agent has answered")
-    connection.recorder.start()
 
 
 def start_turn(connection: Connection) -> None:
@@ -150,37 +146,17 @@ def start_turn(connection: Connection) -> None:
 
 
 async def run_turn(connection: Connection, audio: bytes) -> None:
-    """Run one turn and send the result. Every failure is logged and shown."""
+    """Run one turn. Every failure is logged and shown."""
+    page = Page(connection.ws)
     try:
-        await send_answer(connection, audio)
+        trace = await connection.conversation.run_turn(audio, page)
+        await page.finish(trace.marks)
     except WebSocketDisconnect:
         pass  # the browser left while we were sending
     except ServiceError as error:
         logger.warning("Turn failed: %s", error)
-        await send_turn_failed(connection.ws, str(error))
+        await page.show_problem(str(error))
     except Exception:
         # A mistake in our own code. The user gets no details, but we do.
         logger.exception("Turn failed")
-        await send_turn_failed(connection.ws, "Something went wrong on the server.")
-
-
-async def send_answer(connection: Connection, audio: bytes) -> None:
-    turn = await connection.conversation.run_turn(audio)
-    ws = connection.ws
-    await ws.send_json(
-        {
-            "type": "audio_start",
-            "question": turn.question,
-            "answer": turn.answer,
-            "sample_rate": TTS_RATE,
-        }
-    )
-    await ws.send_bytes(turn.sound)
-    await ws.send_json({"type": "turn_done", "marks": turn.trace.marks})
-
-
-async def send_turn_failed(ws: WebSocket, message: str) -> None:
-    try:
-        await ws.send_json({"type": "turn_failed", "message": message})
-    except WebSocketDisconnect:
-        pass  # the browser left before we could tell it
+        await page.show_problem("Something went wrong on the server.")

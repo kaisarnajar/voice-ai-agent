@@ -1,11 +1,34 @@
 """Things that several test files share. Pytest loads this file by itself."""
 
+import asyncio
+from contextlib import asynccontextmanager
+
 import pytest
 
 from server.main import app
 from server.services import Services
 
-SOUND = bytes([1, 2, 3, 4])
+
+class StandInSpeech:
+    """Plays the connection to Deepgram. The "sound" is the text itself."""
+
+    def __init__(self, error, is_silent):
+        self.error = error
+        self.is_silent = is_silent
+        self.sounds = asyncio.Queue()
+
+    async def speak(self, sentence):
+        if not self.is_silent:
+            await self.sounds.put(sentence.encode())
+
+    async def finish(self):
+        await self.sounds.put(None)
+
+    async def listen(self):
+        if self.error:
+            raise self.error
+        while (sound := await self.sounds.get()) is not None:
+            yield sound
 
 
 class StandIn:
@@ -14,19 +37,25 @@ class StandIn:
     def __init__(self):
         self.question = "Hello?"
         self.speak_error = None
+        self.is_silent = False
         self.requests = []
+        self.is_speech_open = False
 
     async def transcribe(self, audio):
         return self.question
 
-    async def reply(self, messages):
+    async def stream_reply(self, messages):
         self.requests.append(messages)
-        return f"Answer to: {messages[-1]['content']}"
+        yield "Answer to: "
+        yield messages[-1]["content"]
 
-    async def speak(self, text):
-        if self.speak_error:
-            raise self.speak_error
-        return SOUND
+    @asynccontextmanager
+    async def open_stream(self):
+        self.is_speech_open = True
+        try:
+            yield StandInSpeech(self.speak_error, self.is_silent)
+        finally:
+            self.is_speech_open = False
 
 
 @pytest.fixture

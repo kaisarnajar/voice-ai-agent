@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-import { TimingChart } from "@/components/TimingChart";
-import type { Turn } from "@/lib/turns";
+import { formatSeconds, type Turn } from "@/lib/turns";
 
 /** Everything said so far, with the newest turn at the bottom. */
 export function Turns({ turns }: { turns: Turn[] }) {
@@ -11,9 +10,6 @@ export function Turns({ turns }: { turns: Turn[] }) {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [turns]);
 
-  const totals = turns.map((turn) => turn.marks?.tts_done ?? 0);
-  const slowest = Math.max(...totals);
-
   return (
     <ol ref={list} className="turn-list">
       {turns.map((turn) => (
@@ -23,11 +19,17 @@ export function Turns({ turns }: { turns: Turn[] }) {
             <p className="bubble-speaker">You</p>
             <p>{turn.question}</p>
           </div>
-          <div className="bubble agent">
-            <p className="bubble-speaker">Agent</p>
-            <p>{turn.answer}</p>
-          </div>
-          {turn.marks && <TimingChart marks={turn.marks} slowest={slowest} />}
+          {turn.answer && (
+            <div className="bubble agent">
+              <p className="bubble-speaker">Agent</p>
+              <p>{turn.answer}</p>
+            </div>
+          )}
+          {turn.marks && (
+            <p className="timing">
+              Ready in {formatSeconds(turn.marks.first_audio)}
+            </p>
+          )}
         </li>
       ))}
     </ol>
