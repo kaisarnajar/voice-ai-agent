@@ -6,6 +6,7 @@ import {
   addTurn,
   formatSeconds,
   getSteps,
+  hasWords,
 } from "../src/lib/turns.ts";
 
 const MARKS = {
@@ -44,4 +45,10 @@ test("the answer grows and the times go to the newest turn", () => {
     },
   ]);
   assert.equal(first.length, 1); // the old list did not change
+});
+
+test("the live text shows as soon as there is one word", () => {
+  assert.equal(hasWords({ sure: "", guess: "" }), false);
+  assert.equal(hasWords({ sure: "", guess: "Tell" }), true);
+  assert.equal(hasWords({ sure: "Tell me.", guess: "" }), true);
 });

@@ -15,6 +15,19 @@ export type Turn = {
   marks: Marks | null; // null until the server sends the times
 };
 
+/** What the user has said so far, while they are still talking. */
+export type LiveText = {
+  sure: string; // never changes any more
+  guess: string; // may still change
+};
+
+export const NO_TEXT: LiveText = { sure: "", guess: "" };
+
+/** During silence, both texts are empty. */
+export function hasWords(liveText: LiveText) {
+  return liveText.sure !== "" || liveText.guess !== "";
+}
+
 /** Returns a new list, because React only notices a new one. */
 export function addTurn(turns: Turn[], question: string) {
   const newTurn: Turn = { id: turns.length, question, answer: "", marks: null };

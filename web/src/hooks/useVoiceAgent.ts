@@ -2,7 +2,14 @@ import { useRef, useState } from "react";
 import { useConnection } from "@/hooks/useConnection";
 import { Speaker } from "@/lib/playback";
 import type { ServerMessage } from "@/lib/protocol";
-import { addMarks, addSentence, addTurn, type Turn } from "@/lib/turns";
+import {
+  addMarks,
+  addSentence,
+  addTurn,
+  type LiveText,
+  NO_TEXT,
+  type Turn,
+} from "@/lib/turns";
 
 /** What is happening with the current question. */
 export type TurnState = "idle" | "listening" | "thinking" | "speaking";
@@ -14,6 +21,7 @@ export function useVoiceAgent() {
   const [turnState, setTurnState] = useState<TurnState>("idle");
   const [turnError, setTurnError] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [liveText, setLiveText] = useState<LiveText>(NO_TEXT);
 
   const isTalking = useRef(false);
   const speaker = useRef<Speaker | null>(null);
@@ -25,7 +33,11 @@ export function useVoiceAgent() {
   });
 
   function handleMessage(message: ServerMessage) {
+    if (message.type === "live_text") {
+      setLiveText({ sure: message.sure, guess: message.guess });
+    }
     if (message.type === "question") {
+      setLiveText(NO_TEXT); // the complete question takes its place
       setTurns((turns) => addTurn(turns, message.text));
     }
     if (message.type === "sentence") {
@@ -41,6 +53,7 @@ export function useVoiceAgent() {
     if (message.type === "turn_failed") {
       if (isTalking.current) return; // the user has already moved on
       speaker.current?.stop();
+      setLiveText(NO_TEXT);
       setTurnError(message.message);
       setTurnState("idle");
     }
@@ -57,6 +70,7 @@ export function useVoiceAgent() {
     isTalking.current = false;
     speaker.current?.close();
     speaker.current = null;
+    setLiveText(NO_TEXT);
     setTurnState("idle");
     setTurnError("");
   }
@@ -100,6 +114,7 @@ export function useVoiceAgent() {
     turnState,
     turnError,
     turns,
+    liveText,
     startTalking,
     stopTalking,
     stopSpeaking,

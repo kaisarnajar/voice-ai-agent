@@ -76,6 +76,11 @@
   color: var(--on-deep-soft);
 }
 
+/* Words that may still change while the user is talking. */
+.guess {
+  color: var(--on-deep-soft);
+}
+
 .timing {
   margin-top: 0.75rem;
   color: var(--ink-soft);
