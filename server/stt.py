@@ -1,14 +1,8 @@
-"""Speech to text, done by Deepgram.
-
-transcribe() sends a whole recording and waits for its text.
-open_stream() sends the sound while the user talks, and the text comes meanwhile.
-"""
+"""Speech to text, done by Deepgram. The text comes while the user is talking."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-
-import httpx
 
 from server.audio import MIC_RATE
 from server.deepgram import CONNECTION_LOST, DeepgramClient, DeepgramSocket
@@ -61,40 +55,15 @@ class DeepgramSpeechToText:
         self.model = model
         self.deepgram = deepgram
 
-    async def transcribe(self, audio: bytes) -> str:
-        """Turn the user's speech (16 kHz) into text. Silence gives empty text."""
-        response = await self.deepgram.post(
-            "/listen",
-            params={
-                "model": self.model,
-                "encoding": "linear16",  # Deepgram's name for 16-bit PCM
-                "sample_rate": MIC_RATE,
-                "smart_format": "true",  # adds capitals and punctuation
-            },
-            body=audio,
-            content_type="application/octet-stream",
-        )
-        return read_transcript(response)
-
     @asynccontextmanager
     async def open_stream(self) -> AsyncIterator[TranscriptStream]:
         """Use it with "async with", so the connection is always closed."""
         params = {
             "model": self.model,
-            "encoding": "linear16",
+            "encoding": "linear16",  # Deepgram's name for 16-bit PCM
             "sample_rate": MIC_RATE,
-            "smart_format": "true",
+            "smart_format": "true",  # adds capitals and punctuation
             "interim_results": "true",  # also send the first guesses
         }
         async with self.deepgram.open_socket("/listen", params) as socket:
             yield TranscriptStream(socket)
-
-
-def read_transcript(response: httpx.Response) -> str:
-    """Find the text in Deepgram's answer."""
-    try:
-        # We send one channel, and the first alternative is the best guess.
-        channel = response.json()["results"]["channels"][0]
-        return channel["alternatives"][0]["transcript"]
-    except (ValueError, KeyError, IndexError, TypeError):
-        raise ServiceError("Deepgram sent an answer we do not understand.") from None

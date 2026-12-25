@@ -7,7 +7,6 @@ import pytest
 
 from server.errors import ServiceError
 
-AUDIO = bytes(640)
 TIMES_UNTIL_SOUND = ["stt_done", "first_words", "first_sentence", "first_audio"]
 
 
@@ -17,8 +16,8 @@ def read_traces(conversation):
 
 
 @pytest.mark.asyncio
-async def test_a_turn_gives_text_sound_and_times(conversation, page):
-    trace = await conversation.run_turn(AUDIO, page)
+async def test_a_turn_gives_text_sound_and_times(ask, conversation, page):
+    trace = await ask()
 
     assert page.events == [
         ("question", "Hello?"),
@@ -34,8 +33,8 @@ async def test_a_turn_gives_text_sound_and_times(conversation, page):
 
 
 @pytest.mark.asyncio
-async def test_the_page_gets_the_times_with_the_first_sound(conversation, page):
-    await conversation.run_turn(AUDIO, page)
+async def test_the_page_gets_the_times_with_the_first_sound(ask, page):
+    await ask()
 
     times = [page.marks[name] for name in TIMES_UNTIL_SOUND]
     assert times == sorted(times)
@@ -43,7 +42,7 @@ async def test_the_page_gets_the_times_with_the_first_sound(conversation, page):
 
 @pytest.mark.asyncio
 async def test_the_agent_speaks_before_the_answer_is_complete(
-    conversation, page, stand_in, monkeypatch
+    ask, conversation, page, stand_in, monkeypatch
 ):
     async def stream_reply(messages):
         yield "One. "
@@ -53,7 +52,7 @@ async def test_the_agent_speaks_before_the_answer_is_complete(
         yield "."
 
     monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
-    await conversation.run_turn(AUDIO, page)
+    await ask()
 
     sounds = [event[1] for event in page.events if event[0] == "play"]
     assert sounds == [b"One.", b"Two.", b"Three."]
@@ -62,11 +61,11 @@ async def test_the_agent_speaks_before_the_answer_is_complete(
 
 
 @pytest.mark.asyncio
-async def test_the_agent_remembers_earlier_turns(conversation, page, stand_in):
+async def test_the_agent_remembers_earlier_turns(ask, stand_in):
     stand_in.question = "First"
-    await conversation.run_turn(AUDIO, page)
+    await ask()
     stand_in.question = "Second"
-    await conversation.run_turn(AUDIO, page)
+    await ask()
 
     assert stand_in.requests[0] == [{"role": "user", "content": "First"}]
     assert stand_in.requests[1] == [
@@ -77,10 +76,10 @@ async def test_the_agent_remembers_earlier_turns(conversation, page, stand_in):
 
 
 @pytest.mark.asyncio
-async def test_a_failed_turn_is_saved_but_not_remembered(conversation, page, stand_in):
+async def test_a_failed_turn_is_saved_but_not_remembered(ask, conversation, stand_in):
     stand_in.speak_error = ServiceError("Deepgram took too long.")
     with pytest.raises(ServiceError, match="took too long"):
-        await conversation.run_turn(AUDIO, page)
+        await ask()
 
     assert conversation.messages == []
     assert not stand_in.is_speech_open
@@ -88,14 +87,14 @@ async def test_a_failed_turn_is_saved_but_not_remembered(conversation, page, sta
 
     # The next turn works again.
     stand_in.speak_error = None
-    await conversation.run_turn(AUDIO, page)
+    await ask()
     assert len(conversation.messages) == 2
     assert read_traces(conversation)[1]["turn_id"] == 2
 
 
 @pytest.mark.asyncio
 async def test_when_the_language_model_fails_the_voice_stops_too(
-    conversation, page, stand_in, monkeypatch
+    ask, conversation, page, stand_in, monkeypatch
 ):
     async def stream_reply(messages):
         yield "One. "
@@ -104,21 +103,21 @@ async def test_when_the_language_model_fails_the_voice_stops_too(
 
     monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
     with pytest.raises(ServiceError, match="The AI model stopped"):
-        await conversation.run_turn(AUDIO, page)
+        await ask()
     assert not stand_in.is_speech_open
     assert conversation.messages == []
 
 
 @pytest.mark.asyncio
 async def test_a_stopped_turn_closes_everything(
-    conversation, page, stand_in, monkeypatch
+    ask, conversation, page, stand_in, monkeypatch
 ):
     async def stream_reply(messages):
         yield "One. "
         await asyncio.sleep(60)
 
     monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
-    turn = asyncio.create_task(conversation.run_turn(AUDIO, page))
+    turn = asyncio.create_task(ask())
     await page.has_sound.wait()
     turn.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -130,21 +129,15 @@ async def test_a_stopped_turn_closes_everything(
 
 
 @pytest.mark.asyncio
-async def test_silence_does_not_reach_the_language_model(conversation, page, stand_in):
+async def test_silence_does_not_reach_the_language_model(ask, stand_in):
     stand_in.question = ""
     with pytest.raises(ServiceError, match="did not hear anything"):
-        await conversation.run_turn(AUDIO, page)
+        await ask()
     assert stand_in.requests == []
 
 
 @pytest.mark.asyncio
-async def test_no_sound_from_the_microphone_is_explained(conversation, page):
-    with pytest.raises(ServiceError, match="did not hear anything"):
-        await conversation.run_turn(b"", page)
-
-
-@pytest.mark.asyncio
-async def test_no_sound_from_deepgram_is_explained(conversation, page, stand_in):
+async def test_no_sound_from_deepgram_is_explained(ask, stand_in):
     stand_in.is_silent = True
     with pytest.raises(ServiceError, match="sent no sound"):
-        await conversation.run_turn(AUDIO, page)
+        await ask()

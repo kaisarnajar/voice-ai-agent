@@ -9,6 +9,10 @@ class Page:
     def __init__(self, ws: WebSocket):
         self.ws = ws
 
+    async def show_live_text(self, sure: str, guess: str) -> None:
+        """What the user has said so far. The guess at the end may still change."""
+        await self.ws.send_json({"type": "live_text", "sure": sure, "guess": guess})
+
     async def show_question(self, text: str) -> None:
         await self.ws.send_json({"type": "question", "text": text})
 

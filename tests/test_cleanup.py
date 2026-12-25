@@ -53,7 +53,7 @@ async def ask(session):
     session.page.ws.has_sound.clear()
     session.start_listening()
     session.add_audio(FRAME)
-    session.start_turn()
+    session.finish_listening()
     await session.page.ws.has_sound.wait()
 
 

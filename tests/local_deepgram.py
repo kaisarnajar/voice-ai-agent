@@ -2,7 +2,6 @@
 
 from contextlib import asynccontextmanager
 
-import httpx
 import websockets
 
 from server.deepgram import DeepgramClient
@@ -15,5 +14,4 @@ async def connect_to(pretend_deepgram, monkeypatch, **options):
         port = next(iter(server.sockets)).getsockname()[1]
         url = f"ws://localhost:{port}/v1"
         monkeypatch.setattr("server.deepgram.DEEPGRAM_SOCKET_URL", url)
-        async with httpx.AsyncClient() as http:
-            yield DeepgramClient("test-key", http)
+        yield DeepgramClient("test-key")

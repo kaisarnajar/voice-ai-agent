@@ -5,8 +5,6 @@ import pytest
 from server.llm import AnswerCutOff
 from server.pipeline import APOLOGY
 
-AUDIO = bytes(640)
-
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
@@ -21,7 +19,7 @@ AUDIO = bytes(640)
     ],
 )
 async def test_the_answer_ends_well(
-    conversation, page, stand_in, monkeypatch, pieces, is_cut_off, answer
+    ask, conversation, page, stand_in, monkeypatch, pieces, is_cut_off, answer
 ):
     async def stream_reply(messages):
         for piece in pieces:
@@ -30,7 +28,7 @@ async def test_the_answer_ends_well(
             raise AnswerCutOff
 
     monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
-    await conversation.run_turn(AUDIO, page)
+    await ask()
 
     shown = [event[1] for event in page.events if event[0] == "sentence"]
     spoken = [event[1].decode() for event in page.events if event[0] == "play"]

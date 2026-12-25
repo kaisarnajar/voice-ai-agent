@@ -5,7 +5,6 @@ import json
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 
-import httpx
 import pytest
 from local_deepgram import connect_to
 
@@ -141,10 +140,9 @@ async def test_a_refused_connection_is_explained(monkeypatch, status, error):
 @pytest.mark.asyncio
 async def test_no_internet_is_explained(monkeypatch):
     monkeypatch.setattr("server.deepgram.DEEPGRAM_SOCKET_URL", "ws://localhost:1/v1")
-    async with httpx.AsyncClient() as http:
-        with pytest.raises(ServiceError, match="could not reach"):
-            async with DeepgramClient("test-key", http).open_socket("/speak", {}):
-                pass
+    with pytest.raises(ServiceError, match="could not reach"):
+        async with DeepgramClient("test-key").open_socket("/speak", {}):
+            pass
 
 
 @pytest.mark.asyncio

@@ -8,7 +8,10 @@ from server.llm import AnswerCutOff
 from server.page import Page
 from server.sentences import SentenceSplitter
 from server.services import Services
+from server.speech import LiveSpeech
+from server.stt import TranscriptStream
 from server.trace import TRACE_FILE, Trace
+from server.transcript import QuestionText
 from server.tts import SpeechStream
 
 NOTHING_HEARD = "We did not hear anything. Please try again."
@@ -25,13 +28,14 @@ class Conversation:
         self.messages: list[dict] = []
         self.turn_count = 0
 
-    async def run_turn(self, audio: bytes, page: Page) -> Trace:
+    async def run_turn(self, speech: LiveSpeech, page: Page) -> Trace:
+        """Starts when the user starts to talk, and ends after the answer."""
         self.turn_count += 1
         trace = Trace(turn_id=self.turn_count)
         turn = Turn(self.services, page, trace)
         status = "error"  # until every step has worked
         try:
-            new_messages = await turn.run(audio, self.messages)
+            new_messages = await turn.run(speech, self.messages)
             # Remember the turn only now, so a failed turn leaves nothing behind.
             self.messages += new_messages
             status = "done"
@@ -57,9 +61,16 @@ class Turn:
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
         self.answer: list[str] = []  # every sentence so far
 
-    async def run(self, audio: bytes, earlier_messages: list[dict]) -> list[dict]:
+    async def run(self, speech: LiveSpeech, earlier_messages: list[dict]) -> list[dict]:
         """Returns what the user and the agent said."""
-        question = await self.understand(audio)
+        question = await self.understand(speech)
+        # The caller's wait begins when they stop talking.
+        await speech.finished.wait()
+        self.trace.started_at = speech.finished_at
+        self.trace.mark("stt_done")
+        if not question:
+            raise ServiceError(NOTHING_HEARD)
+
         await self.page.show_question(question)
         user_message = {"role": "user", "content": question}
 
@@ -71,14 +82,23 @@ class Turn:
         agent_message = {"role": "assistant", "content": " ".join(self.answer)}
         return [user_message, agent_message]
 
-    async def understand(self, audio: bytes) -> str:
-        if not audio:
-            raise ServiceError(NOTHING_HEARD)
-        question = await self.services.speech_to_text.transcribe(audio)
-        self.trace.mark("stt_done")
-        if not question:
-            raise ServiceError(NOTHING_HEARD)
-        return question
+    async def understand(self, speech: LiveSpeech) -> str:
+        """Turn the speech into text while the user is still talking."""
+        question = QuestionText()
+        async with (
+            self.services.speech_to_text.open_stream() as stream,
+            asyncio.TaskGroup() as tasks,
+        ):
+            tasks.create_task(self.send_speech(speech, stream))
+            async for transcript in stream.listen():
+                question.add(transcript)
+                await self.page.show_live_text(question.sure, question.guess)
+        return question.read()
+
+    async def send_speech(self, speech: LiveSpeech, stream: TranscriptStream) -> None:
+        async for frame in speech.read():
+            await stream.send_audio(frame)
+        await stream.finish()
 
     async def write(self, messages: list[dict]) -> None:
         """Write the answer, and hand over each sentence when it is complete."""

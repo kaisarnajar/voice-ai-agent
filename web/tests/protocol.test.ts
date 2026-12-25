@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { getServerUrl, HELLO } from "../src/lib/protocol.ts";
 
 test("hello describes the audio format the server accepts", () => {
-  assert.equal(HELLO.version, 3);
+  assert.equal(HELLO.version, 4);
   assert.equal(HELLO.encoding, "pcm16");
   assert.equal(HELLO.sample_rate, 16000);
   assert.equal(HELLO.channels, 1);

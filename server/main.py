@@ -101,4 +101,4 @@ async def handle_text_message(ws: WebSocket, session: Session, text: str) -> Non
         session.start_listening()
 
     if message["type"] == "end_of_speech":
-        session.start_turn()
+        session.finish_listening()
