@@ -1,6 +1,6 @@
 # Voice AI Agent
 
-> 🚧 **Work in progress.** The page can send your voice to the server, but the agent cannot understand or answer yet. Everything here may change.
+> 🚧 **Work in progress.** The server can already understand and answer, but the page cannot use this yet. Everything here may change.
 
 An AI-powered voice agent that listens, understands, and responds to natural human conversations in real time.
 
@@ -19,9 +19,18 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 
 ## Run it
 
-You need Python 3.12 and Node.js 24 or newer. No API keys are needed yet.
+You need Python 3.12, Node.js 24 or newer, and two API keys:
 
-**1. Start the voice server** (port 8000):
+- [Deepgram](https://console.deepgram.com), for speech to text and text to speech
+- [Anthropic](https://platform.claude.com), for the answers
+
+**1. Add your keys.** Copy the example file, then fill in both keys in `.env`:
+
+```bash
+cp .env.example .env
+```
+
+**2. Start the voice server** (port 8000):
 
 ```bash
 python3.12 -m venv .venv
@@ -30,7 +39,7 @@ pip install -r requirements-dev.txt
 uvicorn server.main:app --port 8000
 ```
 
-**2. Start the page** in a second terminal (port 3000):
+**3. Start the page** in a second terminal (port 3000):
 
 ```bash
 cd web
@@ -38,7 +47,7 @@ npm install
 npm run dev
 ```
 
-**3.** Open http://localhost:3000, press **Start** and allow the microphone.
+**4.** Open http://localhost:3000, press **Start** and allow the microphone.
 
 ## Run the checks
 

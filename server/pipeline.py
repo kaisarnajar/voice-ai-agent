@@ -7,6 +7,8 @@ from server.errors import ServiceError
 from server.services import Services
 from server.trace import TRACE_FILE, Trace
 
+NOTHING_HEARD = "We did not hear anything. Please try again."
+
 
 @dataclass
 class Turn:
@@ -41,10 +43,12 @@ class Conversation:
 
     async def run_steps(self, audio: bytes, trace: Trace) -> Turn:
         """The three steps. Each one waits for the one before it."""
+        if not audio:
+            raise ServiceError(NOTHING_HEARD)
         question = await self.services.speech_to_text.transcribe(audio)
         trace.mark("stt_done")
         if not question:
-            raise ServiceError("We did not hear anything. Please try again.")
+            raise ServiceError(NOTHING_HEARD)
 
         user_message = {"role": "user", "content": question}
         answer = await self.services.language_model.reply(

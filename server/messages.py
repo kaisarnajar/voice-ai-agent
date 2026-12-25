@@ -34,7 +34,7 @@ def read_text_message(text: str) -> dict:
         check_hello(message)
     elif message_type == "ping":
         check_ping(message)
-    else:
+    elif message_type not in ("start", "end_of_speech"):  # these need no checks
         raise MessageError("Unknown message type")
 
     return message

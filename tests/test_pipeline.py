@@ -6,41 +6,13 @@ import pytest
 
 from server.errors import ServiceError
 from server.pipeline import Conversation
-from server.services import Services
 
 AUDIO = bytes(640)
-SOUND = bytes([1, 2, 3, 4])
-
-
-class StandIn:
-    """Plays all three services, and remembers what the language model got."""
-
-    def __init__(self):
-        self.question = "Hello?"
-        self.speak_error = None
-        self.requests = []
-
-    async def transcribe(self, audio):
-        return self.question
-
-    async def reply(self, messages):
-        self.requests.append(messages)
-        return f"Answer to: {messages[-1]['content']}"
-
-    async def speak(self, text):
-        if self.speak_error:
-            raise self.speak_error
-        return SOUND
+SOUND = bytes([1, 2, 3, 4])  # what the stand-in says
 
 
 @pytest.fixture
-def stand_in():
-    return StandIn()
-
-
-@pytest.fixture
-def conversation(stand_in, tmp_path):
-    services = Services(stand_in, stand_in, stand_in)
+def conversation(services, tmp_path):
     return Conversation(services, tmp_path / "traces.jsonl")
 
 
@@ -103,3 +75,9 @@ async def test_silence_does_not_reach_the_language_model(conversation, stand_in)
     with pytest.raises(ServiceError, match="did not hear anything"):
         await conversation.run_turn(AUDIO)
     assert stand_in.requests == []
+
+
+@pytest.mark.asyncio
+async def test_no_sound_at_all_is_explained(conversation):
+    with pytest.raises(ServiceError, match="did not hear anything"):
+        await conversation.run_turn(b"")
