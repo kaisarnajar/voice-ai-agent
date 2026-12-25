@@ -7,7 +7,7 @@ from server.config import load_settings
 
 def test_defaults_are_used_when_values_are_missing_or_empty():
     settings = load_settings({"LLM_MODEL": ""})
-    assert settings.llm_model == "anthropic/claude-haiku-4.5"
+    assert settings.llm_model == "claude-haiku-5-5"
     assert settings.end_of_turn_threshold == 0.7
 
 
@@ -40,15 +40,15 @@ def test_a_bad_true_or_false_is_explained():
 
 def test_a_missing_key_is_named():
     settings = load_settings({"DEEPGRAM_API_KEY": "dg-test"})
-    with pytest.raises(RuntimeError, match="Add OPENROUTER_API_KEY"):
+    with pytest.raises(RuntimeError, match="Add ANTHROPIC_API_KEY"):
         settings.require_keys()
 
 
 def test_keys_are_accepted_and_never_printed():
     settings = load_settings(
-        {"DEEPGRAM_API_KEY": "dg-test", "OPENROUTER_API_KEY": "or-test"}
+        {"DEEPGRAM_API_KEY": "dg-test", "ANTHROPIC_API_KEY": "an-test"}
     )
     settings.require_keys()
     printed = repr(settings)
     assert "dg-test" not in printed
-    assert "or-test" not in printed
+    assert "an-test" not in printed

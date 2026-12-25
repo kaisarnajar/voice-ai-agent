@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 class Settings:
     # repr=False: never show the keys when the settings are printed.
     deepgram_api_key: str = field(repr=False)
-    openrouter_api_key: str = field(repr=False)
+    anthropic_api_key: str = field(repr=False)
     stt_model: str  # speech to text
     llm_model: str  # writes the answers
     tts_model: str  # text to speech
@@ -25,8 +25,8 @@ class Settings:
             return  # the fakes need no keys
         if not self.deepgram_api_key:
             raise RuntimeError("Add DEEPGRAM_API_KEY to your .env file.")
-        if not self.openrouter_api_key:
-            raise RuntimeError("Add OPENROUTER_API_KEY to your .env file.")
+        if not self.anthropic_api_key:
+            raise RuntimeError("Add ANTHROPIC_API_KEY to your .env file.")
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -38,9 +38,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     # "or" uses the default when a value is missing or empty.
     return Settings(
         deepgram_api_key=env.get("DEEPGRAM_API_KEY") or "",
-        openrouter_api_key=env.get("OPENROUTER_API_KEY") or "",
+        anthropic_api_key=env.get("ANTHROPIC_API_KEY") or "",
         stt_model=env.get("STT_MODEL") or "nova-3",
-        llm_model=env.get("LLM_MODEL") or "anthropic/claude-haiku-4.5",
+        llm_model=env.get("LLM_MODEL") or "claude-haiku-5-5",
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),
         use_fake_services=read_true_or_false(env, "USE_FAKE_SERVICES", default=False),
