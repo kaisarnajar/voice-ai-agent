@@ -1,11 +1,12 @@
 # Voice AI Agent
 
-> 🚧 **Work in progress.** The server can already understand and answer, but the page cannot use this yet. Everything here may change.
+> 🚧 **Work in progress.** You can ask a question and hear an answer, but it takes a few seconds. Everything here may change.
 
 An AI-powered voice agent that listens, understands, and responds to natural human conversations in real time.
 
 ## What works today
 
+- Hold a button, ask a question, and hear the agent answer. It remembers the conversation.
 - The page connects to the voice server and shows the connection status.
 - Start and Stop turn the microphone on and off, with clear messages when something goes wrong.
 - Your voice travels to the server in small pieces, 50 times per second.
@@ -13,9 +14,9 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 
 ## What comes next
 
-- **Listen:** turn speech into text as the user talks
-- **Understand:** follow the conversation and write an answer
-- **Respond:** speak the answer in a natural voice, with little delay
+- **Faster answers:** start speaking before the whole answer is ready
+- **No button:** the agent hears by itself when you start and stop talking
+- **Interrupting:** talk over the agent, and it stops to listen
 
 ## Run it
 
@@ -47,7 +48,7 @@ npm install
 npm run dev
 ```
 
-**4.** Open http://localhost:3000, press **Start** and allow the microphone.
+**4.** Open http://localhost:3000, press **Start** and allow the microphone. Then hold **Hold to talk** while you speak.
 
 ## Run the checks
 

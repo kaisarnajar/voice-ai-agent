@@ -3,25 +3,37 @@
 import { Button } from "@/components/Button";
 import { Stats } from "@/components/Stats";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TalkButton } from "@/components/TalkButton";
 import { Waveform } from "@/components/Waveform";
 import { useMicrophone, type MicrophoneState } from "@/hooks/useMicrophone";
-import { useVoiceSocket } from "@/hooks/useVoiceSocket";
+import { useVoiceSocket, type TurnState } from "@/hooks/useVoiceSocket";
 import { STATUS_INFO, type Status } from "@/lib/connection";
 import { explainMicrophoneError } from "@/lib/microphoneErrors";
 import styles from "./VoiceStage.module.css";
 
 /** The main area: the name, the waveform, and what is happening now. */
 export function VoiceStage() {
-  const { status, errorMessage, retry, sendFrame, speed, roundTrip } =
-    useVoiceSocket();
+  const voice = useVoiceSocket();
+  const { status } = voice;
   const isConnected = status === "connected";
-  const microphone = useMicrophone(isConnected, sendFrame);
+  const microphone = useMicrophone(
+    isConnected,
+    voice.sendFrame,
+    voice.stopTalking,
+  );
 
   const { title, text } = chooseMessage(
     status,
     microphone.state,
     microphone.errorName,
+    voice.turnState,
+    voice.turnError,
   );
+
+  function stop() {
+    voice.stopSpeaking();
+    microphone.stop();
+  }
 
   return (
     <section className={styles.stage}>
@@ -37,17 +49,28 @@ export function VoiceStage() {
         <div aria-live="polite">
           <p className={styles.title}>{title}</p>
           <p className={styles.text}>
-            {text} {errorMessage}
+            {text} {voice.errorMessage}
           </p>
         </div>
-        {STATUS_INFO[status].canRetry && <Button onClick={retry}>Try again</Button>}
+        {STATUS_INFO[status].canRetry && (
+          <Button onClick={voice.retry}>Try again</Button>
+        )}
         {isConnected && (
           <>
             {microphone.state === "off" && (
               <Button onClick={microphone.start}>Start</Button>
             )}
             {microphone.state === "on" && (
-              <Button onClick={microphone.stop}>Stop</Button>
+              <div className={styles.buttons}>
+                <TalkButton
+                  isBusy={voice.turnState === "thinking"}
+                  onPress={voice.startTalking}
+                  onRelease={voice.stopTalking}
+                />
+                <Button onClick={stop} isQuiet>
+                  Stop
+                </Button>
+              </div>
             )}
             {microphone.state === "failed" && (
               <Button onClick={microphone.start}>Try again</Button>
@@ -56,7 +79,9 @@ export function VoiceStage() {
         )}
       </div>
 
-      {isConnected && <Stats speed={speed} roundTrip={roundTrip} />}
+      {isConnected && (
+        <Stats speed={voice.speed} roundTrip={voice.roundTrip} />
+      )}
     </section>
   );
 }
@@ -66,6 +91,8 @@ function chooseMessage(
   status: Status,
   microphoneState: MicrophoneState,
   errorName: string,
+  turnState: TurnState,
+  turnError: string,
 ) {
   if (status !== "connected") return STATUS_INFO[status];
 
@@ -75,13 +102,28 @@ function chooseMessage(
       text: "Allow the microphone when your browser asks.",
     };
   }
-  if (microphoneState === "on") {
+  if (microphoneState === "failed") return explainMicrophoneError(errorName);
+
+  if (turnState === "listening") {
+    return { title: "I’m listening.", text: "Let go when you are done." };
+  }
+  if (turnState === "thinking") {
+    return { title: "Let me think…", text: "The answer is on its way." };
+  }
+  if (turnState === "speaking") {
     return {
-      title: "Microphone on.",
-      text: "Your voice is going to the server.",
+      title: "Speaking.",
+      text: "To ask something else, just hold the button again.",
     };
   }
-  if (microphoneState === "failed") return explainMicrophoneError(errorName);
+  if (turnError) return { title: "Sorry.", text: turnError };
+
+  if (microphoneState === "on") {
+    return {
+      title: "Ask away.",
+      text: "Hold the button, speak, then let go.",
+    };
+  }
 
   return STATUS_INFO.connected;
 }

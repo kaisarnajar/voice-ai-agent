@@ -19,6 +19,9 @@ export type ServerMessage =
   | { type: "ready"; version: number }
   | { type: "pong"; t: number }
   | { type: "stats"; frames: number; bytes: number }
+  | { type: "audio_start"; question: string; answer: string; sample_rate: number }
+  | { type: "turn_done"; marks: Record<string, number> }
+  | { type: "turn_failed"; message: string }
   | { type: "error"; message: string };
 
 /** The voice server runs on port 8000 of the same computer as the page. */

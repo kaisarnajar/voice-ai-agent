@@ -14,3 +14,28 @@
 .button:hover {
   background: var(--amber-soft);
 }
+
+.quiet {
+  background: var(--deep-raised);
+  color: var(--on-deep);
+}
+
+.quiet:hover {
+  background: var(--on-deep-soft);
+  color: var(--deep);
+}
+
+.hold {
+  touch-action: none; /* holding must not scroll the page */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hold:active {
+  background: var(--amber-soft);
+}
+
+.button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
