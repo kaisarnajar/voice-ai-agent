@@ -1,5 +1,6 @@
 """Tests for the language model. A pretend Anthropic answers, so no key is needed."""
 
+import asyncio
 import json
 
 import anthropic
@@ -14,29 +15,65 @@ QUESTION = [{"role": "user", "content": "What is the capital of France?"}]
 
 
 async def ask(pretend_anthropic, messages=QUESTION):
-    """Run reply(). The function we pass in plays the part of Anthropic."""
+    """Get the pieces of the answer. The function plays the part of Anthropic."""
     transport = httpx2.MockTransport(pretend_anthropic)
     async with anthropic.AsyncAnthropic(
         api_key="test-key",
         max_retries=0,
         http_client=anthropic.DefaultAsyncHttpxClient(transport=transport),
     ) as client:
-        return await ClaudeLanguageModel("test-model", client).reply(messages)
+        model = ClaudeLanguageModel("test-model", client)
+        return [piece async for piece in model.stream_reply(messages)]
 
 
-def answer_with(content, stop_reason="end_turn"):
+def make_event(event):
+    return f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
+
+
+def make_start():
+    message = {
+        "id": "msg_1",
+        "type": "message",
+        "role": "assistant",
+        "model": "test-model",
+        "content": [],
+        "stop_reason": None,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 1, "output_tokens": 1},
+    }
+    return make_event({"type": "message_start", "message": message})
+
+
+def make_block(index, block, deltas):
+    """One part of the answer: thinking or text."""
+    start = {"type": "content_block_start", "index": index, "content_block": block}
+    events = [start]
+    for delta in deltas:
+        events.append({"type": "content_block_delta", "index": index, "delta": delta})
+    events.append({"type": "content_block_stop", "index": index})
+    return "".join(make_event(event) for event in events)
+
+
+def make_text(*pieces, index=0):
+    deltas = [{"type": "text_delta", "text": piece} for piece in pieces]
+    return make_block(index, {"type": "text", "text": ""}, deltas)
+
+
+def make_end(stop_reason="end_turn"):
+    delta = {"stop_reason": stop_reason, "stop_sequence": None}
+    end = {"type": "message_delta", "delta": delta, "usage": {"output_tokens": 1}}
+    return make_event(end) + make_event({"type": "message_stop"})
+
+
+def make_overloaded_error():
+    error = {"type": "overloaded_error", "message": "Overloaded"}
+    return make_event({"type": "error", "error": error})
+
+
+def stream(*parts):
+    """A recorded stream, in the same form as Anthropic sends it."""
     return httpx2.Response(
-        200,
-        json={
-            "id": "msg_1",
-            "type": "message",
-            "role": "assistant",
-            "model": "test-model",
-            "content": content,
-            "stop_reason": stop_reason,
-            "stop_sequence": None,
-            "usage": {"input_tokens": 1, "output_tokens": 1},
-        },
+        200, headers={"content-type": "text/event-stream"}, text="".join(parts)
     )
 
 
@@ -46,14 +83,14 @@ async def test_the_prompt_and_the_conversation_are_sent():
 
     def pretend_anthropic(request):
         requests.append(request)
-        return answer_with([{"type": "text", "text": "Paris."}])
+        return stream(make_start(), make_text("Paris."), make_end())
 
     conversation = [
         {"role": "user", "content": "Hi"},
         {"role": "assistant", "content": "Hello!"},
         *QUESTION,
     ]
-    assert await ask(pretend_anthropic, conversation) == "Paris."
+    assert await ask(pretend_anthropic, conversation) == ["Paris."]
 
     request = requests[0]
     body = json.loads(request.content)
@@ -64,12 +101,51 @@ async def test_the_prompt_and_the_conversation_are_sent():
 
 
 @pytest.mark.asyncio
-async def test_thinking_is_not_part_of_the_answer():
-    content = [
-        {"type": "thinking", "thinking": "Easy.", "signature": "x"},
-        {"type": "text", "text": "Paris."},
-    ]
-    assert await ask(lambda request: answer_with(content)) == "Paris."
+async def test_the_pieces_arrive_without_the_thinking():
+    thinking = make_block(
+        0,
+        {"type": "thinking", "thinking": "", "signature": ""},
+        [{"type": "thinking_delta", "thinking": "Easy."}],
+    )
+    text = make_text("The capital", " is", " Paris.", index=1)
+    recorded = stream(make_start(), thinking, text, make_end())
+
+    assert await ask(lambda request: recorded) == ["The capital", " is", " Paris."]
+
+
+@pytest.mark.asyncio
+async def test_the_first_piece_does_not_wait_for_the_last():
+    finish = asyncio.Event()
+
+    class SlowAnswer(httpx2.AsyncByteStream):
+        async def __aiter__(self):
+            yield (make_start() + make_text("Hello.")).encode()
+            await finish.wait()
+            yield make_end().encode()
+
+    def pretend_anthropic(request):
+        headers = {"content-type": "text/event-stream"}
+        return httpx2.Response(200, headers=headers, stream=SlowAnswer())
+
+    transport = httpx2.MockTransport(pretend_anthropic)
+    http_client = anthropic.DefaultAsyncHttpxClient(transport=transport)
+    async with anthropic.AsyncAnthropic(api_key="x", http_client=http_client) as client:
+        pieces = ClaudeLanguageModel("test-model", client).stream_reply(QUESTION)
+        first = await asyncio.wait_for(anext(pieces), timeout=1)
+        assert first == "Hello."  # the answer is not finished yet
+        finish.set()
+        assert [piece async for piece in pieces] == []
+
+
+@pytest.mark.asyncio
+async def test_reply_joins_the_pieces(monkeypatch):
+    async def stream_reply(messages):
+        for piece in ["Paris", " it", " is. "]:
+            yield piece
+
+    model = ClaudeLanguageModel("test-model", client=None)
+    monkeypatch.setattr(model, "stream_reply", stream_reply)
+    assert await model.reply(QUESTION) == "Paris it is."
 
 
 @pytest.mark.asyncio
@@ -79,8 +155,14 @@ async def test_thinking_is_not_part_of_the_answer():
         (httpx2.Response(401), "Check ANTHROPIC_API_KEY"),
         (httpx2.Response(400), "error 400"),
         (httpx2.Response(529), "error 529"),
-        (answer_with([]), "empty answer"),
-        (answer_with([], stop_reason="refusal"), "did not want to answer"),
+        (stream(make_start(), make_end()), "empty answer"),
+        (stream(make_start(), make_text(" "), make_end()), "empty answer"),
+        (stream(make_start(), make_end("refusal")), "did not want to answer"),
+        (stream(make_start(), make_text("Par")), "in the middle"),
+        (
+            stream(make_start(), make_text("Par"), make_overloaded_error()),
+            "in the middle",
+        ),
     ],
 )
 async def test_a_bad_answer_is_explained(response, error):
