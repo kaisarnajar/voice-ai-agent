@@ -2,10 +2,8 @@
 
 from dataclasses import dataclass
 
-import httpx
-
 from server.config import Settings
-from server.deepgram import DeepgramClient
+from server.deepgram import DeepgramClient, create_http_client
 from server.llm import ClaudeLanguageModel, create_client
 from server.stt import DeepgramSpeechToText
 from server.tts import DeepgramTextToSpeech
@@ -20,7 +18,7 @@ class Services:
 
 def create_services(settings: Settings) -> Services:
     settings.require_keys()
-    deepgram = DeepgramClient(settings.deepgram_api_key, httpx.AsyncClient())
+    deepgram = DeepgramClient(settings.deepgram_api_key, create_http_client())
     claude = create_client(settings.anthropic_api_key)
     return Services(
         DeepgramSpeechToText(settings.stt_model, deepgram),

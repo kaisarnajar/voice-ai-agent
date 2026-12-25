@@ -11,11 +11,18 @@ from server.errors import ServiceError
 DEEPGRAM_URL = "https://api.deepgram.com/v1"
 DEEPGRAM_SOCKET_URL = "wss://api.deepgram.com/v1"
 TIMEOUT = 10.0  # seconds without any answer before we give up
+# Deepgram closes an unused connection after about 4.8 seconds. We must stop
+# using it earlier, or the next question is sent into a closed connection.
+KEEP_UNUSED = 3.0
 CLOSE_TIMEOUT = 1.0  # do not wait long for a polite goodbye
 
 TOO_SLOW = "Deepgram took too long."
 NOT_REACHED = "We could not reach Deepgram."
 WRONG_KEY = "Deepgram refused the key. Check DEEPGRAM_API_KEY."
+
+
+def create_http_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=KEEP_UNUSED))
 
 
 class DeepgramClient:
