@@ -47,5 +47,10 @@ export function useMicrophone(
     }
   }
 
-  return { state, errorName, start };
+  function stop() {
+    currentMicrophone.current?.stop();
+    setState("off");
+  }
+
+  return { state, errorName, start, stop };
 }

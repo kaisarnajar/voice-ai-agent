@@ -26,8 +26,7 @@ export function VoiceStage() {
   }
   if (isConnected && microphone.state === "on") {
     title = "Microphone on.";
-    text =
-      "Your voice is going to the server. Reload the page to turn the microphone off.";
+    text = "Your voice is going to the server.";
   }
   if (isConnected && microphone.state === "failed") {
     const problem = explainMicrophoneError(microphone.errorName);
@@ -55,6 +54,9 @@ export function VoiceStage() {
         {info.canRetry && <Button onClick={retry}>Try again</Button>}
         {isConnected && microphone.state === "off" && (
           <Button onClick={microphone.start}>Start</Button>
+        )}
+        {isConnected && microphone.state === "on" && (
+          <Button onClick={microphone.stop}>Stop</Button>
         )}
         {isConnected && microphone.state === "failed" && (
           <Button onClick={microphone.start}>Try again</Button>
