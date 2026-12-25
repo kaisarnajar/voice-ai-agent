@@ -15,7 +15,8 @@ export const viewport: Viewport = { themeColor: "#0b3038" };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={font.variable}>
-      <body>{children}</body>
+      {/* Browser extensions can add attributes to <body>. React should ignore them. */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
