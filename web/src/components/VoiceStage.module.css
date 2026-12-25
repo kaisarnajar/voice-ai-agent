@@ -1,6 +1,6 @@
 .stage {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr auto auto;
   gap: 2rem;
   padding: 2.25rem clamp(1.5rem, 4vw, 3.5rem) clamp(2rem, 5vw, 3.5rem);
   color: var(--on-deep);

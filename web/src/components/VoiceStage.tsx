@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/Button";
+import { Stats } from "@/components/Stats";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Waveform } from "@/components/Waveform";
 import { useVoiceSocket } from "@/hooks/useVoiceSocket";
@@ -14,7 +15,8 @@ type MicrophoneState = "off" | "starting" | "on" | "failed";
 
 /** The main area: the name, the waveform, and what is happening now. */
 export function VoiceStage() {
-  const { status, errorMessage, retry, sendFrame } = useVoiceSocket();
+  const { status, errorMessage, retry, sendFrame, speed, roundTrip } =
+    useVoiceSocket();
   const [microphone, setMicrophone] = useState<MicrophoneState>("off");
   const [microphoneErrorName, setMicrophoneErrorName] = useState("");
   const isConnected = status === "connected";
@@ -74,6 +76,8 @@ export function VoiceStage() {
           <Button onClick={start}>Try again</Button>
         )}
       </div>
+
+      {isConnected && <Stats speed={speed} roundTrip={roundTrip} />}
     </section>
   );
 }

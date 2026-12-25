@@ -13,6 +13,7 @@ export const HELLO = {
 export type ServerMessage =
   | { type: "ready"; version: number }
   | { type: "pong"; t: number }
+  | { type: "stats"; frames: number; bytes: number }
   | { type: "error"; message: string };
 
 /** The voice server runs on port 8000 of the same computer as the page. */

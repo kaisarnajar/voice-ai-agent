@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { Status } from "@/lib/connection";
 import { getServerUrl, HELLO, type ServerMessage } from "@/lib/protocol";
+import { calculateSpeed, NO_SOUND, type Totals } from "@/lib/stats";
 
 /** Connects to the voice server and tells the page how it is going. */
 export function useVoiceSocket() {
   const [status, setStatus] = useState<Status>("connecting");
   const [errorMessage, setErrorMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+  const [speed, setSpeed] = useState(NO_SOUND);
+  const [roundTrip, setRoundTrip] = useState<number | null>(null);
 
   // The connection we may send sound to. Empty until the server says "ready".
   const readySocket = useRef<WebSocket | null>(null);
@@ -17,6 +20,7 @@ export function useVoiceSocket() {
     const url =
       process.env.NEXT_PUBLIC_WS_URL || getServerUrl(protocol, hostname);
     const socket = new WebSocket(url);
+    let previousTotals: Totals = { frames: 0, bytes: 0 };
 
     socket.onopen = () => {
       socket.send(JSON.stringify(HELLO));
@@ -28,6 +32,17 @@ export function useVoiceSocket() {
       if (message.type === "ready") {
         readySocket.current = socket;
         setStatus("connected");
+      }
+      if (message.type === "stats") {
+        setSpeed(calculateSpeed(previousTotals, message));
+        previousTotals = message;
+
+        // Stats come once per second, a good moment to measure the round trip.
+        // We send the time now, and the server returns it in "pong".
+        socket.send(JSON.stringify({ type: "ping", t: performance.now() }));
+      }
+      if (message.type === "pong") {
+        setRoundTrip(performance.now() - message.t);
       }
       if (message.type === "error") {
         setErrorMessage(message.message);
@@ -55,6 +70,8 @@ export function useVoiceSocket() {
   function retry() {
     setErrorMessage("");
     setStatus("connecting");
+    setSpeed(NO_SOUND);
+    setRoundTrip(null);
     setRetryCount(retryCount + 1);
   }
 
@@ -63,5 +80,5 @@ export function useVoiceSocket() {
     readySocket.current?.send(frame);
   }
 
-  return { status, errorMessage, retry, sendFrame };
+  return { status, errorMessage, retry, sendFrame, speed, roundTrip };
 }
