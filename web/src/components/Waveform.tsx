@@ -2,25 +2,30 @@ import type { CSSProperties } from "react";
 import type { Status } from "@/lib/connection";
 import styles from "./Waveform.module.css";
 
-const BARS = 41;
+// The height of each bar in percent. Together they look like a voice.
+const BAR_HEIGHTS = [
+  5, 11, 15, 17, 9, 34, 36, 54, 21, 34, 37, 72,
+  61, 41, 36, 47, 89, 63, 61, 21, 72, 68, 89, 38,
+  41, 49, 75, 72, 36, 36, 32, 68, 42, 39, 11, 31,
+  28, 27, 11, 5, 5,
+];
 
-/** Bar height from 0 to 1: a voice-like shape, low at both ends. */
-function height(i: number) {
-  const x = i / (BARS - 1);
-  const envelope = Math.sin(Math.PI * x) ** 0.8;
-  const ripple = 0.6 + 0.25 * Math.sin(i * 1.25) + 0.15 * Math.sin(i * 2.9);
-  return Math.max(0.05, envelope * ripple);
-}
-
-const bars = Array.from({ length: BARS }, (_, i) => height(i).toFixed(3));
-
-/** Decoration only: the text next to it says the same thing. */
+/** The row of bars. The CSS moves them in a different way for each status. */
 export function Waveform({ status }: { status: Status }) {
   return (
+    // aria-hidden: only decoration, so screen readers skip it.
     <div className={styles.wave} data-status={status} aria-hidden="true">
-      {bars.map((h, i) => (
-        <i key={i} style={{ "--h": h, "--i": i } as CSSProperties} />
-      ))}
+      {BAR_HEIGHTS.map((height, position) => {
+        // The CSS uses these two values to draw and animate the bar.
+        const style = { "--height": `${height}%`, "--position": position };
+        return (
+          <span
+            key={position}
+            className={styles.bar}
+            style={style as CSSProperties}
+          />
+        );
+      })}
     </div>
   );
 }

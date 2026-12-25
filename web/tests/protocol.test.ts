@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HELLO, socketUrl } from "../src/lib/protocol.ts";
+import { getServerUrl, HELLO } from "../src/lib/protocol.ts";
 
-test("hello describes 16 kHz mono PCM", () => {
+test("hello describes the audio format the server accepts", () => {
+  assert.equal(HELLO.version, 1);
+  assert.equal(HELLO.encoding, "pcm16");
   assert.equal(HELLO.sample_rate, 16000);
   assert.equal(HELLO.channels, 1);
-  assert.equal(HELLO.encoding, "pcm16");
 });
 
-test("socket address follows the page", () => {
-  const local = { protocol: "http:", hostname: "localhost" };
-  const secure = { protocol: "https:", hostname: "voice.test" };
-  assert.equal(socketUrl(local), "ws://localhost:8000/ws");
-  assert.equal(socketUrl(secure), "wss://voice.test:8000/ws");
+test("a normal page uses ws", () => {
+  assert.equal(getServerUrl("http:", "localhost"), "ws://localhost:8000/ws");
+});
+
+test("a secure page uses wss", () => {
+  assert.equal(getServerUrl("https:", "voice.test"), "wss://voice.test:8000/ws");
 });

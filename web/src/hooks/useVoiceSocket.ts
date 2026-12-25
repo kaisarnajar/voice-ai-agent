@@ -1,43 +1,56 @@
-import { useCallback, useEffect, useState } from "react";
-import type { Connection } from "@/lib/connection";
-import { HELLO, socketUrl, type ServerMessage } from "@/lib/protocol";
+import { useEffect, useState } from "react";
+import type { Status } from "@/lib/connection";
+import { getServerUrl, HELLO, type ServerMessage } from "@/lib/protocol";
 
-/** Keeps a connection to the voice server open and reports its state. */
+/** Connects to the voice server and tells the page how it is going. */
 export function useVoiceSocket() {
-  const [connection, setConnection] = useState<Connection>({
-    status: "connecting",
-  });
-  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<Status>("connecting");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
+  // Runs when the page opens, and again each time retryCount changes.
   useEffect(() => {
-    let current = true; // false once this socket has been replaced
-    const update = (next: Connection) => {
-      if (current) setConnection(next);
+    const { protocol, hostname } = window.location;
+    const url =
+      process.env.NEXT_PUBLIC_WS_URL || getServerUrl(protocol, hostname);
+    const socket = new WebSocket(url);
+
+    socket.onopen = () => {
+      socket.send(JSON.stringify(HELLO));
     };
 
-    const url = process.env.NEXT_PUBLIC_WS_URL || socketUrl(window.location);
-    const ws = new WebSocket(url);
+    socket.onmessage = (event) => {
+      const message: ServerMessage = JSON.parse(event.data);
 
-    ws.onopen = () => ws.send(JSON.stringify(HELLO));
-    ws.onclose = () => update({ status: "offline" });
-    ws.onmessage = (event) => {
-      const message = JSON.parse(event.data) as ServerMessage;
-      if (message.type === "ready") update({ status: "connected" });
+      if (message.type === "ready") {
+        setStatus("connected");
+      }
       if (message.type === "error") {
-        update({ status: "refused", reason: message.message });
+        setErrorMessage(message.message);
+        setStatus("refused");
       }
     };
 
-    return () => {
-      current = false;
-      ws.close();
+    socket.onclose = () => {
+      setErrorMessage("");
+      setStatus("offline");
     };
-  }, [attempt]);
 
-  const retry = useCallback(() => {
-    setConnection({ status: "connecting" });
-    setAttempt((n) => n + 1);
-  }, []);
+    // Clean up when the page closes or we retry. We stop listening first,
+    // so the old connection cannot change the status of the new one.
+    return () => {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.close();
+    };
+  }, [retryCount]);
 
-  return { connection, retry };
+  function retry() {
+    setErrorMessage("");
+    setStatus("connecting");
+    setRetryCount(retryCount + 1);
+  }
+
+  return { status, errorMessage, retry };
 }

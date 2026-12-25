@@ -1,22 +1,30 @@
-"""Audio formats used everywhere: 16-bit PCM, one channel."""
+"""The audio format we use everywhere: 16-bit PCM with one channel.
 
-MIC_RATE = 16_000  # samples per second, browser to server
-TTS_RATE = 24_000  # samples per second, server to browser
-BYTES_PER_SAMPLE = 2  # 16 bits
-FRAME_MS = 20  # length of one microphone frame
+Sound is a list of numbers called samples. Each sample takes 2 bytes.
+"""
+
+MIC_RATE = 16_000  # samples per second from the microphone
+TTS_RATE = 24_000  # samples per second in the agent's voice
+BYTES_PER_SAMPLE = 2
 
 
 def ms_to_samples(ms: int, rate: int) -> int:
+    """How many samples are in this many milliseconds?"""
     return ms * rate // 1000
 
 
 def ms_to_bytes(ms: int, rate: int) -> int:
+    """How many bytes are in this many milliseconds?"""
     return ms_to_samples(ms, rate) * BYTES_PER_SAMPLE
 
 
 def bytes_to_ms(size: int, rate: int) -> float:
-    return size * 1000 / (rate * BYTES_PER_SAMPLE)
+    """How many milliseconds of sound are in this many bytes?"""
+    samples = size / BYTES_PER_SAMPLE
+    return samples / rate * 1000
 
 
+# The browser sends the microphone sound in small pieces called frames.
+FRAME_MS = 20
 FRAME_SAMPLES = ms_to_samples(FRAME_MS, MIC_RATE)  # 320
 FRAME_BYTES = ms_to_bytes(FRAME_MS, MIC_RATE)  # 640

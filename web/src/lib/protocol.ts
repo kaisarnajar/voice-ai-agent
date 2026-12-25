@@ -1,21 +1,25 @@
 // The messages we exchange with the voice server.
 
-/** The audio format we will send. The server refuses anything else. */
+/** Our first message: it tells the server which audio format we use. */
 export const HELLO = {
   type: "hello",
   version: 1,
   encoding: "pcm16",
   sample_rate: 16000,
   channels: 1,
-} as const;
+};
 
+/** Every message the server can send us. */
 export type ServerMessage =
   | { type: "ready"; version: number }
   | { type: "pong"; t: number }
   | { type: "error"; message: string };
 
-/** The voice server runs on port 8000 of the same machine as this page. */
-export function socketUrl(page: { protocol: string; hostname: string }) {
-  const scheme = page.protocol === "https:" ? "wss:" : "ws:";
-  return `${scheme}//${page.hostname}:8000/ws`;
+/** The voice server runs on port 8000 of the same computer as the page. */
+export function getServerUrl(pageProtocol: string, pageHost: string) {
+  // A secure page may only open a secure connection.
+  if (pageProtocol === "https:") {
+    return `wss://${pageHost}:8000/ws`;
+  }
+  return `ws://${pageHost}:8000/ws`;
 }

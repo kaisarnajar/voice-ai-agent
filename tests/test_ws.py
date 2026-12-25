@@ -31,7 +31,7 @@ def test_correct_hello_gets_ready():
 
 
 @pytest.mark.parametrize(
-    ("name", "bad", "expected"),
+    ("name", "wrong_value", "accepted"),
     [
         ("sample_rate", 48000, 16000),
         ("encoding", "opus", "pcm16"),
@@ -40,8 +40,9 @@ def test_correct_hello_gets_ready():
         ("version", None, 1),
     ],
 )
-def test_wrong_hello_is_refused(name, bad, expected):
+def test_wrong_hello_is_refused(name, wrong_value, accepted):
     with client.websocket_connect("/ws") as ws:
-        ws.send_json(HELLO | {name: bad})
-        error = f"hello needs {name} = {expected}"
+        wrong_hello = {**HELLO, name: wrong_value}
+        ws.send_json(wrong_hello)
+        error = f"hello needs {name} = {accepted}"
         assert ws.receive_json() == {"type": "error", "message": error}

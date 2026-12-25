@@ -1,44 +1,37 @@
-// The state of the connection to the voice server, and how we describe it.
+// The states of our connection to the voice server, and the words for each.
 
-export type Connection =
-  | { status: "connecting" | "connected" | "offline" }
-  | { status: "refused"; reason: string };
+export type Status = "connecting" | "connected" | "offline" | "refused";
 
-export type Status = Connection["status"];
-
-export const STATUS_LABEL: Record<Status, string> = {
-  connecting: "Connecting",
-  connected: "Connected",
-  offline: "Offline",
-  refused: "Refused",
+type StatusInfo = {
+  label: string; // the short word in the top corner
+  title: string; // the big text
+  text: string; // the explanation below it
+  canRetry: boolean; // show the "Try again" button?
 };
 
-/** The words shown to the user for each state. */
-export function describe(connection: Connection) {
-  switch (connection.status) {
-    case "connecting":
-      return {
-        title: "One moment…",
-        text: "Connecting to the voice server.",
-        canRetry: false,
-      };
-    case "connected":
-      return {
-        title: "Hello there.",
-        text: "The voice server is ready. Talking is not available yet.",
-        canRetry: false,
-      };
-    case "offline":
-      return {
-        title: "No connection.",
-        text: "The voice server is not answering. Check that it is running, then try again.",
-        canRetry: true,
-      };
-    case "refused":
-      return {
-        title: "Something doesn’t match.",
-        text: `The voice server refused this page: ${connection.reason}.`,
-        canRetry: true,
-      };
-  }
-}
+export const STATUS_INFO: Record<Status, StatusInfo> = {
+  connecting: {
+    label: "Connecting",
+    title: "One moment…",
+    text: "Connecting to the voice server.",
+    canRetry: false,
+  },
+  connected: {
+    label: "Connected",
+    title: "Hello there.",
+    text: "The voice server is ready. Talking is not available yet.",
+    canRetry: false,
+  },
+  offline: {
+    label: "Offline",
+    title: "No connection.",
+    text: "The voice server is not answering. Check that it is running, then try again.",
+    canRetry: true,
+  },
+  refused: {
+    label: "Refused",
+    title: "Something doesn’t match.",
+    text: "The voice server refused this page.",
+    canRetry: true,
+  },
+};

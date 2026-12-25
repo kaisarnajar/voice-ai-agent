@@ -1,48 +1,43 @@
 .wave {
   display: flex;
   align-items: center;
+  align-self: center;
   gap: clamp(2px, 0.55vw, 8px);
   height: clamp(10rem, 42dvh, 26rem);
-  align-self: center;
 }
 
-.wave i {
+/*
+  Every bar is as tall as the whole wave, but we cut off its top and bottom.
+  Changing the cut moves the bar smoothly and keeps its ends round.
+*/
+.bar {
+  --cut: calc((100% - var(--height)) / 2);
   flex: 1;
   height: 100%;
-  border-radius: 99rem;
   background: var(--amber);
-  /* clip-path keeps the round ends round; scaling would squash them. */
-  --size: calc(var(--h) * 100%);
-  clip-path: inset(calc((100% - var(--size)) / 2) 0 round 99rem);
+  clip-path: inset(var(--cut) 0 round 99rem);
   transition:
     clip-path 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
     background 400ms;
 }
 
-/* Calm breathing while the agent is ready. */
-.wave[data-status="connected"] i {
+/* Connected: the bars breathe slowly. */
+.wave[data-status="connected"] .bar {
   animation: breathe 3.6s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * -0.23s);
-}
-
-/* A small ripple runs from left to right while connecting. */
-.wave[data-status="connecting"] i {
-  --size: 5%;
-  animation: ripple 1.6s ease-in-out infinite;
-  animation-delay: calc(var(--i) * 0.035s);
-}
-
-/* A flat line when there is no connection. */
-.wave[data-status="offline"] i,
-.wave[data-status="refused"] i {
-  --size: 3%;
-  background: var(--on-deep-soft);
+  animation-delay: calc(var(--position) * -0.23s);
 }
 
 @keyframes breathe {
   to {
-    clip-path: inset(calc((100% - var(--size) * 0.55) / 2) 0 round 99rem);
+    clip-path: inset(calc((100% - var(--height) * 0.55) / 2) 0 round 99rem);
   }
+}
+
+/* Connecting: a small ripple runs from left to right. */
+.wave[data-status="connecting"] .bar {
+  --height: 5% !important;
+  animation: ripple 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--position) * 0.035s);
 }
 
 @keyframes ripple {
@@ -50,13 +45,21 @@
     clip-path: inset(41% 0 round 99rem);
   }
   80% {
-    clip-path: inset(calc((100% - var(--size)) / 2) 0 round 99rem);
+    clip-path: inset(47.5% 0 round 99rem);
   }
 }
 
+/* No connection: a flat grey line. */
+.wave[data-status="offline"] .bar,
+.wave[data-status="refused"] .bar {
+  --height: 3% !important;
+  background: var(--on-deep-soft);
+}
+
+/* Some people turn off movement in their system settings. */
 @media (prefers-reduced-motion: reduce) {
-  .wave i {
-    animation: none !important;
+  .wave .bar {
+    animation: none;
     transition: none;
   }
 }

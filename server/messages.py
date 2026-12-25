@@ -1,44 +1,58 @@
-"""Checks for messages that arrive from the browser."""
+"""Checks the messages that arrive from the browser."""
 
 import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
 
-# What the page must send in "hello". Raise the version when the messages change.
-HELLO = {"version": 1, "encoding": "pcm16", "sample_rate": MIC_RATE, "channels": 1}
+PROTOCOL_VERSION = 1  # raise this when the messages change
+
+# The page introduces itself with "hello". These are the values we accept.
+ACCEPTED_FORMAT = {
+    "version": PROTOCOL_VERSION,
+    "encoding": "pcm16",
+    "sample_rate": MIC_RATE,
+    "channels": 1,
+}
 
 
 class MessageError(Exception):
-    """A bad message. The text is safe to show to the user."""
+    """The browser sent something wrong. The text is shown to the user."""
 
 
-def parse_text(text: str) -> dict:
-    """Turn a text message into a dict, or raise MessageError."""
+def read_text_message(text: str) -> dict:
+    """Turn JSON text into a dict and check it."""
     try:
         message = json.loads(text)
-    except (ValueError, RecursionError):
+    except (ValueError, RecursionError):  # RecursionError: JSON nested too deeply
         raise MessageError("Message is not valid JSON") from None
+
     if not isinstance(message, dict):
         raise MessageError("Message must be a JSON object")
-    kind = message.get("type")
-    if kind == "hello":
+
+    message_type = message.get("type")
+    if message_type == "hello":
         check_hello(message)
-    elif kind == "ping":
-        if type(message.get("t")) not in (int, float):
-            raise MessageError("ping needs a number in 't'")
+    elif message_type == "ping":
+        check_ping(message)
     else:
         raise MessageError("Unknown message type")
+
     return message
 
 
 def check_hello(message: dict) -> None:
-    """Raise MessageError if the page uses a format we do not support."""
-    for name, expected in HELLO.items():
-        if message.get(name) != expected:
-            raise MessageError(f"hello needs {name} = {expected}")
+    for name, accepted in ACCEPTED_FORMAT.items():
+        if message.get(name) != accepted:
+            raise MessageError(f"hello needs {name} = {accepted}")
 
 
-def check_frame(frame: bytes) -> None:
-    """Raise MessageError if an audio frame has the wrong size."""
+def check_ping(message: dict) -> None:
+    time = message.get("t")
+    is_number = isinstance(time, int | float) and not isinstance(time, bool)
+    if not is_number:
+        raise MessageError("ping needs a number in 't'")
+
+
+def check_audio_frame(frame: bytes) -> None:
     if len(frame) != FRAME_BYTES:
         raise MessageError(f"Audio frame must be {FRAME_BYTES} bytes, got {len(frame)}")
