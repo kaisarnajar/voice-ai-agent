@@ -53,9 +53,12 @@ async def voice_connection(ws: WebSocket) -> None:
     except WebSocketDisconnect:
         pass  # the browser left while we were sending
     finally:
+        logger.info(
+            "Audio received: %d frames, %d bytes", received.frames, received.bytes
+        )
         stats_timer.cancel()
-        session.stop_turn()  # nobody is there to hear the answer
-    logger.info("Audio received: %d frames, %d bytes", received.frames, received.bytes)
+        await session.close()
+        await asyncio.wait([stats_timer])
 
 
 async def send_stats(ws: WebSocket, received: ReceivedAudio) -> None:

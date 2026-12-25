@@ -34,7 +34,8 @@ class Session:
         self.conversation = Conversation(services)
         self.received = ReceivedAudio()
         self.recorder = Recorder()
-        self.turn_task: asyncio.Task | None = None
+        # Usually one. An interrupted turn stays here until it has really stopped.
+        self.turn_tasks: set[asyncio.Task] = set()
 
     def add_audio(self, frame: bytes) -> None:
         self.received.add(frame)
@@ -50,12 +51,21 @@ class Session:
             raise MessageError("end_of_speech needs a start before it")
         audio = self.recorder.finish()
         # The turn takes seconds. As a task, it does not block other messages.
-        self.turn_task = asyncio.create_task(self.run_turn(audio))
+        task = asyncio.create_task(self.run_turn(audio))
+        self.turn_tasks.add(task)
+        task.add_done_callback(self.turn_tasks.discard)
 
     def stop_turn(self) -> None:
         """Stop the answer. Does nothing if it is already complete."""
-        if self.turn_task:
-            self.turn_task.cancel()
+        for task in self.turn_tasks:
+            if not task.cancelling():  # it may be closing its connections already
+                task.cancel()
+
+    async def close(self) -> None:
+        """The user has left. Stop everything, and wait until it has stopped."""
+        self.stop_turn()
+        if self.turn_tasks:
+            await asyncio.wait(self.turn_tasks)
 
     async def run_turn(self, audio: bytes) -> None:
         """Run one turn. Every failure is logged and shown."""
