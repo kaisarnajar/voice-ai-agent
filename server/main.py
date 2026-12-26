@@ -75,6 +75,7 @@ async def handle_message(ws: WebSocket, session: Session, message: dict) -> None
         if audio is not None:
             check_audio_frame(audio)
             session.add_audio(audio)
+            await session.pause_for_user(audio)
         else:
             await handle_text_message(ws, session, text)
     except MessageError as error:

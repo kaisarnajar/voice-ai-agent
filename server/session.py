@@ -11,7 +11,7 @@ from server.page import Page
 from server.pipeline import Conversation
 from server.services import Services
 from server.state import Action, Event, State, get_next
-from server.vad import SilenceStopwatch
+from server.vad import SilenceStopwatch, SpeechChange, SpeechWatcher
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -38,6 +38,7 @@ class Session:
             on_problem=self.show_hearing_problem,
         )
         self.stopwatch = SilenceStopwatch()
+        self.speech_over_agent = SpeechWatcher()
         self.state = State.LISTENING
         self.reply_id = 0  # the newest reply
         # An interrupted turn stays here until it has really stopped.
@@ -52,6 +53,15 @@ class Session:
         # During the agent's turn, the microphone may hear the agent's own voice.
         if self.state is not State.AGENT_TURN:
             self.stopwatch.add(frame)
+
+    async def pause_for_user(self, frame: bytes) -> None:
+        if not self.page.is_agent_speaking:
+            return
+        change = self.speech_over_agent.add(frame)
+        if change is SpeechChange.STARTED:
+            await self.page.pause()
+        if change is SpeechChange.ENDED:
+            await self.page.resume()
 
     async def follow_speech(self, event: FluxEvent) -> None:
         if event.change is TurnChange.STARTED:
@@ -103,6 +113,7 @@ class Session:
 
     def start_turn(self, question: str) -> None:
         self.reply_id += 1
+        self.speech_over_agent.reset()
         silence_ms = self.stopwatch.read_ms()
         task = asyncio.create_task(self.run_turn(self.reply_id, question, silence_ms))
         self.turn_tasks.add(task)

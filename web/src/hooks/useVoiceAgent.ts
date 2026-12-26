@@ -50,6 +50,12 @@ export function useVoiceAgent() {
       );
       setTurns((turns) => addMarks(turns, message.marks));
     }
+    if (message.type === "pause") {
+      speaker.current?.pause();
+    }
+    if (message.type === "resume") {
+      speaker.current?.resume();
+    }
     if (message.type === "turn_done") {
       speaker.current?.finish(message.reply_id);
     }

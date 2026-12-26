@@ -8,6 +8,7 @@ REPLY_ID_BYTES = 4  # in front of each piece of sound
 class Page:
     def __init__(self, ws: WebSocket):
         self.ws = ws
+        self.is_agent_speaking = False
 
     async def send_if_open(self, message: dict) -> None:
         try:
@@ -16,6 +17,7 @@ class Page:
             pass  # the browser has already left
 
     async def show_state(self, state: str) -> None:
+        self.is_agent_speaking = state == "speaking"
         await self.send_if_open({"type": "state", "state": state})
 
     async def show_live_text(self, text: str) -> None:
@@ -41,6 +43,12 @@ class Page:
     async def play(self, reply_id: int, piece: bytes) -> None:
         header = reply_id.to_bytes(REPLY_ID_BYTES, "big")
         await self.ws.send_bytes(header + piece)
+
+    async def pause(self) -> None:
+        await self.send_if_open({"type": "pause"})
+
+    async def resume(self) -> None:
+        await self.send_if_open({"type": "resume"})
 
     async def finish(self, reply_id: int, marks: dict[str, int]) -> None:
         await self.ws.send_json(

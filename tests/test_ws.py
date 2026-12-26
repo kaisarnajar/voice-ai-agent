@@ -18,7 +18,7 @@ def test_ping_returns_pong_with_same_time():
 
 HELLO = {
     "type": "hello",
-    "version": 11,
+    "version": 12,
     "encoding": "pcm16",
     "sample_rate": 16000,
     "channels": 1,
@@ -28,7 +28,7 @@ HELLO = {
 def test_correct_hello_gets_ready():
     with client.websocket_connect("/ws") as ws:
         ws.send_json(HELLO)
-        assert ws.receive_json() == {"type": "ready", "version": 11}
+        assert ws.receive_json() == {"type": "ready", "version": 12}
 
 
 @pytest.mark.parametrize(
@@ -37,8 +37,8 @@ def test_correct_hello_gets_ready():
         ("sample_rate", 48000, 16000),
         ("encoding", "opus", "pcm16"),
         ("channels", 2, 1),
-        ("version", 99, 11),
-        ("version", None, 11),
+        ("version", 99, 12),
+        ("version", None, 12),
     ],
 )
 def test_wrong_hello_is_refused(name, wrong_value, accepted):
