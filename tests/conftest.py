@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager
+from itertools import count
 
 import pytest
 
@@ -101,11 +102,11 @@ class StandInPage:
     async def show_sentence(self, text):
         self.events.append(("sentence", text))
 
-    async def start_sound(self, marks):
+    async def start_sound(self, reply_id, marks):
         self.marks = dict(marks)  # as they are now
         self.events.append(("start_sound",))
 
-    async def play(self, piece):
+    async def play(self, reply_id, piece):
         self.events.append(("play", piece))
         self.has_sound.set()
 
@@ -113,6 +114,7 @@ class StandInPage:
 class StandInBrowser:
     def __init__(self):
         self.messages = []
+        self.sounds = []
         self.changed = asyncio.Event()
 
     async def send_json(self, message):
@@ -120,7 +122,7 @@ class StandInBrowser:
         self.changed.set()
 
     async def send_bytes(self, sound):
-        pass
+        self.sounds.append(sound)
 
     async def wait_for(self, message_type):
         async with asyncio.timeout(1):
@@ -164,8 +166,12 @@ def conversation(services, tmp_path):
 
 @pytest.fixture
 def ask(conversation, page, stand_in):
+    reply_ids = count(1)
+
     async def run():
-        return await conversation.run_turn(stand_in.question, SILENCE_MS, page)
+        return await conversation.run_turn(
+            next(reply_ids), stand_in.question, SILENCE_MS, page
+        )
 
     return run
 

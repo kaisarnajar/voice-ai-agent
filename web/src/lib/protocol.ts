@@ -6,13 +6,16 @@ export type AudioFrame = Int16Array<ArrayBuffer>;
 
 export const HELLO = {
   type: "hello",
-  version: 10,
+  version: 11,
   encoding: "pcm16",
   sample_rate: SAMPLES_PER_SECOND,
   channels: 1,
 };
 
-export type ClientMessage = "start" | "playback_done" | "stop";
+export type ClientMessage =
+  | { type: "start" }
+  | { type: "playback_done"; reply_id: number }
+  | { type: "stop" };
 
 export type TurnState = "listening" | "user_speaking" | "thinking" | "speaking";
 
@@ -24,10 +27,18 @@ export type ServerMessage =
   | { type: "live_text"; text: string }
   | { type: "question"; text: string }
   | { type: "sentence"; text: string }
-  | { type: "audio_start"; sample_rate: number; marks: Marks }
-  | { type: "turn_done" }
+  | { type: "audio_start"; reply_id: number; sample_rate: number; marks: Marks }
+  | { type: "turn_done"; reply_id: number }
   | { type: "turn_failed"; message: string }
   | { type: "error"; message: string };
+
+const REPLY_ID_BYTES = 4; // in front of each piece of sound
+
+export function readSoundMessage(data: ArrayBuffer) {
+  const replyId = new DataView(data).getUint32(0);
+  const sound = data.slice(REPLY_ID_BYTES);
+  return { replyId, sound };
+}
 
 export function getServerUrl(pageProtocol: string, pageHost: string) {
   // A secure page may only open a secure connection.

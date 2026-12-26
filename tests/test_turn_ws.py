@@ -34,7 +34,7 @@ def test_a_turn_sends_the_text_the_sound_and_the_times():
         assert start["type"] == "audio_start"
         assert start["sample_rate"] == 24000
         assert "first_audio" in start["marks"]
-        assert ws.receive_bytes() == b"Answer to: Hello?"
+        assert ws.receive_bytes()[4:] == b"Answer to: Hello?"
         done = receive(ws)
         assert done["type"] == "turn_done"
         assert "tts_done" in done["marks"]
@@ -78,7 +78,7 @@ def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch)
         talk(ws)
         received = [receive(ws)["type"] for _ in range(3)]
         assert received == ["question", "sentence", "audio_start"]
-        assert ws.receive_bytes() == b"One."
+        assert ws.receive_bytes()[4:] == b"One."
 
         ws.send_json({"type": "ping", "t": 1})
         assert receive(ws) == {"type": "pong", "t": 1}
@@ -91,7 +91,7 @@ def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch)
         talk(ws)
         received = [receive(ws)["type"] for _ in range(3)]
         assert received == ["question", "sentence", "audio_start"]
-        assert ws.receive_bytes() == b"Answer to: Hello?"
+        assert ws.receive_bytes()[4:] == b"Answer to: Hello?"
         assert receive(ws)["type"] == "turn_done"
 
     lines = Path("traces.jsonl").read_text().splitlines()

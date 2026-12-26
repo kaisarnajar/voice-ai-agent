@@ -39,6 +39,7 @@ class Session:
         )
         self.stopwatch = SilenceStopwatch()
         self.state = State.LISTENING
+        self.reply_id = 0  # the newest reply
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks: set[asyncio.Task] = set()
 
@@ -73,8 +74,9 @@ class Session:
     async def show_hearing_problem(self, message: str) -> None:
         await self.page.show_problem(f"{message} Press Stop, and then Start.")
 
-    async def finish_playback(self) -> None:
-        await self.handle(Event.PLAYBACK_DONE)
+    async def finish_playback(self, reply_id: int) -> None:
+        if reply_id == self.reply_id:
+            await self.handle(Event.PLAYBACK_DONE)
 
     async def handle(self, event: Event, question: str = "") -> None:
         self.state, action = get_next(self.state, event)
@@ -100,8 +102,9 @@ class Session:
         await self.page.show_state("listening")
 
     def start_turn(self, question: str) -> None:
+        self.reply_id += 1
         silence_ms = self.stopwatch.read_ms()
-        task = asyncio.create_task(self.run_turn(question, silence_ms))
+        task = asyncio.create_task(self.run_turn(self.reply_id, question, silence_ms))
         self.turn_tasks.add(task)
         task.add_done_callback(self.turn_tasks.discard)
 
@@ -117,10 +120,14 @@ class Session:
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
 
-    async def run_turn(self, question: str, silence_ms: float | None) -> None:
+    async def run_turn(
+        self, reply_id: int, question: str, silence_ms: float | None
+    ) -> None:
         try:
-            trace = await self.conversation.run_turn(question, silence_ms, self.page)
-            await self.page.finish(trace.marks)
+            trace = await self.conversation.run_turn(
+                reply_id, question, silence_ms, self.page
+            )
+            await self.page.finish(reply_id, trace.marks)
         except WebSocketDisconnect:
             pass  # the browser left while we were sending
         except ServiceError as error:

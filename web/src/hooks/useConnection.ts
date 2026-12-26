@@ -102,8 +102,8 @@ export function useConnection(events: ConnectionEvents) {
     readySocket.current?.send(frame);
   }
 
-  function sendMessage(type: ClientMessage) {
-    readySocket.current?.send(JSON.stringify({ type }));
+  function sendMessage(message: ClientMessage) {
+    readySocket.current?.send(JSON.stringify(message));
   }
 
   return {

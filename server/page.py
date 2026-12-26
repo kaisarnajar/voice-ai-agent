@@ -2,6 +2,8 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 from server.audio import TTS_RATE
 
+REPLY_ID_BYTES = 4  # in front of each piece of sound
+
 
 class Page:
     def __init__(self, ws: WebSocket):
@@ -25,17 +27,25 @@ class Page:
     async def show_sentence(self, text: str) -> None:
         await self.ws.send_json({"type": "sentence", "text": text})
 
-    async def start_sound(self, marks: dict[str, int]) -> None:
+    async def start_sound(self, reply_id: int, marks: dict[str, int]) -> None:
         await self.show_state("speaking")
         await self.ws.send_json(
-            {"type": "audio_start", "sample_rate": TTS_RATE, "marks": marks}
+            {
+                "type": "audio_start",
+                "reply_id": reply_id,
+                "sample_rate": TTS_RATE,
+                "marks": marks,
+            }
         )
 
-    async def play(self, piece: bytes) -> None:
-        await self.ws.send_bytes(piece)
+    async def play(self, reply_id: int, piece: bytes) -> None:
+        header = reply_id.to_bytes(REPLY_ID_BYTES, "big")
+        await self.ws.send_bytes(header + piece)
 
-    async def finish(self, marks: dict[str, int]) -> None:
-        await self.ws.send_json({"type": "turn_done", "marks": marks})
+    async def finish(self, reply_id: int, marks: dict[str, int]) -> None:
+        await self.ws.send_json(
+            {"type": "turn_done", "reply_id": reply_id, "marks": marks}
+        )
 
     async def show_problem(self, message: str) -> None:
         await self.send_if_open({"type": "turn_failed", "message": message})

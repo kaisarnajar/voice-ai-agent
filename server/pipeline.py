@@ -18,16 +18,14 @@ class Conversation:
         self.services = services
         self.trace_file = trace_file
         self.messages: list[dict] = []
-        self.turn_count = 0
 
     async def run_turn(
-        self, question: str, silence_ms: float | None, page: Page
+        self, reply_id: int, question: str, silence_ms: float | None, page: Page
     ) -> Trace:
-        self.turn_count += 1
-        trace = Trace(turn_id=self.turn_count)
+        trace = Trace(turn_id=reply_id)
         if silence_ms is not None:
             trace.include_silence(silence_ms)
-        turn = Turn(self.services, page, trace)
+        turn = Turn(reply_id, self.services, page, trace)
         status = "error"
         try:
             new_messages = await turn.run(question, self.messages)
@@ -45,7 +43,8 @@ class Conversation:
 
 
 class Turn:
-    def __init__(self, services: Services, page: Page, trace: Trace):
+    def __init__(self, reply_id: int, services: Services, page: Page, trace: Trace):
+        self.reply_id = reply_id
         self.services = services
         self.page = page
         self.trace = trace
@@ -109,8 +108,8 @@ class Turn:
             if not has_sound:
                 has_sound = True
                 self.trace.mark("first_audio")
-                await self.page.start_sound(self.trace.marks)
-            await self.page.play(piece)
+                await self.page.start_sound(self.reply_id, self.trace.marks)
+            await self.page.play(self.reply_id, piece)
 
         if not has_sound:
             raise ServiceError("Deepgram sent no sound.")

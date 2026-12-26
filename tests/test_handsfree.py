@@ -17,9 +17,9 @@ def talk(session, frames=QUESTION):
 
 
 async def finish_answer(session, browser):
-    await browser.wait_for("turn_done")
+    done = await browser.wait_for("turn_done")
     browser.messages.clear()
-    await session.finish_playback()
+    await session.finish_playback(done["reply_id"])
 
 
 def get_states(browser):
@@ -36,8 +36,8 @@ async def listening_session(session):
 @pytest.mark.asyncio
 async def test_the_page_follows_a_whole_turn(listening_session, browser):
     talk(listening_session)
-    await browser.wait_for("turn_done")
-    await listening_session.finish_playback()
+    done = await browser.wait_for("turn_done")
+    await listening_session.finish_playback(done["reply_id"])
 
     states = ["user_speaking", "thinking", "speaking", "listening"]
     assert get_states(browser) == states
@@ -155,11 +155,11 @@ async def test_stop_in_the_middle_of_a_question(listening_session, browser, stan
 def test_after_the_answer_the_next_question_works():
     with TestClient(app).websocket_connect("/ws") as ws:
         ws.send_json({"type": "start"})
-        for _ in range(2):
+        for reply_id in (1, 2):
             for frame in QUESTION:
                 ws.send_bytes(frame)
             wait_for_turn_done(ws)
-            ws.send_json({"type": "playback_done"})
+            ws.send_json({"type": "playback_done", "reply_id": reply_id})
 
 
 def wait_for_turn_done(ws):
