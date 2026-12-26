@@ -10,11 +10,17 @@ export type AudioFrame = Int16Array<ArrayBuffer>;
 /** Our first message: it tells the server which audio format we use. */
 export const HELLO = {
   type: "hello",
-  version: 4,
+  version: 5,
   encoding: "pcm16",
   sample_rate: SAMPLES_PER_SECOND,
   channels: 1,
 };
+
+/** Our messages that are only a name. */
+export type ClientMessage =
+  | "start" // the user starts to talk
+  | "end_of_speech" // the user has finished talking
+  | "playback_done"; // the user has heard the whole answer
 
 /** Every message the server can send us. */
 export type ServerMessage =

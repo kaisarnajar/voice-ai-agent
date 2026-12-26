@@ -44,7 +44,7 @@ export function useVoiceAgent() {
       setTurns((turns) => addSentence(turns, message.text));
     }
     if (message.type === "audio_start") {
-      speaker.current?.start(message.sample_rate, () => setTurnState("idle"));
+      speaker.current?.start(message.sample_rate, finishPlayback);
       setTurns((turns) => addMarks(turns, message.marks));
     }
     if (message.type === "turn_done") {
@@ -63,6 +63,12 @@ export function useVoiceAgent() {
     if (!speaker.current?.isActive) return; // the user stopped this answer
     speaker.current.add(sound);
     setTurnState("speaking");
+  }
+
+  /** The last sound has played. Only the page can know when that is. */
+  function finishPlayback() {
+    connection.sendMessage("playback_done");
+    setTurnState("idle");
   }
 
   /** The connection is gone, so nobody can talk or answer any more. */

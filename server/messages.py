@@ -4,7 +4,13 @@ import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
 
-PROTOCOL_VERSION = 4  # raise this when the messages change
+PROTOCOL_VERSION = 5  # raise this when the messages change
+
+SIMPLE_MESSAGES = (
+    "start",  # the user starts to talk
+    "end_of_speech",  # the user has finished talking
+    "playback_done",  # the user has heard the whole answer
+)
 
 # The page introduces itself with "hello". These are the values we accept.
 ACCEPTED_FORMAT = {
@@ -34,7 +40,7 @@ def read_text_message(text: str) -> dict:
         check_hello(message)
     elif message_type == "ping":
         check_ping(message)
-    elif message_type not in ("start", "end_of_speech"):  # these need no checks
+    elif message_type not in SIMPLE_MESSAGES:  # these need no checks
         raise MessageError("Unknown message type")
 
     return message

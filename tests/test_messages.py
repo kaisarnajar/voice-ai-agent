@@ -28,6 +28,12 @@ def test_bad_text_gets_an_error_and_connection_stays_open(text, error):
         assert_still_open(ws)
 
 
+def test_the_page_can_say_that_the_answer_has_been_played():
+    with client.websocket_connect("/ws") as ws:
+        ws.send_text('{"type": "playback_done"}')
+        assert_still_open(ws)  # fails if an error comes first
+
+
 @pytest.mark.parametrize("size", [0, 639, 641])
 def test_wrong_frame_size_gets_an_error_and_connection_stays_open(size):
     with client.websocket_connect("/ws") as ws:

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SampleReader, Schedule, toDecimals, VOICE_RATE } from "../src/lib/playback.ts";
+import {
+  SampleReader,
+  Schedule,
+  Speaker,
+  toDecimals,
+  VOICE_RATE,
+} from "../src/lib/playback.ts";
 
 test("whole numbers become decimals between -1 and 1", () => {
   const sound = new Int16Array([0, 16384, -16384, -32768]).buffer;
@@ -58,4 +64,56 @@ test("a late piece is counted, and the voice continues after it", () => {
   assert.equal(schedule.add(13, 1), 13.1); // too late: 12.1 has passed
   assert.equal(schedule.add(13.2, 1), 14.1);
   assert.equal(schedule.gaps, 1);
+});
+
+/** Plays the browser's sound system. The test decides when a piece has ended. */
+class StandInAudio {
+  pieces: { onended: (() => void) | null }[] = [];
+  currentTime = 0;
+  createAnalyser = () => ({ fftSize: 2048, connect() {} });
+  createBuffer = () => ({ duration: 0.1, copyToChannel() {} });
+  createBufferSource() {
+    const piece = { onended: null, connect() {}, start() {}, stop() {} };
+    this.pieces.push(piece);
+    return piece;
+  }
+}
+
+function startSpeaker() {
+  const audio = new StandInAudio();
+  Object.assign(globalThis, { AudioContext: function () { return audio; } });
+  const speaker = new Speaker();
+  const ends: string[] = [];
+  speaker.start(VOICE_RATE, () => ends.push("end"));
+  speaker.add(new ArrayBuffer(200));
+  speaker.add(new ArrayBuffer(200));
+  return { speaker, pieces: audio.pieces, ends };
+}
+
+test("the end is reported after the last sound, and only once", () => {
+  const { speaker, pieces, ends } = startSpeaker();
+  pieces[0].onended?.();
+  speaker.finish(); // everything has arrived, but one piece is still playing
+  assert.deepEqual(ends, []);
+
+  pieces[1].onended?.();
+  assert.deepEqual(ends, ["end"]);
+});
+
+test("a pause in the sound is not the end", () => {
+  const { speaker, pieces, ends } = startSpeaker();
+  pieces[0].onended?.();
+  pieces[1].onended?.(); // the next piece is late
+  assert.deepEqual(ends, []);
+
+  speaker.finish();
+  assert.deepEqual(ends, ["end"]);
+});
+
+test("a stopped answer has no end", () => {
+  const { speaker, pieces, ends } = startSpeaker();
+  speaker.stop();
+  speaker.finish();
+  pieces[1].onended?.();
+  assert.deepEqual(ends, []);
 });

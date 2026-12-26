@@ -4,6 +4,7 @@ import {
   getServerUrl,
   HELLO,
   type AudioFrame,
+  type ClientMessage,
   type ServerMessage,
 } from "@/lib/protocol";
 import { calculateSpeed, NO_SOUND, type Totals } from "@/lib/stats";
@@ -106,7 +107,7 @@ export function useConnection(events: ConnectionEvents) {
     readySocket.current?.send(frame);
   }
 
-  function sendMessage(type: "start" | "end_of_speech") {
+  function sendMessage(type: ClientMessage) {
     readySocket.current?.send(JSON.stringify({ type }));
   }
 
