@@ -12,6 +12,7 @@ We ask the same question after every phase: `question.wav` ("Tell me four senten
 | 1. Batch: each step waits for the one before | 9,685 ms | 11,387 ms |
 | 2. Streaming output: the voice starts after the first sentence | 2,479 ms | 3,111 ms |
 | 3. Streaming transcription: the server listens while the user talks | 1,448 ms | 1,563 ms |
+| 4. No button: the server waits for silence | 1,964 ms | 2,034 ms |
 
 We measured phases 1 and 2 side by side and in turns, so a slow moment on the internet affected both. The answers were about equally long (47 and 49 words, p50).
 
@@ -60,3 +61,31 @@ Measured with commit `64a39de`.
 - The first words of the answer and the voice are now the slowest steps.
 
 All 10 delays, in order: 1417, 1442, 1563, 1475, 1423, 1446, 1411, 1550, 1457, 1449 ms.
+
+## Phase 4: no button
+
+Measured with commit `0563c0f`.
+
+| Step | p50 | p95 |
+| --- | --- | --- |
+| Silence | 704 ms | 704 ms |
+| Speech to text | 275 ms | 324 ms |
+| First words | 567 ms | 729 ms |
+| First sentence | 144 ms | 324 ms |
+| Voice, until the first piece of sound | 353 ms | 443 ms |
+
+- The wait is about half a second longer than in phase 3. That is the price for having no button: the server waits for 0.7 seconds of silence before it answers.
+- The silence is now the slowest step.
+- The steps count from the end of the voice, and the delays from the end of the recording. The recording ends with a short quiet part, so the delays are a little smaller than all steps together.
+
+All 10 delays, in order: 2034, 1921, 2031, 1940, 1915, 1980, 1922, 2022, 1948, 2024 ms.
+
+### The pause problem
+
+`pause.wav` says "My order is late.", waits one second, and then says "Can you check it?". We asked it 3 times, with the same result each time:
+
+- The server took the pause for the end of the question. It heard only "My order is late."
+- The user said "Can you check it?" while the agent was thinking. The server does not listen then, so these words were lost.
+- The agent answered only the first half, for example: "I'm sorry your order is late. Can you tell me your order number, so I can look into what's happening?"
+
+Waiting longer for silence would help, but then every answer would be slower. The next phase uses Deepgram Flux, which also looks at the words to decide if the user has finished.
