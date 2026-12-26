@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { useLiveBars } from "@/hooks/useLiveBars";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 // percent
 const BAR_HEIGHTS = [
@@ -19,7 +20,8 @@ type WaveformProps = {
 };
 
 export function Waveform({ mood, readLoudness }: WaveformProps) {
-  const isLive = mood === "live";
+  const isReducedMotion = useReducedMotion();
+  const isLive = mood === "live" && !isReducedMotion;
   const liveBars = useLiveBars(BAR_HEIGHTS.length, isLive, readLoudness);
 
   return (
