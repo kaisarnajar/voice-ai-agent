@@ -136,9 +136,9 @@ async def test_a_refused_connection_is_explained(monkeypatch, status, error):
 
 @pytest.mark.asyncio
 async def test_no_internet_is_explained(monkeypatch):
-    monkeypatch.setattr("server.deepgram.DEEPGRAM_SOCKET_URL", "ws://localhost:1/v1")
+    monkeypatch.setattr("server.deepgram.DEEPGRAM_SOCKET_URL", "ws://localhost:1")
     with pytest.raises(ServiceError, match="could not reach"):
-        async with DeepgramClient("test-key").open_socket("/speak", {}):
+        async with DeepgramClient("test-key").open_socket("/v1/speak", {}):
             pass
 
 

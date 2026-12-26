@@ -10,7 +10,7 @@ from websockets.asyncio.client import ClientConnection
 
 from server.errors import ServiceError
 
-DEEPGRAM_SOCKET_URL = "wss://api.deepgram.com/v1"
+DEEPGRAM_SOCKET_URL = "wss://api.deepgram.com"
 TIMEOUT = 10.0  # seconds
 CLOSE_TIMEOUT = 1.0  # seconds
 

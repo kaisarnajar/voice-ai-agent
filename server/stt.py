@@ -55,5 +55,5 @@ class DeepgramSpeechToText:
             "smart_format": "true",
             "interim_results": "true",
         }
-        async with self.deepgram.open_socket("/listen", params) as socket:
+        async with self.deepgram.open_socket("/v1/listen", params) as socket:
             yield TranscriptStream(socket)

@@ -43,5 +43,5 @@ class DeepgramTextToSpeech:
             "encoding": "linear16",  # Deepgram's name for 16-bit PCM
             "sample_rate": TTS_RATE,
         }
-        async with self.deepgram.open_socket("/speak", params) as socket:
+        async with self.deepgram.open_socket("/v1/speak", params) as socket:
             yield SpeechStream(socket)
