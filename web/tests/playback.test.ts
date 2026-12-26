@@ -65,9 +65,29 @@ test("a late piece is counted, and the voice continues after it", () => {
   assert.equal(schedule.gaps, 1);
 });
 
+test("silence between two pieces does not count as heard", () => {
+  const schedule = new Schedule();
+  schedule.add(0, 1); // plays from 0.1 to 1.1
+  schedule.add(6.1, 0.5); // 5 seconds late, plays from 6.2 to 6.7
+  assert.equal(schedule.countHeardSeconds(10).toFixed(2), "1.50");
+});
+
+test("only the played part of a piece counts as heard", () => {
+  const schedule = new Schedule();
+  assert.equal(schedule.countHeardSeconds(5), 0);
+
+  schedule.add(0, 1);
+  schedule.add(0, 1);
+  assert.equal(schedule.countHeardSeconds(0.05), 0);
+  assert.equal(schedule.countHeardSeconds(0.5).toFixed(2), "0.40");
+  assert.equal(schedule.countHeardSeconds(1.5).toFixed(2), "1.40");
+});
+
 class StandInAudio {
   pieces: { onended: (() => void) | null }[] = [];
   starts: number[] = [];
+  stops: number[] = [];
+  volumeChanges: [volume: number, time: number][] = [];
   currentTime = 0;
   state = "running";
   resumes = 0;
@@ -77,9 +97,16 @@ class StandInAudio {
     getFloatTimeDomainData: (samples: Float32Array) => samples.fill(0.1),
   });
   createBuffer = () => ({ duration: 0.1, copyToChannel() {} });
+  createGain() {
+    const change = (volume: number, time: number) =>
+      this.volumeChanges.push([volume, time]);
+    const gain = { setValueAtTime: change, linearRampToValueAtTime: change };
+    return { gain, connect() {} };
+  }
   createBufferSource() {
     const start = (time: number) => this.starts.push(time);
-    const piece = { onended: null, connect() {}, start, stop() {} };
+    const stop = (time: number) => this.stops.push(time);
+    const piece = { onended: null, connect() {}, start, stop };
     this.pieces.push(piece);
     return piece;
   }
@@ -225,4 +252,31 @@ test("the player can close during a pause", () => {
   audio.resumes = 0;
   speaker.close();
   assert.equal(audio.state, "closed");
+});
+
+test("a stop fades the voice out and reports what was heard", () => {
+  const { speaker, audio } = startSpeaker();
+  audio.volumeChanges = [];
+  audio.wait(0.25);
+
+  assert.equal(speaker.stop().toFixed(2), "0.15");
+  assert.deepEqual(audio.volumeChanges, [[1, 0.25], [0, 0.28]]);
+  assert.deepEqual(audio.stops, [0.28, 0.28]);
+});
+
+test("a stop during a pause is immediate, and the pause is not heard", () => {
+  const { speaker, audio } = startSpeaker();
+  audio.wait(0.25);
+  speaker.pause();
+  audio.wait(5);
+
+  assert.equal(speaker.stop().toFixed(2), "0.15");
+  assert.deepEqual(audio.stops, [0.25, 0.25]);
+});
+
+test("a second stop has nothing left to report", () => {
+  const { speaker, audio } = startSpeaker();
+  audio.wait(0.25);
+  speaker.stop();
+  assert.equal(speaker.stop(), 0);
 });

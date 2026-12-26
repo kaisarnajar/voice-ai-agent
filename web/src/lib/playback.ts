@@ -2,6 +2,7 @@ import { LoudnessMeter } from "./loudness.ts";
 
 export const VOICE_RATE = 24000; // samples per second
 const START_DELAY = 0.1; // seconds, so a slightly late piece makes no gap
+const FADE_SECONDS = 0.03; // a sudden cut would make a click
 
 export function toDecimals(sound: ArrayBuffer) {
   const wholeNumbers = new Int16Array(sound);
@@ -29,6 +30,7 @@ export class SampleReader {
 export class Schedule {
   gaps = 0;
   private nextStart: number | null = null;
+  private pieces: { start: number; duration: number }[] = [];
 
   add(now: number, duration: number) {
     let start = this.nextStart;
@@ -39,7 +41,17 @@ export class Schedule {
       start = now + START_DELAY;
     }
     this.nextStart = start + duration;
+    this.pieces.push({ start, duration });
     return start;
+  }
+
+  countHeardSeconds(now: number) {
+    let heardSeconds = 0;
+    for (const piece of this.pieces) {
+      const secondsSinceStart = Math.max(0, now - piece.start);
+      heardSeconds += Math.min(secondsSinceStart, piece.duration);
+    }
+    return heardSeconds;
   }
 }
 
@@ -49,6 +61,7 @@ export class Speaker {
   // The rate of the voice avoids small clicks between the pieces.
   private audio = new AudioContext({ sampleRate: VOICE_RATE });
   private meter = new LoudnessMeter(this.audio);
+  private volume = this.makeVolume();
 
   private reader = new SampleReader();
   private schedule = new Schedule();
@@ -64,11 +77,16 @@ export class Speaker {
   start(replyId: number, sampleRate: number, onEnd: () => void) {
     this.stop();
     this.reader = new SampleReader();
-    this.schedule = new Schedule();
     this.sampleRate = sampleRate;
     this.onEnd = onEnd;
     this.isComplete = false;
     this.replyId = replyId;
+  }
+
+  private makeVolume() {
+    const volume = this.audio.createGain();
+    volume.connect(this.meter.input);
+    return volume;
   }
 
   add(replyId: number, sound: ArrayBuffer) {
@@ -81,7 +99,7 @@ export class Speaker {
 
     const piece = this.audio.createBufferSource();
     piece.buffer = clip;
-    piece.connect(this.meter.input);
+    piece.connect(this.volume);
     piece.onended = () => {
       this.playing.delete(piece);
       this.checkEnd();
@@ -114,14 +132,20 @@ export class Speaker {
     this.audio.resume();
   }
 
+  private isPaused() {
+    return this.audio.state === "suspended";
+  }
+
   readLoudness() {
-    if (this.audio.state === "suspended") return 0; // the meter keeps its last value
+    if (this.isPaused()) return 0; // the meter keeps its last value
     return this.meter.read();
   }
 
   stop() {
+    const heardSeconds = this.schedule.countHeardSeconds(this.audio.currentTime);
     this.dropSound();
     this.resume(); // the next answer must not start paused
+    return heardSeconds;
   }
 
   close() {
@@ -130,11 +154,19 @@ export class Speaker {
   }
 
   private dropSound() {
-    this.replyId = null;
+    const now = this.audio.currentTime;
+    const silentAt = this.isPaused() ? now : now + FADE_SECONDS;
+
+    this.volume.gain.setValueAtTime(1, now);
+    this.volume.gain.linearRampToValueAtTime(0, silentAt);
     for (const piece of this.playing) {
       piece.onended = null; // it did not reach its end
-      piece.stop();
+      piece.stop(silentAt);
     }
+
+    this.replyId = null;
     this.playing.clear();
+    this.schedule = new Schedule();
+    this.volume = this.makeVolume(); // the old one stays silent
   }
 }
