@@ -6,7 +6,7 @@ export type AudioFrame = Int16Array<ArrayBuffer>;
 
 export const HELLO = {
   type: "hello",
-  version: 5,
+  version: 6,
   encoding: "pcm16",
   sample_rate: SAMPLES_PER_SECOND,
   channels: 1,

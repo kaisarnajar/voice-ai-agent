@@ -10,16 +10,17 @@ import {
 } from "../src/lib/turns.ts";
 
 const MARKS = {
-  stt_done: 500,
-  first_words: 1100,
-  first_sentence: 1300,
-  first_audio: 1700,
+  silence_done: 700,
+  stt_done: 1200,
+  first_words: 1800,
+  first_sentence: 2000,
+  first_audio: 2400,
 };
 
 test("each step is the time between two marks", () => {
   assert.deepEqual(
     getSteps(MARKS).map((step) => step.milliseconds),
-    [500, 600, 200, 400],
+    [700, 500, 600, 200, 400],
   );
 });
 

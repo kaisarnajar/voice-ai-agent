@@ -30,6 +30,15 @@ async def test_a_question_works_without_the_button(session, browser, stand_in):
 
 
 @pytest.mark.asyncio
+async def test_the_silence_counts_as_waiting(session, browser):
+    talk(session)
+    done = await browser.wait_for("turn_done")
+
+    assert done["marks"]["silence_done"] == 704  # 22 chunks of 32 ms
+    assert 704 <= done["marks"]["stt_done"] < 804
+
+
+@pytest.mark.asyncio
 async def test_silence_starts_nothing(session, browser):
     for frame in SILENCE:
         session.add_audio(frame)

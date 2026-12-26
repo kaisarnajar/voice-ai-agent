@@ -5,7 +5,13 @@ import pytest
 
 from server.errors import ServiceError
 
-TIMES_UNTIL_SOUND = ["stt_done", "first_words", "first_sentence", "first_audio"]
+TIMES_UNTIL_SOUND = [
+    "silence_done",
+    "stt_done",
+    "first_words",
+    "first_sentence",
+    "first_audio",
+]
 
 
 def read_traces(conversation):

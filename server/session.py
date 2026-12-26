@@ -50,7 +50,7 @@ class Session:
             if isinstance(found, SpeechStarted):
                 self.handle(Event.SPEECH_STARTED)
             else:
-                self.handle(Event.SPEECH_ENDED)
+                self.handle(Event.SPEECH_ENDED, found.silence_ms)
 
     def press_button(self) -> None:
         self.is_button_held = True
@@ -64,12 +64,12 @@ class Session:
     def finish_playback(self) -> None:
         self.handle(Event.PLAYBACK_DONE)
 
-    def handle(self, event: Event) -> None:
+    def handle(self, event: Event, silence_ms: float = 0.0) -> None:
         self.state, action = get_next(self.state, event)
         if action is Action.START_TURN:
             self.start_turn()
         if action is Action.FINISH_SPEECH:
-            self.finish_speech()
+            self.finish_speech(silence_ms)
         if action is Action.LISTEN_AGAIN:
             self.detector.reset()
 
@@ -80,8 +80,8 @@ class Session:
         self.turn_tasks.add(task)
         task.add_done_callback(self.turn_tasks.discard)
 
-    def finish_speech(self) -> None:
-        self.speech.finish()
+    def finish_speech(self, silence_ms: float) -> None:
+        self.speech.finish(silence_ms)
         self.speech = None
 
     def stop_turn(self) -> None:

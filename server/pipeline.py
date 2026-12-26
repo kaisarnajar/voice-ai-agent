@@ -57,6 +57,7 @@ class Turn:
         await speech.finished.wait()
         # The user's wait begins when they stop talking.
         self.trace.started_at = speech.finished_at
+        self.trace.marks["silence_done"] = round(speech.silence_ms)
         self.trace.mark("stt_done")
         if not question:
             raise ServiceError(NOTHING_HEARD)

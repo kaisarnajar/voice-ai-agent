@@ -1,5 +1,6 @@
 // Milliseconds since the user stopped talking.
 export type Marks = {
+  silence_done: number; // 0 with the button
   stt_done: number;
   first_words: number;
   first_sentence: number;
@@ -46,14 +47,16 @@ function changeNewest(turns: Turn[], changes: Partial<Turn>) {
 }
 
 type Step = {
-  name: "Speech to text" | "First words" | "First sentence" | "Voice";
+  name: "Silence" | "Speech to text" | "First words" | "First sentence" | "Voice";
   milliseconds: number;
 };
 
 export function getSteps(marks: Marks): Step[] {
-  const { stt_done, first_words, first_sentence, first_audio } = marks;
+  const { silence_done, stt_done, first_words, first_sentence, first_audio } =
+    marks;
   return [
-    { name: "Speech to text", milliseconds: stt_done },
+    { name: "Silence", milliseconds: silence_done },
+    { name: "Speech to text", milliseconds: stt_done - silence_done },
     { name: "First words", milliseconds: first_words - stt_done },
     { name: "First sentence", milliseconds: first_sentence - first_words },
     { name: "Voice", milliseconds: first_audio - first_sentence },
