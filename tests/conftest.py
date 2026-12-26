@@ -6,6 +6,7 @@ import pytest
 from server.main import app
 from server.pipeline import Conversation
 from server.services import Services
+from server.session import Session
 from server.speech import LiveSpeech
 from server.stt import Transcript
 
@@ -109,6 +110,28 @@ class StandInPage:
         self.has_sound.set()
 
 
+class StandInBrowser:
+    def __init__(self):
+        self.messages = []
+        self.changed = asyncio.Event()
+
+    async def send_json(self, message):
+        self.messages.append(message)
+        self.changed.set()
+
+    async def send_bytes(self, sound):
+        pass
+
+    async def wait_for(self, message_type):
+        async with asyncio.timeout(1):
+            while True:
+                for message in self.messages:
+                    if message["type"] == message_type:
+                        return message
+                self.changed.clear()
+                await self.changed.wait()
+
+
 @pytest.fixture
 def stand_in():
     return StandIn()
@@ -122,6 +145,16 @@ def services(stand_in):
 @pytest.fixture
 def page():
     return StandInPage()
+
+
+@pytest.fixture
+def browser():
+    return StandInBrowser()
+
+
+@pytest.fixture
+def session(browser, services):
+    return Session(browser, services)
 
 
 @pytest.fixture

@@ -45,9 +45,9 @@ def closed_voices(stand_in, monkeypatch):
 
 async def ask(session):
     session.page.ws.has_sound.clear()
-    session.start_listening()
+    session.press_button()
     session.add_audio(FRAME)
-    session.finish_listening()
+    session.release_button()
     await session.page.ws.has_sound.wait()
 
 

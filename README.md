@@ -6,7 +6,7 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 
 ## What works today
 
-- Hold a button or the space bar, ask a question, and hear the agent answer. It remembers the conversation.
+- Ask a question, and hear the agent answer. It notices by itself when you start and stop talking. It remembers the conversation.
 - Read everything you both said, and see how long each step of an answer took.
 - The page connects to the voice server and shows the connection status.
 - Start and Stop turn the microphone on and off, with clear messages when something goes wrong.
@@ -16,8 +16,7 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 
 ## What comes next
 
-- **Faster answers:** start speaking before the whole answer is ready
-- **No button:** the agent hears by itself when you start and stop talking
+- **Faster answers:** notice sooner that you have finished talking
 - **Interrupting:** talk over the agent, and it stops to listen
 
 ## Run it
@@ -50,7 +49,7 @@ npm install
 npm run dev
 ```
 
-**4.** Open http://localhost:3000, press **Start** and allow the microphone. Then hold **Hold to talk** or the space bar while you speak.
+**4.** Open http://localhost:3000, press **Start** and allow the microphone. Then just start talking. You can also hold **Hold to talk** or the space bar while you speak.
 
 ## Measure the speed
 

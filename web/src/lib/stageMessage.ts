@@ -25,7 +25,7 @@ export function chooseMessage(now: Situation) {
   }
 
   if (now.turnState === "listening") {
-    return { title: "I’m listening.", text: "Let go when you are done." };
+    return { title: "I’m listening.", text: "When you are done, I will answer." };
   }
   if (now.turnState === "thinking") {
     return { title: "Let me think…", text: "The answer is on its way." };
@@ -39,7 +39,7 @@ export function chooseMessage(now: Situation) {
   if (now.turnError) return { title: "Sorry.", text: now.turnError };
 
   if (now.microphoneState === "on") {
-    return { title: "Ask away.", text: "Hold the button, speak, then let go." };
+    return { title: "Ask away.", text: "Just start talking, or hold the button." };
   }
   return STATUS_INFO.connected;
 }

@@ -12,7 +12,13 @@ type ControlsProps = {
 export function Controls({ voice, microphone }: ControlsProps) {
   const { status } = voice.connection;
 
+  function start() {
+    voice.allowSound();
+    microphone.start();
+  }
+
   function stop() {
+    voice.finishSpeech();
     voice.stopSpeaking();
     microphone.stop();
   }
@@ -23,10 +29,10 @@ export function Controls({ voice, microphone }: ControlsProps) {
   if (status !== "connected") return null;
 
   if (microphone.state === "off") {
-    return <Button onClick={microphone.start}>Start</Button>;
+    return <Button onClick={start}>Start</Button>;
   }
   if (microphone.state === "failed") {
-    return <Button onClick={microphone.start}>Try again</Button>;
+    return <Button onClick={start}>Try again</Button>;
   }
   if (microphone.state === "on") {
     return (

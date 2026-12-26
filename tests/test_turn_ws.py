@@ -74,10 +74,11 @@ def test_no_sound_at_all_is_explained(stand_in):
         assert "did not hear anything" in reply["message"]
 
 
-def test_finishing_without_starting_is_an_error():
+def test_finishing_without_starting_does_nothing():
     with client.websocket_connect("/ws") as ws:
         ws.send_json({"type": "end_of_speech"})
-        assert receive(ws)["message"] == "end_of_speech needs a start before it"
+        ws.send_json({"type": "ping", "t": 1})
+        assert receive(ws) == {"type": "pong", "t": 1}
 
 
 def test_talking_again_stops_the_answer(stand_in, monkeypatch):

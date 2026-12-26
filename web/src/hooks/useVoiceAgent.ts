@@ -6,6 +6,7 @@ import {
   addMarks,
   addSentence,
   addTurn,
+  hasWords,
   type LiveText,
   NO_TEXT,
   type Turn,
@@ -32,11 +33,13 @@ export function useVoiceAgent() {
 
   function handleMessage(message: ServerMessage) {
     if (message.type === "live_text") {
-      setLiveText({ sure: message.sure, guess: message.guess });
+      showLiveText({ sure: message.sure, guess: message.guess });
     }
     if (message.type === "question") {
       setLiveText(NO_TEXT);
       setTurns((turns) => addTurn(turns, message.text));
+      setTurnError("");
+      if (!isTalking.current) setTurnState("thinking");
     }
     if (message.type === "sentence") {
       setTurns((turns) => addSentence(turns, message.text));
@@ -54,6 +57,14 @@ export function useVoiceAgent() {
       setLiveText(NO_TEXT);
       setTurnError(message.message);
       setTurnState("idle");
+    }
+  }
+
+  function showLiveText(newText: LiveText) {
+    setLiveText(newText);
+    // Without the button, the first words tell us that the user is talking.
+    if (hasWords(newText)) {
+      setTurnState((state) => (state === "idle" ? "listening" : state));
     }
   }
 
@@ -81,10 +92,14 @@ export function useVoiceAgent() {
     return speaker.current?.readLoudness() ?? 0;
   }
 
+  // Call it from a click: browsers block sound before that.
+  function allowSound() {
+    speaker.current ??= new Speaker();
+  }
+
   function startTalking() {
     if (isTalking.current) return; // the button and the space bar together
-    speaker.current ??= new Speaker();
-    speaker.current.stop();
+    speaker.current?.stop();
     isTalking.current = true;
     connection.sendMessage("start");
     setTurnError("");
@@ -92,17 +107,20 @@ export function useVoiceAgent() {
   }
 
   function stopTalking() {
-    if (!isTalking.current) return;
+    if (isTalking.current) finishSpeech();
+  }
+
+  function finishSpeech() {
     isTalking.current = false;
     connection.sendMessage("end_of_speech");
-    setTurnState("thinking");
+    setTurnState((state) => (state === "listening" ? "thinking" : state));
   }
 
   function stopSpeaking() {
     setTurnError("");
     if (turnState !== "speaking") return;
     speaker.current?.stop();
-    setTurnState("idle");
+    finishPlayback();
   }
 
   function retry() {
@@ -116,8 +134,10 @@ export function useVoiceAgent() {
     turnError,
     turns,
     liveText,
+    allowSound,
     startTalking,
     stopTalking,
+    finishSpeech,
     stopSpeaking,
     readLoudness,
     retry,

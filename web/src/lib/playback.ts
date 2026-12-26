@@ -43,7 +43,6 @@ export class Schedule {
   }
 }
 
-// Create it after a click: browsers block sound before that.
 export class Speaker {
   isActive = false;
 
