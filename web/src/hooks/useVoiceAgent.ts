@@ -11,12 +11,10 @@ import {
   type Turn,
 } from "@/lib/turns";
 
-/** What is happening with the current question. */
 export type TurnState = "idle" | "listening" | "thinking" | "speaking";
 
 export type Voice = ReturnType<typeof useVoiceAgent>;
 
-/** The conversation: the user talks, the agent thinks, then it speaks. */
 export function useVoiceAgent() {
   const [turnState, setTurnState] = useState<TurnState>("idle");
   const [turnError, setTurnError] = useState("");
@@ -37,7 +35,7 @@ export function useVoiceAgent() {
       setLiveText({ sure: message.sure, guess: message.guess });
     }
     if (message.type === "question") {
-      setLiveText(NO_TEXT); // the complete question takes its place
+      setLiveText(NO_TEXT);
       setTurns((turns) => addTurn(turns, message.text));
     }
     if (message.type === "sentence") {
@@ -65,13 +63,11 @@ export function useVoiceAgent() {
     setTurnState("speaking");
   }
 
-  /** The last sound has played. Only the page can know when that is. */
   function finishPlayback() {
     connection.sendMessage("playback_done");
     setTurnState("idle");
   }
 
-  /** The connection is gone, so nobody can talk or answer any more. */
   function endTurn() {
     isTalking.current = false;
     speaker.current?.close();
@@ -88,14 +84,13 @@ export function useVoiceAgent() {
   function startTalking() {
     if (isTalking.current) return; // the button and the space bar together
     speaker.current ??= new Speaker();
-    speaker.current.stop(); // the agent stops when the user talks
+    speaker.current.stop();
     isTalking.current = true;
     connection.sendMessage("start");
     setTurnError("");
     setTurnState("listening");
   }
 
-  /** Does nothing if the user is not talking, so it is safe to call twice. */
   function stopTalking() {
     if (!isTalking.current) return;
     isTalking.current = false;
@@ -111,7 +106,7 @@ export function useVoiceAgent() {
   }
 
   function retry() {
-    setTurns([]); // a new connection starts a new conversation
+    setTurns([]);
     connection.retry();
   }
 

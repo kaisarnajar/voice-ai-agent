@@ -1,13 +1,9 @@
-// The microphone gives us sound as decimals between -1 and 1.
-// The server wants whole numbers, packed into frames of 320.
+const SAMPLES_PER_FRAME = 320; // 20 ms
 
-const SAMPLES_PER_FRAME = 320; // 20 ms of sound
-
-// The smallest and largest numbers that fit in 16 bits.
+// The limits of 16 bits.
 const LOWEST = -32768;
 const HIGHEST = 32767;
 
-/** Example: 0.5 becomes 16384. */
 export function toWholeNumber(decimal) {
   const wholeNumber = Math.round(decimal * 32768);
 
@@ -16,7 +12,6 @@ export function toWholeNumber(decimal) {
   return wholeNumber;
 }
 
-/** Collects samples until there are enough for a full frame. */
 export class FrameBuilder {
   constructor() {
     this.startNewFrame();
@@ -27,7 +22,6 @@ export class FrameBuilder {
     this.samplesInFrame = 0;
   }
 
-  /** Adds some sound. Returns the frames that became full, often none. */
   add(decimals) {
     const fullFrames = [];
 

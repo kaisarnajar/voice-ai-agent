@@ -1,14 +1,8 @@
-// Plays the agent's voice. It arrives in small pieces that must sound like one.
-
 import { LoudnessMeter } from "./loudness.ts";
 
-export const VOICE_RATE = 24000; // samples per second in the agent's voice
+export const VOICE_RATE = 24000; // samples per second
 const START_DELAY = 0.1; // seconds, so a slightly late piece makes no gap
 
-/**
- * The server sends sound as 16-bit whole numbers. The browser plays decimals
- * between -1 and 1. Example: 16384 becomes 0.5.
- */
 export function toDecimals(sound: ArrayBuffer) {
   const wholeNumbers = new Int16Array(sound);
   const decimals = new Float32Array(wholeNumbers.length);
@@ -18,9 +12,8 @@ export function toDecimals(sound: ArrayBuffer) {
   return decimals;
 }
 
-/** One sample has 2 bytes, but a piece may end in the middle of a sample. */
 export class SampleReader {
-  private leftover = new Uint8Array(0); // empty, or the first half of a sample
+  private leftover = new Uint8Array(0); // half a sample, if a piece ends in its middle
 
   read(piece: ArrayBuffer) {
     const bytes = new Uint8Array(this.leftover.length + piece.byteLength);
@@ -28,17 +21,15 @@ export class SampleReader {
     bytes.set(new Uint8Array(piece), this.leftover.length);
 
     const completeBytes = bytes.length - (bytes.length % 2);
-    this.leftover = bytes.slice(completeBytes); // for the next piece
+    this.leftover = bytes.slice(completeBytes);
     return toDecimals(bytes.slice(0, completeBytes).buffer);
   }
 }
 
-/** Decides when each piece starts: exactly when the one before it ends. */
 export class Schedule {
-  gaps = 0; // how often a piece came too late
-  private nextStart: number | null = null; // null before the first piece
+  gaps = 0;
+  private nextStart: number | null = null;
 
-  /** All times are in seconds. Returns the start time of this piece. */
   add(now: number, duration: number) {
     let start = this.nextStart;
     if (start === null) {
@@ -52,29 +43,25 @@ export class Schedule {
   }
 }
 
-/** Make this when the user clicks: browsers block sound before a click. */
+// Create it after a click: browsers block sound before that.
 export class Speaker {
-  isActive = false; // false when the user stopped the answer
+  isActive = false;
 
-  // With the rate of the voice, the browser does not have to convert each piece
-  // on its own. That could make small clicks between them.
+  // The rate of the voice avoids small clicks between the pieces.
   private audio = new AudioContext({ sampleRate: VOICE_RATE });
   private meter = new LoudnessMeter(this.audio);
 
-  // These belong to one answer.
   private reader = new SampleReader();
   private schedule = new Schedule();
   private playing = new Set<AudioBufferSourceNode>();
   private sampleRate = VOICE_RATE;
-  private isComplete = false; // no more pieces will come
+  private isComplete = false;
   private onEnd = () => {};
 
   constructor() {
-    // The sound goes through the meter to the speakers.
     this.meter.input.connect(this.audio.destination);
   }
 
-  /** Get ready for a new answer. One that is still playing stops first. */
   start(sampleRate: number, onEnd: () => void) {
     this.stop();
     this.reader = new SampleReader();
@@ -85,7 +72,6 @@ export class Speaker {
     this.isActive = true;
   }
 
-  /** Play the next piece, right after the one before it. */
   add(sound: ArrayBuffer) {
     if (!this.isActive) return;
     const decimals = this.reader.read(sound);
@@ -105,7 +91,6 @@ export class Speaker {
     piece.start(this.schedule.add(this.audio.currentTime, clip.duration));
   }
 
-  /** No more pieces will come. onEnd runs after the last one has played. */
   finish() {
     if (!this.isActive) return;
     this.isComplete = true;
@@ -121,7 +106,6 @@ export class Speaker {
     this.onEnd();
   }
 
-  /** How loud is the agent right now? From 0 to 1. */
   readLoudness() {
     return this.meter.read();
   }

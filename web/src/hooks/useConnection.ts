@@ -12,10 +12,9 @@ import { calculateSpeed, NO_SOUND, type Totals } from "@/lib/stats";
 type ConnectionEvents = {
   onMessage: (message: ServerMessage) => void;
   onSound: (sound: ArrayBuffer) => void;
-  onEnd: () => void; // the connection is gone
+  onEnd: () => void;
 };
 
-/** Connects to the voice server, and measures how well the connection works. */
 export function useConnection(events: ConnectionEvents) {
   const [status, setStatus] = useState<Status>("connecting");
   const [errorMessage, setErrorMessage] = useState("");
@@ -23,15 +22,14 @@ export function useConnection(events: ConnectionEvents) {
   const [speed, setSpeed] = useState(NO_SOUND);
   const [roundTrip, setRoundTrip] = useState<number | null>(null);
 
-  // The connection we may send sound to. Empty until the server says "ready".
+  // Empty until the server says "ready".
   const readySocket = useRef<WebSocket | null>(null);
 
-  // useEffectEvent: the connection stays open when these functions change.
+  // With useEffectEvent, the connection stays open when these change.
   const onMessage = useEffectEvent(events.onMessage);
   const onSound = useEffectEvent(events.onSound);
   const onEnd = useEffectEvent(events.onEnd);
 
-  // Runs when the page opens, and again each time retryCount changes.
   useEffect(() => {
     const { protocol, hostname } = window.location;
     const url =
@@ -63,8 +61,7 @@ export function useConnection(events: ConnectionEvents) {
         setSpeed(calculateSpeed(previousTotals, message));
         previousTotals = message;
 
-        // Stats come once per second, a good moment to measure the round trip.
-        // We send the time now, and the server returns it in "pong".
+        // The server returns this time in "pong".
         socket.send(JSON.stringify({ type: "ping", t: performance.now() }));
       }
       if (message.type === "pong") {
@@ -82,9 +79,8 @@ export function useConnection(events: ConnectionEvents) {
       onEnd();
     };
 
-    // Clean up when the page closes or we retry. We stop listening first,
-    // so the old connection cannot change the status of the new one.
     return () => {
+      // The old connection must not change the status of the new one.
       socket.onopen = null;
       socket.onmessage = null;
       socket.onclose = null;
@@ -102,7 +98,6 @@ export function useConnection(events: ConnectionEvents) {
     setRetryCount(retryCount + 1);
   }
 
-  /** Sends one microphone frame. Without a ready connection it is dropped. */
   function sendFrame(frame: AudioFrame) {
     readySocket.current?.send(frame);
   }

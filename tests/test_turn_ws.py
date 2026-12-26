@@ -1,5 +1,3 @@
-"""Tests for a whole turn over the WebSocket."""
-
 import asyncio
 import json
 from pathlib import Path
@@ -21,7 +19,6 @@ def talk(ws):
 
 
 def receive(ws):
-    """The next message, without the live text. test_live_stt.py tests that."""
     while True:
         message = ws.receive_json()
         if message["type"] != "live_text":
@@ -97,7 +94,6 @@ def test_talking_again_stops_the_answer(stand_in, monkeypatch):
         assert received == ["question", "sentence", "audio_start"]
         assert ws.receive_bytes() == b"One."
 
-        # The connection keeps working during a turn.
         ws.send_json({"type": "ping", "t": 1})
         assert receive(ws) == {"type": "pong", "t": 1}
 

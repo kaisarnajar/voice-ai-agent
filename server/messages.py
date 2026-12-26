@@ -1,5 +1,3 @@
-"""Checks the messages that arrive from the browser."""
-
 import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
@@ -7,12 +5,11 @@ from server.audio import FRAME_BYTES, MIC_RATE
 PROTOCOL_VERSION = 5  # raise this when the messages change
 
 SIMPLE_MESSAGES = (
-    "start",  # the user starts to talk
-    "end_of_speech",  # the user has finished talking
-    "playback_done",  # the user has heard the whole answer
+    "start",
+    "end_of_speech",
+    "playback_done",
 )
 
-# The page introduces itself with "hello". These are the values we accept.
 ACCEPTED_FORMAT = {
     "version": PROTOCOL_VERSION,
     "encoding": "pcm16",
@@ -26,7 +23,6 @@ class MessageError(Exception):
 
 
 def read_text_message(text: str) -> dict:
-    """Turn JSON text into a dict and check it."""
     try:
         message = json.loads(text)
     except (ValueError, RecursionError):  # RecursionError: JSON nested too deeply
@@ -40,7 +36,7 @@ def read_text_message(text: str) -> dict:
         check_hello(message)
     elif message_type == "ping":
         check_ping(message)
-    elif message_type not in SIMPLE_MESSAGES:  # these need no checks
+    elif message_type not in SIMPLE_MESSAGES:
         raise MessageError("Unknown message type")
 
     return message

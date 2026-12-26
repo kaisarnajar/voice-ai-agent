@@ -1,5 +1,3 @@
-"""Tests for the streaming voice. A small local server plays Deepgram."""
-
 import asyncio
 import json
 from contextlib import asynccontextmanager
@@ -22,7 +20,6 @@ async def open_voice(pretend_deepgram, monkeypatch, **options):
 
 
 async def speak_like_deepgram(ws):
-    """Send two pieces of sound for each sentence, like the real one."""
     await ws.send(json.dumps({"type": "Metadata"}))
     text = ""
     async for data in ws:

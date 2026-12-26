@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 
 type ButtonProps = {
   onClick: () => void;
-  children: ReactNode; // the text inside the button
-  isQuiet?: boolean; // for a button that is less important
+  children: ReactNode;
+  isQuiet?: boolean;
 };
 
 export function Button({ onClick, children, isQuiet }: ButtonProps) {

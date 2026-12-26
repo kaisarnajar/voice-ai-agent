@@ -1,11 +1,3 @@
-"""A simulated caller. It asks the server one question, without a microphone.
-
-Start the server first. Then run this from the main folder:
-
-    python -m benchmarks.simulate
-    python -m benchmarks.simulate my_question.wav
-"""
-
 import argparse
 import asyncio
 import json
@@ -24,19 +16,18 @@ QUESTION_FILE = Path(__file__).parent / "question.wav"
 
 
 class CallError(Exception):
-    """The call did not work. The message says why."""
+    """The call did not work. The text says why."""
 
 
 @dataclass
 class Reply:
-    question: str  # what the server understood
+    question: str
     answer: str
-    delay_ms: float  # from the end of the question to the start of the answer
-    marks: dict[str, float]  # when each step finished on the server
+    delay_ms: float
+    marks: dict[str, float]
 
 
 def read_sound(path: Path) -> bytes:
-    """Read a WAV file. It must have the same format as our microphone sound."""
     try:
         with wave.open(str(path), "rb") as file:
             channels = file.getnchannels()
@@ -52,28 +43,25 @@ def read_sound(path: Path) -> bytes:
 
 
 def split_into_frames(sound: bytes) -> list[bytes]:
-    """Cut the sound into 20 ms frames, like the browser does."""
     frames = []
     for start in range(0, len(sound), FRAME_BYTES):
         frame = sound[start : start + FRAME_BYTES]
-        # The last frame may be too short. Fill it up with silence.
-        frames.append(frame.ljust(FRAME_BYTES, b"\0"))
+        frames.append(
+            frame.ljust(FRAME_BYTES, b"\0")
+        )  # fill the last one up with silence
     return frames
 
 
 async def speak(ws, sound: bytes) -> None:
-    """Send the sound at the speed of a real voice."""
     start_time = time.perf_counter()
     for number, frame in enumerate(split_into_frames(sound), start=1):
-        # A microphone has a frame only after those 20 ms have passed. We count
-        # from the start, so small delays do not add up.
+        # Counted from the start, so small delays do not add up.
         frame_time = start_time + number * FRAME_MS / 1000
         await asyncio.sleep(frame_time - time.perf_counter())
         await ws.send(frame)
 
 
 async def ask(ws, sound: bytes) -> Reply:
-    """Ask one question, and measure how long we wait for the voice."""
     await ws.send(json.dumps({"type": "start"}))
     await speak(ws, sound)
     await ws.send(json.dumps({"type": "end_of_speech"}))
@@ -81,7 +69,7 @@ async def ask(ws, sound: bytes) -> Reply:
 
     question = ""
     answer = ""
-    delay_ms = None  # until the first piece of sound arrives
+    delay_ms = None
     while True:
         data = await ws.recv()
         if isinstance(data, bytes):
@@ -101,7 +89,6 @@ async def ask(ws, sound: bytes) -> Reply:
 
 
 async def call(url: str, sound: bytes) -> Reply:
-    """Connect to the server, ask the question and hang up."""
     try:
         async with websockets.connect(url) as ws:
             return await ask(ws, sound)

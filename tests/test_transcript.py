@@ -1,5 +1,3 @@
-"""Tests for putting the texts of one question together."""
-
 from server.stt import Transcript
 from server.transcript import QuestionText
 
@@ -45,5 +43,5 @@ def test_empty_texts_during_silence_add_nothing():
 def test_a_final_text_removes_a_wrong_guess():
     question = QuestionText()
     question.add(guess("Uh"))
-    question.add(final(""))  # it was only a noise
+    question.add(final(""))
     assert question.read() == ""

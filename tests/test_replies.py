@@ -1,5 +1,3 @@
-"""Tests for answers that are empty or cut off. The turn still ends normally."""
-
 import pytest
 
 from server.llm import AnswerCutOff
@@ -12,10 +10,10 @@ from server.pipeline import APOLOGY
     [
         ([], False, APOLOGY),
         ([" ", "\n"], False, APOLOGY),
-        (["One. Two. Thr"], True, "One. Two."),  # the unfinished part is left out
+        (["One. Two. Thr"], True, "One. Two."),
         (["The Moon is ab"], True, APOLOGY),
         ([], True, APOLOGY),
-        (["One. ", "Two"], False, "One. Two"),  # a normal answer stays complete
+        (["One. ", "Two"], False, "One. Two"),
     ],
 )
 async def test_the_answer_ends_well(
@@ -34,7 +32,5 @@ async def test_the_answer_ends_well(
     spoken = [event[1].decode() for event in page.events if event[0] == "play"]
     assert " ".join(shown) == answer
     assert spoken == shown
-    # The timing bar needs these, also when Claude sent nothing.
     assert {"first_words", "first_sentence", "first_audio"} <= page.marks.keys()
-    # The next request to the language model needs a text that is not empty.
     assert conversation.messages[-1] == {"role": "assistant", "content": answer}

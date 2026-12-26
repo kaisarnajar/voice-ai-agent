@@ -1,12 +1,9 @@
-"""Tests for the audio constants and conversions."""
-
 import pytest
 
 from server import audio
 
 
 def test_microphone_frame_size():
-    assert audio.FRAME_SAMPLES == 320
     assert audio.FRAME_BYTES == 640
 
 
@@ -14,8 +11,8 @@ def test_microphone_frame_size():
     ("ms", "rate", "size"),
     [
         (20, audio.MIC_RATE, 640),
-        (32, audio.MIC_RATE, 1024),  # one Silero chunk
-        (80, audio.MIC_RATE, 2560),  # one Flux chunk
+        (32, audio.MIC_RATE, 1024),  # Silero
+        (80, audio.MIC_RATE, 2560),  # Flux
         (1000, audio.MIC_RATE, 32_000),
         (1, audio.TTS_RATE, 48),
     ],

@@ -20,7 +20,6 @@ test("the loudest sample stays below 1", () => {
   assert.ok(loudest > 0.999 && loudest < 1);
 });
 
-/** One second of a steady tone, as 16-bit sound. */
 function makeTone() {
   const samples = new Int16Array(VOICE_RATE);
   for (let i = 0; i < samples.length; i++) {
@@ -36,7 +35,7 @@ test("a tone cut into odd pieces comes out the same, without gaps", () => {
   const played: number[] = [];
   let previousEnd: number | null = null;
 
-  const PIECE_SIZE = 1921; // bytes, an odd number
+  const PIECE_SIZE = 1921; // an odd number, so it cuts samples in half
   for (let from = 0; from < tone.byteLength; from += PIECE_SIZE) {
     const samples = reader.read(tone.slice(from, from + PIECE_SIZE));
     const duration = samples.length / VOICE_RATE;
@@ -59,14 +58,13 @@ test("half a sample waits for its other half", () => {
 
 test("a late piece is counted, and the voice continues after it", () => {
   const schedule = new Schedule();
-  assert.equal(schedule.add(10, 1), 10.1); // the small delay at the start
-  assert.equal(schedule.add(10.5, 1), 11.1); // in time
-  assert.equal(schedule.add(13, 1), 13.1); // too late: 12.1 has passed
+  assert.equal(schedule.add(10, 1), 10.1);
+  assert.equal(schedule.add(10.5, 1), 11.1);
+  assert.equal(schedule.add(13, 1), 13.1);
   assert.equal(schedule.add(13.2, 1), 14.1);
   assert.equal(schedule.gaps, 1);
 });
 
-/** Plays the browser's sound system. The test decides when a piece has ended. */
 class StandInAudio {
   pieces: { onended: (() => void) | null }[] = [];
   currentTime = 0;
@@ -93,7 +91,7 @@ function startSpeaker() {
 test("the end is reported after the last sound, and only once", () => {
   const { speaker, pieces, ends } = startSpeaker();
   pieces[0].onended?.();
-  speaker.finish(); // everything has arrived, but one piece is still playing
+  speaker.finish(); // one piece is still playing
   assert.deepEqual(ends, []);
 
   pieces[1].onended?.();
@@ -103,7 +101,7 @@ test("the end is reported after the last sound, and only once", () => {
 test("a pause in the sound is not the end", () => {
   const { speaker, pieces, ends } = startSpeaker();
   pieces[0].onended?.();
-  pieces[1].onended?.(); // the next piece is late
+  pieces[1].onended?.();
   assert.deepEqual(ends, []);
 
   speaker.finish();

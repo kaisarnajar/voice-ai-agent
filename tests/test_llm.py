@@ -1,5 +1,3 @@
-"""Tests for the language model. A pretend Anthropic answers, so no key is needed."""
-
 import asyncio
 import json
 
@@ -15,7 +13,6 @@ QUESTION = [{"role": "user", "content": "What is the capital of France?"}]
 
 
 async def ask(pretend_anthropic, messages=QUESTION):
-    """Get the pieces of the answer. The function plays the part of Anthropic."""
     transport = httpx2.MockTransport(pretend_anthropic)
     async with anthropic.AsyncAnthropic(
         api_key="test-key",
@@ -45,7 +42,6 @@ def make_start():
 
 
 def make_block(index, block, deltas):
-    """One part of the answer: thinking or text."""
     start = {"type": "content_block_start", "index": index, "content_block": block}
     events = [start]
     for delta in deltas:
@@ -71,7 +67,6 @@ def make_overloaded_error():
 
 
 def stream(*parts):
-    """A recorded stream, in the same form as Anthropic sends it."""
     return httpx2.Response(
         200, headers={"content-type": "text/event-stream"}, text="".join(parts)
     )

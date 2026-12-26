@@ -1,5 +1,3 @@
-"""Tests for the stats that the server sends once per second."""
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,7 +9,6 @@ client = TestClient(main.app)
 
 @pytest.fixture(autouse=True)
 def fast_timer(monkeypatch):
-    """Do not wait a full second in the tests."""
     monkeypatch.setattr(main, "STATS_INTERVAL", 0.02)
 
 
@@ -26,7 +23,7 @@ def test_stats_count_the_audio():
         for _ in range(5):
             ws.send_bytes(bytes(FRAME_BYTES))
 
-        # The first messages may be sent before all 5 frames have arrived.
+        # The first messages may come before all 5 frames.
         stats = ws.receive_json()
         while stats["frames"] < 5:
             stats = ws.receive_json()

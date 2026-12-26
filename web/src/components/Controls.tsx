@@ -9,7 +9,6 @@ type ControlsProps = {
   microphone: MicrophoneControl;
 };
 
-/** The buttons that make sense right now. */
 export function Controls({ voice, microphone }: ControlsProps) {
   const { status } = voice.connection;
 
@@ -44,5 +43,5 @@ export function Controls({ voice, microphone }: ControlsProps) {
       </>
     );
   }
-  return null; // the browser is asking for the microphone
+  return null;
 }

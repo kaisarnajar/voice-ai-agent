@@ -1,5 +1,3 @@
-"""Tests for the simulated caller. A fake connection plays the server."""
-
 import json
 import time
 import wave

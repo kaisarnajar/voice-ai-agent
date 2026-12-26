@@ -1,12 +1,9 @@
-"""Tests for cutting the answer into sentences."""
-
 import pytest
 
 from server.sentences import MAX_LENGTH, SentenceSplitter
 
 
 def split(*pieces):
-    """Send all pieces through the splitter and collect every sentence."""
     splitter = SentenceSplitter()
     sentences = []
     for piece in pieces:
@@ -20,7 +17,7 @@ def split(*pieces):
 def test_a_sentence_comes_out_as_soon_as_it_is_complete():
     splitter = SentenceSplitter()
     assert splitter.add("The capital of France is Pa") == []
-    assert splitter.add("ris.") == []  # more may follow, as in "3." and "14"
+    assert splitter.add("ris.") == []  # more may follow, as in "3.14"
     assert splitter.add(" It is") == ["The capital of France is Paris."]
     assert splitter.add(" big.") == []
     assert splitter.finish() == "It is big."
@@ -38,14 +35,11 @@ def test_a_sentence_comes_out_as_soon_as_it_is_complete():
         ("No mark at the end", ["No mark at the end"]),
         ("One. ", ["One."]),
         ("", []),
-        # Abbreviations
         ("Ask Dr. Smith. He knows.", ["Ask Dr. Smith.", "He knows."]),
         ("Eat fruit (e.g. apples). Drink.", ["Eat fruit (e.g. apples).", "Drink."]),
-        # List numbers, but only at the start of a sentence
         ("1. Sit down. 2. Rest.", ["1. Sit down.", "2. Rest."]),
         ("It was 1969. Then it ended.", ["It was 1969.", "Then it ended."]),
         ("I have 12. You have 3.", ["I have 12.", "You have 3."]),
-        # New lines
         ("Two tips:\n\n- Drink\n- Sleep", ["Two tips:", "- Drink", "- Sleep"]),
         ("Ask the Dr.\nThen rest.", ["Ask the Dr.", "Then rest."]),
     ],
@@ -74,7 +68,7 @@ def test_without_a_good_comma_it_is_cut_at_a_space():
     text = "Yes, " + "word " * 80 + "end."
     sentences = split(text)
     assert split(*text) == sentences
-    assert " ".join(sentences) == text  # no word is lost or cut in two
+    assert " ".join(sentences) == text
     assert all(len(sentence) <= MAX_LENGTH for sentence in sentences)
     assert sentences[0] != "Yes,"
 

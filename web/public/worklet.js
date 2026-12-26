@@ -1,6 +1,3 @@
-// The browser runs this file in its own audio thread.
-// It receives sound from the microphone and sends full frames to our page.
-
 import { FrameBuilder } from "./pcm.js";
 
 class MicrophoneProcessor extends AudioWorkletProcessor {
@@ -9,19 +6,18 @@ class MicrophoneProcessor extends AudioWorkletProcessor {
     this.frameBuilder = new FrameBuilder();
   }
 
-  // The browser calls this again and again, with a little new sound each time.
   process(inputs) {
     const microphone = inputs[0];
-    const sound = microphone[0]; // the first channel; we only use one
+    const sound = microphone[0];
 
     if (sound) {
       const fullFrames = this.frameBuilder.add(sound);
       for (const frame of fullFrames) {
-        this.port.postMessage(frame); // send it to our page
+        this.port.postMessage(frame);
       }
     }
 
-    return true; // "keep calling me"
+    return true; // keep calling us
   }
 }
 

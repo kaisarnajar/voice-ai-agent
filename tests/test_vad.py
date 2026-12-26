@@ -1,5 +1,3 @@
-"""Tests for hearing speech. They use the real model, which needs no internet."""
-
 import math
 import random
 from array import array
@@ -11,7 +9,7 @@ from server.audio import MIC_RATE, ms_to_bytes, ms_to_samples
 from server.vad import SpeechDetector, SpeechEnded, SpeechStarted
 
 QUESTION = read_sound(QUESTION_FILE)
-# The silence is counted in steps of 32 ms, so it is a little more than 700.
+# The silence is counted in steps of 32 ms.
 STARTED_AND_ENDED = [SpeechStarted(), SpeechEnded(silence_ms=704)]
 
 
@@ -20,14 +18,12 @@ def make_silence(ms):
 
 
 def make_noise():
-    """Three seconds of loud noise, like strong wind."""
     chance = random.Random(1)  # always the same noise
     samples = [int(chance.gauss(0, 6000)) for _ in range(ms_to_samples(3000, MIC_RATE))]
     return array("h", samples).tobytes()
 
 
 def make_tone():
-    """Three seconds of a loud beep."""
     samples = [
         int(8000 * math.sin(2 * math.pi * 440 * number / MIC_RATE))
         for number in range(ms_to_samples(3000, MIC_RATE))
@@ -36,7 +32,6 @@ def make_tone():
 
 
 def listen(detector, sound):
-    """Send the sound in 20 ms frames, like the browser does."""
     events = []
     for frame in split_into_frames(sound):
         events += detector.add(frame)

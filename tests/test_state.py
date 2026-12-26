@@ -1,5 +1,3 @@
-"""Tests for the rules of the conversation."""
-
 from itertools import product
 
 import pytest

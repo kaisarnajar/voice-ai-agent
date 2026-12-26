@@ -1,5 +1,3 @@
-"""Tests for understanding the user while they are still talking."""
-
 import asyncio
 from contextlib import asynccontextmanager
 
@@ -13,8 +11,6 @@ FRAME = bytes(640)
 
 
 class StandInSocket:
-    """Plays the browser, and remembers the messages it gets."""
-
     def __init__(self):
         self.messages = []
         self.changed = asyncio.Event()
@@ -27,7 +23,6 @@ class StandInSocket:
         pass
 
     async def wait_for(self, message_type):
-        """Wait until this kind of message has arrived, and return it."""
         async with asyncio.timeout(1):
             while True:
                 for message in self.messages:
@@ -103,7 +98,7 @@ async def test_the_clock_starts_when_the_user_stops_talking(session, browser):
     await asyncio.sleep(0.2)
     session.finish_listening()
     done = await browser.wait_for("turn_done")
-    assert 0 <= done["marks"]["stt_done"] < 100  # milliseconds
+    assert 0 <= done["marks"]["stt_done"] < 100
 
 
 @pytest.mark.asyncio
@@ -111,6 +106,5 @@ async def test_after_one_minute_we_stop_listening():
     speech = LiveSpeech()
     for _ in range(MAX_FRAMES + 100):
         speech.add(FRAME)
-    # This ends by itself, although the user is still talking.
     frames = [frame async for frame in speech.read()]
     assert len(frames) == MAX_FRAMES

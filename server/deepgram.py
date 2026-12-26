@@ -1,5 +1,3 @@
-"""Talks to Deepgram. Speech to text and text to speech both use this."""
-
 import asyncio
 import json
 import logging
@@ -13,8 +11,8 @@ from websockets.asyncio.client import ClientConnection
 from server.errors import ServiceError
 
 DEEPGRAM_SOCKET_URL = "wss://api.deepgram.com/v1"
-TIMEOUT = 10.0  # seconds without any answer before we give up
-CLOSE_TIMEOUT = 1.0  # do not wait long for a polite goodbye
+TIMEOUT = 10.0  # seconds
+CLOSE_TIMEOUT = 1.0  # seconds
 
 TOO_SLOW = "Deepgram took too long."
 NOT_REACHED = "We could not reach Deepgram."
@@ -25,13 +23,10 @@ logger = logging.getLogger("uvicorn.error")
 
 
 class DeepgramSocket:
-    """A connection that stays open. Both sides can send whenever they want."""
-
     def __init__(self, ws: ClientConnection):
         self.ws = ws
 
     async def send(self, data: bytes | dict) -> None:
-        """Send sound (bytes) or a message (dict)."""
         if isinstance(data, dict):
             data = json.dumps(data)
         try:
@@ -40,7 +35,6 @@ class DeepgramSocket:
             raise ServiceError(CONNECTION_LOST) from None
 
     async def listen(self) -> AsyncIterator[bytes | dict]:
-        """Hand over everything Deepgram sends, until it closes the connection."""
         while True:
             try:
                 async with asyncio.timeout(TIMEOUT):
@@ -77,7 +71,6 @@ class DeepgramClient:
     async def open_socket(
         self, path: str, params: dict
     ) -> AsyncIterator[DeepgramSocket]:
-        """Use it with "async with", so the connection is always closed."""
         ws = await self.connect(path, params)
         try:
             yield DeepgramSocket(ws)

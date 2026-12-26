@@ -1,5 +1,3 @@
-"""The instructions that the AI model gets with every request."""
-
 VOICE_PROMPT = """\
 You are a friendly voice assistant. The user talks to you and hears your answer.
 

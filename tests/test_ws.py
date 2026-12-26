@@ -1,5 +1,3 @@
-"""Tests for the WebSocket endpoint."""
-
 import logging
 
 import pytest
@@ -65,5 +63,4 @@ def test_server_counts_only_correct_frames(caplog):
         ws.send_bytes(short_frame)
         assert ws.receive_json()["type"] == "error"
 
-    # The server writes the total when the connection closes.
     assert "Audio received: 50 frames, 32000 bytes" in caplog.text

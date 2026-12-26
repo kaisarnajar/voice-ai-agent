@@ -6,7 +6,6 @@ export type MicrophoneState = "off" | "starting" | "on" | "failed";
 
 export type MicrophoneControl = ReturnType<typeof useMicrophone>;
 
-/** Turns the microphone on, and off again when nobody is listening. */
 export function useMicrophone(
   isConnected: boolean,
   onFrame: (frame: AudioFrame) => void,
@@ -16,10 +15,10 @@ export function useMicrophone(
   const [errorName, setErrorName] = useState("");
   const currentMicrophone = useRef<Microphone | null>(null);
 
-  // React runs the inner function when the connection ends or the page closes.
   useEffect(() => {
     if (!isConnected) return;
 
+    // Runs when the connection ends or the page closes.
     return () => {
       currentMicrophone.current?.stop();
       setState("off");

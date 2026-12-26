@@ -1,5 +1,3 @@
-"""Things that several test files share. Pytest loads this file by itself."""
-
 import asyncio
 from contextlib import asynccontextmanager
 
@@ -13,8 +11,6 @@ from server.stt import Transcript
 
 
 class StandInHearing:
-    """Plays speech to text. It guesses at the first frame, and knows at the end."""
-
     def __init__(self, stand_in):
         self.stand_in = stand_in
 
@@ -45,8 +41,6 @@ class StandInTranscript:
 
 
 class StandInSpeech:
-    """Plays the connection to Deepgram. The "sound" is the text itself."""
-
     def __init__(self, error, is_silent):
         self.error = error
         self.is_silent = is_silent
@@ -54,7 +48,7 @@ class StandInSpeech:
 
     async def speak(self, sentence):
         if not self.is_silent:
-            await self.sounds.put(sentence.encode())
+            await self.sounds.put(sentence.encode())  # the "sound" is the text itself
 
     async def finish(self):
         await self.sounds.put(None)
@@ -67,8 +61,6 @@ class StandInSpeech:
 
 
 class StandIn:
-    """Plays all three services, and remembers what the language model got."""
-
     def __init__(self):
         self.question = "Hello?"
         self.frames = []
@@ -93,8 +85,6 @@ class StandIn:
 
 
 class StandInPage:
-    """Remembers everything that the page gets, in order."""
-
     def __init__(self):
         self.events = []
         self.live_texts = []
@@ -141,8 +131,6 @@ def conversation(services, tmp_path):
 
 @pytest.fixture
 def ask(conversation, page):
-    """Run one whole turn. The user has already finished talking."""
-
     async def run():
         speech = LiveSpeech()
         speech.add(bytes(640))

@@ -1,5 +1,3 @@
-"""Tests for leaving: nothing may keep running on the server."""
-
 import asyncio
 from contextlib import asynccontextmanager
 
@@ -12,8 +10,6 @@ FRAME = bytes(640)
 
 
 class StandInSocket:
-    """Plays the browser. It only notices when sound arrives."""
-
     def __init__(self):
         self.has_sound = asyncio.Event()
 
@@ -26,7 +22,6 @@ class StandInSocket:
 
 @pytest.fixture
 def closed_voices(stand_in, monkeypatch):
-    """The answer never ends, and closing the voice connection takes a moment."""
     closed = []
     normal_open_stream = stand_in.open_stream
 
@@ -49,7 +44,6 @@ def closed_voices(stand_in, monkeypatch):
 
 
 async def ask(session):
-    """Ask a question, and wait until the agent speaks."""
     session.page.ws.has_sound.clear()
     session.start_listening()
     session.add_audio(FRAME)
@@ -84,8 +78,6 @@ async def test_closing_without_a_question_works(services):
 
 
 class LeavingSocket(StandInSocket):
-    """A browser that asks one question, and leaves when the agent speaks."""
-
     def __init__(self):
         super().__init__()
         self.messages = [

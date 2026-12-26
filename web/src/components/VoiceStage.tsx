@@ -7,7 +7,6 @@ import type { TurnState, Voice } from "@/hooks/useVoiceAgent";
 import type { Status } from "@/lib/connection";
 import { chooseMessage } from "@/lib/stageMessage";
 
-/** The main area: the name, the waveform, and what is happening now. */
 export function VoiceStage({ voice }: { voice: Voice }) {
   const { status, errorMessage, speed, roundTrip, sendFrame } =
     voice.connection;
@@ -22,7 +21,6 @@ export function VoiceStage({ voice }: { voice: Voice }) {
     turnError: voice.turnError,
   });
 
-  // The waveform draws the voice of whoever is talking.
   const isUserTalking = voice.turnState === "listening";
   const readLoudness = isUserTalking
     ? microphone.readLoudness
@@ -40,7 +38,6 @@ export function VoiceStage({ voice }: { voice: Voice }) {
         readLoudness={readLoudness}
       />
 
-      {/* aria-live: screen readers announce this text when it changes. */}
       <div className="stage-message" aria-live="polite">
         <p className="stage-title">{title}</p>
         <p className="stage-text">
@@ -62,5 +59,5 @@ function chooseMood(status: Status, turnState: TurnState): WaveMood {
   if (status !== "connected") return "off";
   if (turnState === "thinking") return "waiting";
   if (turnState === "idle") return "calm";
-  return "live"; // somebody is talking
+  return "live";
 }

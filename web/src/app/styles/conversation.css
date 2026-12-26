@@ -4,7 +4,6 @@
   padding: 1.75rem 2rem;
   border-radius: 1.5rem;
   background: var(--paper);
-  /* A long conversation scrolls inside the panel, which stays in view. */
   position: sticky;
   top: 0.75rem;
   height: calc(100dvh - 1.5rem);
@@ -36,8 +35,7 @@
 
 .turn-list {
   flex: 1;
-  /* The list is a little wider than its text, so the scrollbar has its own place. */
-  margin: 1.25rem -1rem 0 0;
+  margin: 1.25rem -1rem 0 0; /* gives the scrollbar its own place */
   padding: 0 1rem 0 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
@@ -48,7 +46,6 @@
   margin-top: 2rem;
 }
 
-/* The user's words are on the right, the agent's on the left. */
 .bubble {
   width: fit-content;
   max-width: 88%;
@@ -76,7 +73,6 @@
   color: var(--on-deep-soft);
 }
 
-/* Words that may still change while the user is talking. */
 .guess {
   color: var(--on-deep-soft);
 }
@@ -110,7 +106,6 @@
   border-radius: 0 4px 4px 0;
 }
 
-/* The bar and the list use the same four colors, in the same order. */
 .timing-step:nth-child(1),
 .timing-label:nth-child(1) {
   --step-color: var(--step-speech);

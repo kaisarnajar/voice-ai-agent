@@ -1,5 +1,3 @@
-"""Runs a whole turn: the user's speech goes in, the agent's speech comes out."""
-
 import asyncio
 from pathlib import Path
 
@@ -16,12 +14,10 @@ from server.tts import SpeechStream
 
 NOTHING_HEARD = "We did not hear anything. Please try again."
 APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
-NO_MORE_SENTENCES = None  # the last thing in the queue
+NO_MORE_SENTENCES = None
 
 
 class Conversation:
-    """One user talking with the agent. It remembers what both of them said."""
-
     def __init__(self, services: Services, trace_file: Path = TRACE_FILE):
         self.services = services
         self.trace_file = trace_file
@@ -29,14 +25,13 @@ class Conversation:
         self.turn_count = 0
 
     async def run_turn(self, speech: LiveSpeech, page: Page) -> Trace:
-        """Starts when the user starts to talk, and ends after the answer."""
         self.turn_count += 1
         trace = Trace(turn_id=self.turn_count)
         turn = Turn(self.services, page, trace)
-        status = "error"  # until every step has worked
+        status = "error"
         try:
             new_messages = await turn.run(speech, self.messages)
-            # Remember the turn only now, so a failed turn leaves nothing behind.
+            # Remembered only now, so a failed turn leaves nothing behind.
             self.messages += new_messages
             status = "done"
             return trace
@@ -46,26 +41,21 @@ class Conversation:
         except ExceptionGroup as group:
             raise find_first_error(group) from None
         finally:
-            # This also runs when a step fails, so failed turns are saved too.
             trace.save(status, self.trace_file)
 
 
 class Turn:
-    """One question and its answer. The agent speaks while it is still writing."""
-
     def __init__(self, services: Services, page: Page, trace: Trace):
         self.services = services
         self.page = page
         self.trace = trace
-        # The writer puts sentences in, and the speaker takes them out.
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
-        self.answer: list[str] = []  # every sentence so far
+        self.answer: list[str] = []
 
     async def run(self, speech: LiveSpeech, earlier_messages: list[dict]) -> list[dict]:
-        """Returns what the user and the agent said."""
         question = await self.understand(speech)
-        # The caller's wait begins when they stop talking.
         await speech.finished.wait()
+        # The user's wait begins when they stop talking.
         self.trace.started_at = speech.finished_at
         self.trace.mark("stt_done")
         if not question:
@@ -74,7 +64,7 @@ class Turn:
         await self.page.show_question(question)
         user_message = {"role": "user", "content": question}
 
-        # Both run at the same time. If one fails, the other one stops too.
+        # If one task fails, the other one stops too.
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(self.write([*earlier_messages, user_message]))
             tasks.create_task(self.speak())
@@ -83,7 +73,6 @@ class Turn:
         return [user_message, agent_message]
 
     async def understand(self, speech: LiveSpeech) -> str:
-        """Turn the speech into text while the user is still talking."""
         question = QuestionText()
         async with (
             self.services.speech_to_text.open_stream() as stream,
@@ -101,7 +90,6 @@ class Turn:
         await stream.finish()
 
     async def write(self, messages: list[dict]) -> None:
-        """Write the answer, and hand over each sentence when it is complete."""
         splitter = SentenceSplitter()
         try:
             async for piece in self.services.language_model.stream_reply(messages):
@@ -127,12 +115,10 @@ class Turn:
         await self.sentences.put(sentence)
 
     async def speak(self) -> None:
-        """Turn the sentences into sound."""
         # We connect while the first sentence is still being written.
         async with self.services.text_to_speech.open_stream() as stream:
             first_sentence = await self.sentences.get()
             await stream.speak(first_sentence)
-            # Send the other sentences, and play the sound at the same time.
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(self.send_other_sentences(stream))
                 tasks.create_task(self.play_sound(stream))
@@ -143,7 +129,6 @@ class Turn:
         await stream.finish()
 
     async def play_sound(self, stream: SpeechStream) -> None:
-        """Send each piece of sound to the page as soon as it arrives."""
         has_sound = False
         async for piece in stream.listen():
             if not has_sound:
@@ -158,8 +143,8 @@ class Turn:
 
 
 def find_first_error(group: ExceptionGroup) -> Exception:
-    """Tasks that run together put their errors in a group. Take the first one out."""
+    # A TaskGroup puts errors into groups, even inside each other.
     error = group.exceptions[0]
-    if isinstance(error, ExceptionGroup):  # a group inside a group
+    if isinstance(error, ExceptionGroup):
         return find_first_error(error)
     return error

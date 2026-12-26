@@ -2,10 +2,6 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 const UPDATE_MS = 50;
 
-/**
- * The loudness of the last moments, one number for each bar. The newest one is
- * on the right, and the others move to the left. All 0 when isLive is false.
- */
 export function useLiveBars(
   barCount: number,
   isLive: boolean,

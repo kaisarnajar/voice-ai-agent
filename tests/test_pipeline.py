@@ -1,5 +1,3 @@
-"""Tests for a whole turn. Small stand-ins play the three AI services."""
-
 import asyncio
 import json
 
@@ -85,7 +83,6 @@ async def test_a_failed_turn_is_saved_but_not_remembered(ask, conversation, stan
     assert not stand_in.is_speech_open
     assert read_traces(conversation)[0]["status"] == "error"
 
-    # The next turn works again.
     stand_in.speak_error = None
     await ask()
     assert len(conversation.messages) == 2

@@ -2,12 +2,11 @@ import type { PointerEvent } from "react";
 import { useSpaceBar } from "@/hooks/useSpaceBar";
 
 type TalkButtonProps = {
-  isBusy: boolean; // the agent is thinking, so we cannot ask now
+  isBusy: boolean;
   onPress: () => void;
   onRelease: () => void;
 };
 
-/** Hold it with the mouse or a finger, or hold the space bar, while you speak. */
 export function TalkButton({ isBusy, onPress, onRelease }: TalkButtonProps) {
   function press() {
     if (!isBusy) onPress();
@@ -16,8 +15,8 @@ export function TalkButton({ isBusy, onPress, onRelease }: TalkButtonProps) {
   useSpaceBar(press, onRelease);
 
   function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
-    if (event.button !== 0) return; // 0 is the main mouse button
-    // From now on the button hears the release, even if it happens outside.
+    if (event.button !== 0) return; // only the main mouse button
+    // Now the button hears the release, even if it happens outside.
     event.currentTarget.setPointerCapture(event.pointerId);
     press();
   }

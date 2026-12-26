@@ -1,5 +1,3 @@
-"""The settings of the app. They come from the .env file."""
-
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -12,14 +10,12 @@ class Settings:
     # repr=False: never show the keys when the settings are printed.
     deepgram_api_key: str = field(repr=False)
     anthropic_api_key: str = field(repr=False)
-    stt_model: str  # speech to text
-    llm_model: str  # writes the answers
-    tts_model: str  # text to speech
-    # How sure we must be that the user has finished talking, from 0 to 1.
+    stt_model: str
+    llm_model: str
+    tts_model: str
     end_of_turn_threshold: float
 
     def require_keys(self) -> None:
-        """Stop with a clear message if an API key is missing."""
         if not self.deepgram_api_key:
             raise RuntimeError("Add DEEPGRAM_API_KEY to your .env file.")
         if not self.anthropic_api_key:
@@ -27,9 +23,8 @@ class Settings:
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
-    """Read the settings. Tests can pass their own values in env."""
     if env is None:
-        load_dotenv()  # copies the values from .env into os.environ
+        load_dotenv()
         env = os.environ
 
     # "or" uses the default when a value is missing or empty.

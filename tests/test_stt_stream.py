@@ -1,8 +1,3 @@
-"""Tests for live speech to text. A small local server plays Deepgram.
-
-The errors that both streams share are tested in test_tts_stream.py.
-"""
-
 import json
 from contextlib import asynccontextmanager
 
@@ -16,7 +11,6 @@ FRAME = bytes(640)
 
 
 def make_result(text, is_final):
-    """The same form as Deepgram sends it."""
     channel = {"alternatives": [{"transcript": text, "confidence": 0.9}]}
     return json.dumps({"type": "Results", "is_final": is_final, "channel": channel})
 

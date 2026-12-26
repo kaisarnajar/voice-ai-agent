@@ -32,8 +32,8 @@ test("samples that do not fit go into the next frame", () => {
   builder.add(silence);
   const [first, second] = builder.add(loud);
 
-  assert.equal(first[299], 0); // the last silent sample
-  assert.equal(first[300], 16384); // the first loud sample
+  assert.equal(first[299], 0);
+  assert.equal(first[300], 16384);
   assert.equal(second[0], 16384);
   assert.equal(second[319], 16384);
 });

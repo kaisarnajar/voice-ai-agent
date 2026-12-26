@@ -1,5 +1,3 @@
-"""Tests for creating the AI services."""
-
 import pytest
 
 from server.config import load_settings

@@ -1,5 +1,3 @@
-"""The language model that writes the agent's answers: Claude, by Anthropic."""
-
 import logging
 from collections.abc import AsyncIterator
 
@@ -8,15 +6,15 @@ import anthropic
 from server.errors import ServiceError
 from server.prompts import VOICE_PROMPT
 
-TIMEOUT = 10.0  # seconds without any answer before we give up
-MAX_TOKENS = 1024  # plenty for a short answer and the thinking before it
+TIMEOUT = 10.0  # seconds
+MAX_TOKENS = 1024  # for the answer and the thinking before it
 STOPPED_EARLY = "The AI model stopped in the middle of its answer."
 
 logger = logging.getLogger("uvicorn.error")
 
 
 class AnswerCutOff(Exception):
-    """The answer reached MAX_TOKENS, so its last sentence is not complete."""
+    """The answer reached MAX_TOKENS."""
 
 
 def create_client(api_key: str) -> anthropic.AsyncAnthropic:
@@ -27,14 +25,9 @@ def create_client(api_key: str) -> anthropic.AsyncAnthropic:
 class ClaudeLanguageModel:
     def __init__(self, model: str, client: anthropic.AsyncAnthropic):
         self.model = model
-        self.client = client  # tests pass one that never uses the internet
+        self.client = client
 
     async def stream_reply(self, messages: list[dict]) -> AsyncIterator[str]:
-        """Write the answer, and hand over each piece of text when it arrives.
-
-        The answer may be empty. At the end, it raises AnswerCutOff if the answer
-        was too long.
-        """
         try:
             async with self.client.messages.stream(
                 model=self.model,
@@ -54,7 +47,6 @@ class ClaudeLanguageModel:
 
 
 def check_ending(stop_reason: str | None) -> None:
-    """Did the answer end in a normal way?"""
     if stop_reason is None:  # the connection closed too early
         raise ServiceError(STOPPED_EARLY)
     if stop_reason == "refusal":
@@ -64,7 +56,6 @@ def check_ending(stop_reason: str | None) -> None:
 
 
 def explain_error(error: anthropic.APIError) -> ServiceError:
-    """Turn Anthropic's error into clear words for the user."""
     if isinstance(error, anthropic.AuthenticationError):
         return ServiceError("Anthropic refused the key. Check ANTHROPIC_API_KEY.")
     if isinstance(error, anthropic.APITimeoutError):
@@ -72,7 +63,6 @@ def explain_error(error: anthropic.APIError) -> ServiceError:
     if isinstance(error, anthropic.APIConnectionError):
         return ServiceError("We could not reach Anthropic.")
 
-    # For example, no credit left. The details are only for our terminal.
     logger.warning("Anthropic error: %s", error.message)
     status = getattr(error, "status_code", None)
     if status is None or status == 200:  # the answer had already started

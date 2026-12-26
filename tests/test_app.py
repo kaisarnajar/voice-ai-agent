@@ -1,5 +1,3 @@
-"""Tests for the FastAPI app: health check."""
-
 from fastapi.testclient import TestClient
 
 from server.main import app

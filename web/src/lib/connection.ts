@@ -1,12 +1,10 @@
-// The states of our connection to the voice server, and the words for each.
-
 export type Status = "connecting" | "connected" | "offline" | "refused";
 
 type StatusInfo = {
-  label: string; // the short word in the top corner
-  title: string; // the big text
-  text: string; // the explanation below it
-  canRetry: boolean; // show the "Try again" button?
+  label: string;
+  title: string;
+  text: string;
+  canRetry: boolean;
 };
 
 export const STATUS_INFO: Record<Status, StatusInfo> = {

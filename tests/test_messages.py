@@ -1,5 +1,3 @@
-"""Tests for message validation."""
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -31,7 +29,7 @@ def test_bad_text_gets_an_error_and_connection_stays_open(text, error):
 def test_the_page_can_say_that_the_answer_has_been_played():
     with client.websocket_connect("/ws") as ws:
         ws.send_text('{"type": "playback_done"}')
-        assert_still_open(ws)  # fails if an error comes first
+        assert_still_open(ws)
 
 
 @pytest.mark.parametrize("size", [0, 639, 641])

@@ -44,7 +44,7 @@ test("the answer grows and the times go to the newest turn", () => {
       marks: MARKS,
     },
   ]);
-  assert.equal(first.length, 1); // the old list did not change
+  assert.equal(first.length, 1);
 });
 
 test("the live text shows as soon as there is one word", () => {

@@ -1,10 +1,8 @@
-"""Tests for cutting sound into chunks of one size."""
-
 import pytest
 
 from server.audio import FRAME_BYTES, MIC_RATE, Rechunker, ms_to_bytes
 
-# Every two bytes are a different number, so a lost or repeated part is noticed.
+# Every two bytes are a different number, so a lost part is noticed.
 SOUND = b"".join(number.to_bytes(2, "little") for number in range(16_000))
 
 

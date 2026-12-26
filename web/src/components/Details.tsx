@@ -2,10 +2,9 @@ import { formatRoundTrip, type Speed } from "@/lib/stats";
 
 type DetailsProps = {
   speed: Speed;
-  roundTrip: number | null; // milliseconds
+  roundTrip: number | null;
 };
 
-/** Numbers about the connection. They stay hidden until you open them. */
 export function Details({ speed, roundTrip }: DetailsProps) {
   return (
     <details className="details">

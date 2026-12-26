@@ -1,13 +1,9 @@
-"""Tests for the time marks of one turn."""
-
 import json
 
 from server.trace import Trace
 
 
 class FakeClock:
-    """A clock that moves only when the test tells it to."""
-
     def __init__(self):
         self.seconds = 100.0
 
@@ -41,18 +37,6 @@ def test_mark_first_keeps_the_first_time():
     assert trace.marks == {"first_words": 1000}
 
 
-def test_duration_is_the_time_between_two_marks():
-    clock = FakeClock()
-    trace = Trace(turn_id=1, clock=clock)
-
-    clock.wait(0.25)
-    trace.mark("stt_done")
-    clock.wait(1.5)
-    trace.mark("llm_done")
-
-    assert trace.duration("stt_done", "llm_done") == 1500
-
-
 def test_each_turn_is_saved_as_one_line(tmp_path):
     path = tmp_path / "traces.jsonl"
     clock = FakeClock()
@@ -76,4 +60,4 @@ def test_the_real_clock_works():
     trace = Trace(turn_id=1)
     trace.mark("first")
     trace.mark("second")
-    assert trace.duration("first", "second") >= 0
+    assert 0 <= trace.marks["first"] <= trace.marks["second"]

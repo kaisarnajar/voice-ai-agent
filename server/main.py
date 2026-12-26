@@ -1,5 +1,3 @@
-"""The voice server. The page itself is the Next.js app in web/."""
-
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -16,15 +14,14 @@ from server.messages import (
 from server.services import create_services
 from server.session import ReceivedAudio, Session
 
-STATS_INTERVAL = 1.0  # seconds between two stats messages
+STATS_INTERVAL = 1.0  # seconds
 
-# Uvicorn runs our server. Using its logger shows our lines in the same terminal.
+# With Uvicorn's logger, our lines appear in the same terminal.
 logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Runs once when the server starts. It stops here if a key is missing."""
     app.state.services = create_services(load_settings())
     yield
 
@@ -42,7 +39,6 @@ async def voice_connection(ws: WebSocket) -> None:
     await ws.accept()
     session = Session(ws, app.state.services)
     received = session.received
-    # The timer runs on its own, next to the loop below that waits for messages.
     stats_timer = asyncio.create_task(send_stats(ws, received))
     try:
         while True:
@@ -51,7 +47,7 @@ async def voice_connection(ws: WebSocket) -> None:
                 break
             await handle_message(ws, session, message)
     except WebSocketDisconnect:
-        pass  # the browser left while we were sending
+        pass
     finally:
         logger.info(
             "Audio received: %d frames, %d bytes", received.frames, received.bytes
@@ -62,7 +58,6 @@ async def voice_connection(ws: WebSocket) -> None:
 
 
 async def send_stats(ws: WebSocket, received: ReceivedAudio) -> None:
-    """Tell the page again and again how much sound has arrived so far."""
     try:
         while True:
             await asyncio.sleep(STATS_INTERVAL)
@@ -70,11 +65,10 @@ async def send_stats(ws: WebSocket, received: ReceivedAudio) -> None:
                 {"type": "stats", "frames": received.frames, "bytes": received.bytes}
             )
     except WebSocketDisconnect:
-        pass  # the browser left while we were sending
+        pass
 
 
 async def handle_message(ws: WebSocket, session: Session, message: dict) -> None:
-    """Handle one message. If it is wrong, say so and keep the connection open."""
     audio = message.get("bytes")
     text = message.get("text")
     try:
@@ -94,7 +88,6 @@ async def handle_text_message(ws: WebSocket, session: Session, text: str) -> Non
         await ws.send_json({"type": "ready", "version": PROTOCOL_VERSION})
 
     if message["type"] == "ping":
-        # Return the browser's own time, so it can measure the round trip.
         await ws.send_json({"type": "pong", "t": message["t"]})
 
     if message["type"] == "start":

@@ -1,5 +1,3 @@
-// Chooses the big text on the page and the explanation below it.
-
 import type { MicrophoneState } from "@/hooks/useMicrophone";
 import type { TurnState } from "@/hooks/useVoiceAgent";
 import { STATUS_INFO, type Status } from "@/lib/connection";
@@ -13,7 +11,6 @@ type Situation = {
   turnError: string;
 };
 
-/** The first problem or activity that fits wins. The connection matters most. */
 export function chooseMessage(now: Situation) {
   if (now.status !== "connected") return STATUS_INFO[now.status];
 

@@ -1,5 +1,3 @@
-"""Tests for the settings."""
-
 import pytest
 
 from server.config import load_settings
