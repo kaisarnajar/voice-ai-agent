@@ -1,58 +1,34 @@
-from dataclasses import dataclass
+import time
+from collections.abc import Callable
 
 from pysilero_vad import SileroVoiceActivityDetector
 
-from server.audio import MIC_RATE, Rechunker, bytes_to_ms
+from server.audio import Rechunker
 
 VOICE_THRESHOLD = 0.5  # 0 is no voice, 1 is a voice
-SILENCE_MS = 700  # shorter pauses are only breaks between words
+LONGEST_SILENCE_MS = 6000  # Flux ends a turn after 5 seconds of silence
 
 
-@dataclass
-class SpeechStarted:
-    pass
-
-
-@dataclass
-class SpeechEnded:
-    silence_ms: float
-
-
-SpeechEvent = SpeechStarted | SpeechEnded
-
-
-class SpeechDetector:
-    def __init__(self):
+class SilenceStopwatch:
+    def __init__(self, clock: Callable[[], float] = time.perf_counter):
+        self.clock = clock
         self.model = SileroVoiceActivityDetector()
         self.reset()
 
     def reset(self) -> None:
         self.model.reset()
         self.rechunker = Rechunker(self.model.chunk_bytes())
-        self.is_speaking = False
-        self.silence_ms = 0.0
+        self.last_voice_at: float | None = None
 
-    def add(self, sound: bytes) -> list[SpeechEvent]:
-        events = []
+    def add(self, sound: bytes) -> None:
         for chunk in self.rechunker.add(sound):
-            event = self.check(chunk)
-            if event:
-                events.append(event)
-        return events
+            if self.model(chunk) >= VOICE_THRESHOLD:
+                self.last_voice_at = self.clock()
 
-    def check(self, chunk: bytes) -> SpeechEvent | None:
-        has_voice = self.model(chunk) >= VOICE_THRESHOLD
-
-        if has_voice:
-            self.silence_ms = 0.0
-            if not self.is_speaking:
-                self.is_speaking = True
-                return SpeechStarted()
-
-        elif self.is_speaking:
-            self.silence_ms += bytes_to_ms(len(chunk), MIC_RATE)
-            if self.silence_ms >= SILENCE_MS:
-                self.is_speaking = False
-                return SpeechEnded(self.silence_ms)
-
-        return None
+    def read_ms(self) -> float | None:
+        if self.last_voice_at is None:
+            return None
+        silence_ms = (self.clock() - self.last_voice_at) * 1000
+        if silence_ms > LONGEST_SILENCE_MS:
+            return None  # that voice was not part of this question
+        return silence_ms

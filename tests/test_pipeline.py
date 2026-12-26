@@ -6,6 +6,7 @@ import pytest
 from server.errors import ServiceError
 
 TIMES_UNTIL_SOUND = [
+    "end_noticed",
     "first_words",
     "first_sentence",
     "first_audio",

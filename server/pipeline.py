@@ -20,9 +20,13 @@ class Conversation:
         self.messages: list[dict] = []
         self.turn_count = 0
 
-    async def run_turn(self, question: str, page: Page) -> Trace:
+    async def run_turn(
+        self, question: str, silence_ms: float | None, page: Page
+    ) -> Trace:
         self.turn_count += 1
         trace = Trace(turn_id=self.turn_count)
+        if silence_ms is not None:
+            trace.include_silence(silence_ms)
         turn = Turn(self.services, page, trace)
         status = "error"
         try:

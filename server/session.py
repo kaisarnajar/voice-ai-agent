@@ -11,6 +11,7 @@ from server.page import Page
 from server.pipeline import Conversation
 from server.services import Services
 from server.state import Action, Event, State, get_next
+from server.vad import SilenceStopwatch
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -33,6 +34,7 @@ class Session:
         self.listener = Listener(
             services.speech_to_text, self.follow_speech, self.show_hearing_problem
         )
+        self.stopwatch = SilenceStopwatch()
         self.state = State.LISTENING
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks: set[asyncio.Task] = set()
@@ -43,6 +45,9 @@ class Session:
     def add_audio(self, frame: bytes) -> None:
         self.received.add(frame)
         self.listener.add(frame)
+        # During the agent's turn, the microphone may hear the agent's own voice.
+        if self.state is not State.AGENT_TURN:
+            self.stopwatch.add(frame)
 
     async def follow_speech(self, event: FluxEvent) -> None:
         if event.change is TurnChange.STARTED:
@@ -71,12 +76,13 @@ class Session:
         if action is Action.FOLLOW_USER:
             await self.page.show_state("user_speaking")
         if action is Action.START_TURN:
-            await self.page.show_state("thinking")
             self.start_turn(question)
+            await self.page.show_state("thinking")
         if action is Action.LISTEN_AGAIN:
             await self.listen_again()
 
     async def listen_again(self) -> None:
+        self.stopwatch.reset()
         # What Flux heard during the agent's turn is not a new question.
         self.listener.forget_turn()
         await self.page.show_state("listening")
@@ -84,11 +90,13 @@ class Session:
     async def stop(self) -> None:
         self.listener.stop()
         self.stop_turn()
+        self.stopwatch.reset()
         self.state = State.LISTENING
         await self.page.show_state("listening")
 
     def start_turn(self, question: str) -> None:
-        task = asyncio.create_task(self.run_turn(question))
+        silence_ms = self.stopwatch.read_ms()
+        task = asyncio.create_task(self.run_turn(question, silence_ms))
         self.turn_tasks.add(task)
         task.add_done_callback(self.turn_tasks.discard)
 
@@ -104,9 +112,9 @@ class Session:
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
 
-    async def run_turn(self, question: str) -> None:
+    async def run_turn(self, question: str, silence_ms: float | None) -> None:
         try:
-            trace = await self.conversation.run_turn(question, self.page)
+            trace = await self.conversation.run_turn(question, silence_ms, self.page)
             await self.page.finish(trace.marks)
         except WebSocketDisconnect:
             pass  # the browser left while we were sending

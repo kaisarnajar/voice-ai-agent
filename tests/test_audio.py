@@ -17,6 +17,5 @@ def test_microphone_frame_size():
         (1, audio.TTS_RATE, 48),
     ],
 )
-def test_ms_and_bytes_convert_both_ways(ms, rate, size):
+def test_ms_become_bytes(ms, rate, size):
     assert audio.ms_to_bytes(ms, rate) == size
-    assert audio.bytes_to_ms(size, rate) == ms

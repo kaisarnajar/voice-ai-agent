@@ -104,16 +104,21 @@
 
 .timing-step:nth-child(1),
 .timing-label:nth-child(1) {
-  --step-color: var(--step-words);
+  --step-color: var(--step-silence);
 }
 
 .timing-step:nth-child(2),
 .timing-label:nth-child(2) {
-  --step-color: var(--step-sentence);
+  --step-color: var(--step-words);
 }
 
 .timing-step:nth-child(3),
 .timing-label:nth-child(3) {
+  --step-color: var(--step-sentence);
+}
+
+.timing-step:nth-child(4),
+.timing-label:nth-child(4) {
   --step-color: var(--step-voice);
 }
 

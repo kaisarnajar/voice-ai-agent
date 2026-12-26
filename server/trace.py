@@ -15,6 +15,11 @@ class Trace:
         self.started_at = clock()
         self.marks: dict[str, int] = {}
 
+    def include_silence(self, silence_ms: float) -> None:
+        # The user's wait begins when they stop talking.
+        self.started_at -= silence_ms / 1000
+        self.mark("end_noticed")
+
     def mark(self, name: str) -> None:
         seconds = self.clock() - self.started_at
         self.marks[name] = round(seconds * 1000)

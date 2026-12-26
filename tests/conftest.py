@@ -9,6 +9,8 @@ from server.pipeline import Conversation
 from server.services import Services
 from server.session import Session
 
+SILENCE_MS = 700
+
 
 class StandInFlux:
     def __init__(self, stand_in):
@@ -163,7 +165,7 @@ def conversation(services, tmp_path):
 @pytest.fixture
 def ask(conversation, page, stand_in):
     async def run():
-        return await conversation.run_turn(stand_in.question, page)
+        return await conversation.run_turn(stand_in.question, SILENCE_MS, page)
 
     return run
 

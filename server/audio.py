@@ -11,11 +11,6 @@ def ms_to_bytes(ms: int, rate: int) -> int:
     return ms_to_samples(ms, rate) * BYTES_PER_SAMPLE
 
 
-def bytes_to_ms(size: int, rate: int) -> float:
-    samples = size / BYTES_PER_SAMPLE
-    return samples / rate * 1000
-
-
 FRAME_MS = 20
 FRAME_BYTES = ms_to_bytes(FRAME_MS, MIC_RATE)
 

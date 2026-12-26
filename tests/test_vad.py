@@ -6,11 +6,27 @@ import pytest
 
 from benchmarks.simulate import QUESTION_FILE, read_sound, split_into_frames
 from server.audio import MIC_RATE, ms_to_bytes, ms_to_samples
-from server.vad import SpeechDetector, SpeechEnded, SpeechStarted
+from server.vad import SilenceStopwatch
 
 QUESTION = read_sound(QUESTION_FILE)
-# The silence is counted in steps of 32 ms.
-STARTED_AND_ENDED = [SpeechStarted(), SpeechEnded(silence_ms=704)]
+
+
+class RecordingClock:
+    def __init__(self):
+        self.seconds = 0.0
+
+    def __call__(self):
+        return self.seconds
+
+
+@pytest.fixture
+def clock():
+    return RecordingClock()
+
+
+@pytest.fixture
+def stopwatch(clock):
+    return SilenceStopwatch(clock)
 
 
 def make_silence(ms):
@@ -31,43 +47,40 @@ def make_tone():
     return array("h", samples).tobytes()
 
 
-def listen(detector, sound):
-    events = []
+def play(stopwatch, clock, sound):
     for frame in split_into_frames(sound):
-        events += detector.add(frame)
-    return events
+        clock.seconds += 0.02
+        stopwatch.add(frame)
 
 
-def test_a_question_gives_one_start_and_one_end():
-    sound = make_silence(500) + QUESTION + make_silence(1000)
-    assert listen(SpeechDetector(), sound) == STARTED_AND_ENDED
+def test_it_counts_from_the_last_voice(stopwatch, clock):
+    play(stopwatch, clock, QUESTION)
+    after_the_question = stopwatch.read_ms()
+    assert 0 <= after_the_question < 500  # the recording ends with a short silence
+
+    play(stopwatch, clock, make_silence(1000))
+    assert stopwatch.read_ms() == pytest.approx(after_the_question + 1000)
 
 
-def test_the_start_is_noticed_at_once():
-    detector = SpeechDetector()
-    assert listen(detector, make_silence(500)) == []
-    first_part = QUESTION[: ms_to_bytes(200, MIC_RATE)]
-    assert listen(detector, first_part) == [SpeechStarted()]
+def test_a_pause_starts_again_when_the_voice_goes_on(stopwatch, clock):
+    play(stopwatch, clock, QUESTION + make_silence(1000))
+    play(stopwatch, clock, QUESTION)
+    assert stopwatch.read_ms() < 500
 
 
 @pytest.mark.parametrize("sound", [make_silence(3000), make_noise(), make_tone()])
-def test_sound_without_a_voice_gives_nothing(sound):
-    assert listen(SpeechDetector(), sound) == []
+def test_without_a_voice_it_is_unknown(stopwatch, clock, sound):
+    play(stopwatch, clock, sound)
+    assert stopwatch.read_ms() is None
 
 
-def test_a_short_pause_does_not_end_the_speech():
-    sound = QUESTION + make_silence(300) + QUESTION + make_silence(1000)
-    assert listen(SpeechDetector(), sound) == STARTED_AND_ENDED
+def test_a_voice_from_long_ago_does_not_count(stopwatch, clock):
+    play(stopwatch, clock, QUESTION)
+    clock.seconds += 10
+    assert stopwatch.read_ms() is None
 
 
-def test_a_long_pause_cuts_the_speech_in_two():
-    sound = QUESTION + make_silence(1000) + QUESTION + make_silence(1000)
-    assert listen(SpeechDetector(), sound) == STARTED_AND_ENDED * 2
-
-
-def test_after_a_reset_it_waits_for_new_speech():
-    detector = SpeechDetector()
-    assert listen(detector, QUESTION) == [SpeechStarted()]
-    detector.reset()
-    assert listen(detector, make_silence(1000)) == []
-    assert listen(detector, QUESTION) == [SpeechStarted()]
+def test_after_a_reset_it_is_unknown(stopwatch, clock):
+    play(stopwatch, clock, QUESTION)
+    stopwatch.reset()
+    assert stopwatch.read_ms() is None

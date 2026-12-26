@@ -1,5 +1,6 @@
-// Milliseconds since Flux said that the user has finished.
+// Milliseconds since the user stopped talking.
 export type Marks = {
+  end_noticed?: number; // missing when the server did not hear the last sound
   first_words: number;
   first_sentence: number;
   first_audio: number;
@@ -34,19 +35,21 @@ function changeNewest(turns: Turn[], changes: Partial<Turn>) {
 }
 
 type Step = {
-  name: "First words" | "First sentence" | "Voice";
-  milliseconds: number;
+  name: "Noticing the end" | "First words" | "First sentence" | "Voice";
+  milliseconds: number | null;
 };
 
 export function getSteps(marks: Marks): Step[] {
-  const { first_words, first_sentence, first_audio } = marks;
+  const { end_noticed, first_words, first_sentence, first_audio } = marks;
   return [
-    { name: "First words", milliseconds: first_words },
+    { name: "Noticing the end", milliseconds: end_noticed ?? null },
+    { name: "First words", milliseconds: first_words - (end_noticed ?? 0) },
     { name: "First sentence", milliseconds: first_sentence - first_words },
     { name: "Voice", milliseconds: first_audio - first_sentence },
   ];
 }
 
-export function formatSeconds(milliseconds: number) {
+export function formatSeconds(milliseconds: number | null) {
+  if (milliseconds === null) return "unknown";
   return `${(milliseconds / 1000).toFixed(1)} s`;
 }

@@ -5,6 +5,7 @@ import pytest_asyncio
 from fastapi.testclient import TestClient
 from voice import QUESTION, SILENCE, START_TALKING
 
+from benchmarks.simulate import QUESTION_FILE, read_sound, split_into_frames
 from server.errors import ServiceError
 from server.main import app
 from server.state import State
@@ -51,6 +52,26 @@ async def test_words_appear_while_the_user_is_talking(listening_session, browser
 
     talk(listening_session, [SILENCE])
     assert await browser.wait_for("question") == {"type": "question", "text": "Hello?"}
+
+
+@pytest.mark.asyncio
+async def test_the_wait_begins_when_the_voice_stops(listening_session, browser):
+    recording = split_into_frames(read_sound(QUESTION_FILE))
+    talk(listening_session, [frame for frame in recording if any(frame)])
+    await asyncio.sleep(0.1)
+    talk(listening_session, [SILENCE])
+
+    done = await browser.wait_for("turn_done")
+    assert 100 <= done["marks"]["end_noticed"] < 300
+
+
+@pytest.mark.asyncio
+async def test_a_voice_the_stopwatch_did_not_hear_is_still_answered(
+    listening_session, browser
+):
+    talk(listening_session)  # only Flux takes this for a voice
+    done = await browser.wait_for("turn_done")
+    assert "end_noticed" not in done["marks"]
 
 
 @pytest.mark.asyncio
