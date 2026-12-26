@@ -69,18 +69,6 @@
   min-height: 3.25rem; /* nothing jumps when there is no button */
 }
 
-.space-bar-hint {
-  margin-left: 0.5rem;
-  color: var(--on-deep-soft);
-}
-
-/* Phones and tablets have no space bar. */
-@media (hover: none) {
-  .space-bar-hint {
-    display: none;
-  }
-}
-
 .details {
   color: var(--on-deep-soft);
   font-size: 0.875rem;

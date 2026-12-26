@@ -2,9 +2,11 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import pytest
+from voice import QUESTION, SILENCE
 
 from server.main import voice_connection
 from server.session import Session
+from server.state import Event
 
 FRAME = bytes(640)
 
@@ -45,9 +47,9 @@ def closed_voices(stand_in, monkeypatch):
 
 async def ask(session):
     session.page.ws.has_sound.clear()
-    session.press_button()
-    session.add_audio(FRAME)
-    session.release_button()
+    await session.handle(Event.SPEECH_STARTED)
+    await session.add_audio(FRAME)
+    await session.handle(Event.SPEECH_ENDED)
     await session.page.ws.has_sound.wait()
 
 
@@ -62,10 +64,11 @@ async def test_no_task_is_left_after_closing(services, closed_voices):
 
 
 @pytest.mark.asyncio
-async def test_an_interrupted_turn_is_closed_too(services, closed_voices):
+async def test_a_stopped_turn_is_closed_too(services, closed_voices):
     session = Session(StandInSocket(), services)
     await ask(session)
-    await ask(session)  # this interrupts the first answer
+    await session.stop()
+    await ask(session)
     await session.close()
 
     assert closed_voices == ["voice", "voice"]
@@ -80,11 +83,7 @@ async def test_closing_without_a_question_works(services):
 class LeavingSocket(StandInSocket):
     def __init__(self):
         super().__init__()
-        self.messages = [
-            {"text": '{"type": "start"}'},
-            {"bytes": FRAME},
-            {"text": '{"type": "end_of_speech"}'},
-        ]
+        self.messages = [{"bytes": frame} for frame in QUESTION + SILENCE]
 
     async def accept(self):
         pass

@@ -52,21 +52,6 @@ button.quiet:hover {
   color: var(--deep);
 }
 
-button.hold {
-  touch-action: none; /* holding must not scroll the page */
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-button.hold:active {
-  background: var(--amber-soft);
-}
-
-button[aria-disabled="true"] {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);

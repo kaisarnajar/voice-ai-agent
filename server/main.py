@@ -74,7 +74,7 @@ async def handle_message(ws: WebSocket, session: Session, message: dict) -> None
     try:
         if audio is not None:
             check_audio_frame(audio)
-            session.add_audio(audio)
+            await session.add_audio(audio)
         else:
             await handle_text_message(ws, session, text)
     except MessageError as error:
@@ -90,11 +90,8 @@ async def handle_text_message(ws: WebSocket, session: Session, text: str) -> Non
     if message["type"] == "ping":
         await ws.send_json({"type": "pong", "t": message["t"]})
 
-    if message["type"] == "start":
-        session.press_button()
-
-    if message["type"] == "end_of_speech":
-        session.release_button()
-
     if message["type"] == "playback_done":
-        session.finish_playback()
+        await session.finish_playback()
+
+    if message["type"] == "stop":
+        await session.stop()

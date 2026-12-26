@@ -46,9 +46,7 @@ def split_into_frames(sound: bytes) -> list[bytes]:
     frames = []
     for start in range(0, len(sound), FRAME_BYTES):
         frame = sound[start : start + FRAME_BYTES]
-        frames.append(
-            frame.ljust(FRAME_BYTES, b"\0")
-        )  # fill the last one up with silence
+        frames.append(frame.ljust(FRAME_BYTES, b"\0"))  # the last one may be short
     return frames
 
 
@@ -61,12 +59,23 @@ async def speak(ws, sound: bytes) -> None:
         await ws.send(frame)
 
 
-async def ask(ws, sound: bytes) -> Reply:
-    await ws.send(json.dumps({"type": "start"}))
-    await speak(ws, sound)
-    await ws.send(json.dumps({"type": "end_of_speech"}))
-    end_of_question = time.perf_counter()
+async def stay_silent(ws) -> None:
+    while True:
+        await speak(ws, bytes(FRAME_BYTES))
 
+
+async def ask(ws, sound: bytes) -> Reply:
+    await speak(ws, sound)
+    end_of_question = time.perf_counter()
+    # A real microphone keeps sending too, and the server waits for silence.
+    silence = asyncio.create_task(stay_silent(ws))
+    try:
+        return await read_reply(ws, end_of_question)
+    finally:
+        silence.cancel()
+
+
+async def read_reply(ws, end_of_question: float) -> Reply:
     question = ""
     answer = ""
     delay_ms = None
@@ -104,7 +113,7 @@ def show(reply: Reply) -> None:
     print(f"Delay:    {reply.delay_ms:.0f} ms from the end of the question")
     print("Finished on the server after:")
     for name, milliseconds in reply.marks.items():
-        print(f"  {name:<11} {milliseconds:.0f} ms")
+        print(f"  {name:<14} {milliseconds:.0f} ms")
 
 
 def main() -> None:

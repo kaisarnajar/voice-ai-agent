@@ -26,7 +26,7 @@ def test_bad_text_gets_an_error_and_connection_stays_open(text, error):
         assert_still_open(ws)
 
 
-def test_the_page_can_say_that_the_answer_has_been_played():
+def test_playback_done_is_accepted():
     with client.websocket_connect("/ws") as ws:
         ws.send_text('{"type": "playback_done"}')
         assert_still_open(ws)

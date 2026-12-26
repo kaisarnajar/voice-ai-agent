@@ -7,6 +7,12 @@ class Page:
     def __init__(self, ws: WebSocket):
         self.ws = ws
 
+    async def show_state(self, state: str) -> None:
+        try:
+            await self.ws.send_json({"type": "state", "state": state})
+        except WebSocketDisconnect:
+            pass  # the browser has already left
+
     async def show_live_text(self, sure: str, guess: str) -> None:
         await self.ws.send_json({"type": "live_text", "sure": sure, "guess": guess})
 
@@ -17,6 +23,7 @@ class Page:
         await self.ws.send_json({"type": "sentence", "text": text})
 
     async def start_sound(self, marks: dict[str, int]) -> None:
+        await self.show_state("speaking")
         await self.ws.send_json(
             {"type": "audio_start", "sample_rate": TTS_RATE, "marks": marks}
         )

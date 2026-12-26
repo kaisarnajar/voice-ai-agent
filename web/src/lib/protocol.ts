@@ -6,21 +6,21 @@ export type AudioFrame = Int16Array<ArrayBuffer>;
 
 export const HELLO = {
   type: "hello",
-  version: 6,
+  version: 7,
   encoding: "pcm16",
   sample_rate: SAMPLES_PER_SECOND,
   channels: 1,
 };
 
-export type ClientMessage =
-  | "start"
-  | "end_of_speech"
-  | "playback_done";
+export type ClientMessage = "playback_done" | "stop";
+
+export type TurnState = "listening" | "user_speaking" | "thinking" | "speaking";
 
 export type ServerMessage =
   | { type: "ready"; version: number }
   | { type: "pong"; t: number }
   | { type: "stats"; frames: number; bytes: number }
+  | { type: "state"; state: TurnState }
   | { type: "live_text"; sure: string; guess: string }
   | { type: "question"; text: string }
   | { type: "sentence"; text: string }

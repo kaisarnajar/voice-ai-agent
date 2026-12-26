@@ -1,7 +1,7 @@
 import type { MicrophoneState } from "@/hooks/useMicrophone";
-import type { TurnState } from "@/hooks/useVoiceAgent";
 import { STATUS_INFO, type Status } from "@/lib/connection";
 import { explainMicrophoneError } from "@/lib/microphoneErrors";
+import type { TurnState } from "@/lib/protocol";
 
 type Situation = {
   status: Status;
@@ -24,22 +24,19 @@ export function chooseMessage(now: Situation) {
     return explainMicrophoneError(now.microphoneError);
   }
 
-  if (now.turnState === "listening") {
+  if (now.turnState === "user_speaking") {
     return { title: "I’m listening.", text: "When you are done, I will answer." };
   }
   if (now.turnState === "thinking") {
     return { title: "Let me think…", text: "The answer is on its way." };
   }
   if (now.turnState === "speaking") {
-    return {
-      title: "Speaking.",
-      text: "To ask something else, just hold to talk again.",
-    };
+    return { title: "Speaking.", text: "Press Stop to end the answer." };
   }
   if (now.turnError) return { title: "Sorry.", text: now.turnError };
 
   if (now.microphoneState === "on") {
-    return { title: "Ask away.", text: "Just start talking, or hold the button." };
+    return { title: "Ask away.", text: "Just start talking." };
   }
   return STATUS_INFO.connected;
 }

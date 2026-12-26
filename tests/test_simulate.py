@@ -1,3 +1,4 @@
+import asyncio
 import json
 import time
 import wave
@@ -11,6 +12,7 @@ from benchmarks.simulate import (
     call,
     read_sound,
     split_into_frames,
+    stay_silent,
 )
 
 ANSWER = [
@@ -68,17 +70,25 @@ def test_a_wrong_file_is_explained(tmp_path):
 async def test_it_speaks_in_real_time_and_returns_the_reply():
     ws = FakeConnection(ANSWER)
     start = time.perf_counter()
-    reply = await ask(ws, bytes(640 * 5))
+    reply = await ask(ws, b"\1" * 640 * 5)
     seconds = time.perf_counter() - start
 
     assert seconds >= 0.1  # five frames of 20 ms
-    assert json.loads(ws.sent[0]) == {"type": "start"}
-    assert ws.sent[1:-1] == [bytes(640)] * 5
-    assert json.loads(ws.sent[-1]) == {"type": "end_of_speech"}
+    assert ws.sent[:5] == [b"\1" * 640] * 5
 
     assert (reply.question, reply.answer) == ("Hello?", "Hi. How are you?")
     assert reply.marks == {"stt_done": 10}
     assert 0 < reply.delay_ms < 100  # the time we spoke is not counted
+
+
+@pytest.mark.asyncio
+async def test_it_stays_silent_after_the_question():
+    ws = FakeConnection([])
+    silence = asyncio.create_task(stay_silent(ws))
+    await asyncio.sleep(0.05)
+    silence.cancel()
+    assert len(ws.sent) >= 2
+    assert set(ws.sent) == {bytes(640)}
 
 
 @pytest.mark.asyncio

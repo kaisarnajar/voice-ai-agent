@@ -49,7 +49,7 @@ npm install
 npm run dev
 ```
 
-**4.** Open http://localhost:3000, press **Start** and allow the microphone. Then just start talking. You can also hold **Hold to talk** or the space bar while you speak.
+**4.** Open http://localhost:3000, press **Start** and allow the microphone. Then just start talking.
 
 ## Measure the speed
 

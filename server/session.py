@@ -36,52 +36,54 @@ class Session:
         self.received = ReceivedAudio()
         self.detector = SpeechDetector()
         self.state = State.LISTENING
-        self.is_button_held = False
         self.earlier_frames: deque[bytes] = deque(maxlen=EARLIER_FRAMES)
         self.speech: LiveSpeech | None = None
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks: set[asyncio.Task] = set()
 
-    def add_audio(self, frame: bytes) -> None:
+    async def add_audio(self, frame: bytes) -> None:
         self.received.add(frame)
         # During the agent's turn, the microphone may hear the agent's own voice.
-        if self.state is not State.AGENT_TURN and not self.is_button_held:
-            self.detect_speech(frame)
+        if self.state is not State.AGENT_TURN:
+            await self.detect_speech(frame)
         if self.speech:
             self.speech.add(frame)
         elif self.state is State.LISTENING:
             self.earlier_frames.append(frame)
 
-    def detect_speech(self, frame: bytes) -> None:
+    async def detect_speech(self, frame: bytes) -> None:
         for found in self.detector.add(frame):
             if isinstance(found, SpeechStarted):
-                self.handle(Event.SPEECH_STARTED)
+                await self.handle(Event.SPEECH_STARTED)
             else:
-                self.handle(Event.SPEECH_ENDED, found.silence_ms)
+                await self.handle(Event.SPEECH_ENDED, found.silence_ms)
 
-    def press_button(self) -> None:
-        self.is_button_held = True
-        self.state = State.LISTENING  # the button also interrupts the agent
-        self.handle(Event.SPEECH_STARTED)
+    async def finish_playback(self) -> None:
+        await self.handle(Event.PLAYBACK_DONE)
 
-    def release_button(self) -> None:
-        self.is_button_held = False
-        self.handle(Event.SPEECH_ENDED)
-
-    def finish_playback(self) -> None:
-        self.handle(Event.PLAYBACK_DONE)
-
-    def handle(self, event: Event, silence_ms: float = 0.0) -> None:
+    async def handle(self, event: Event, silence_ms: float = 0.0) -> None:
         self.state, action = get_next(self.state, event)
         if action is Action.START_TURN:
             self.start_turn()
+            await self.page.show_state("user_speaking")
         if action is Action.FINISH_SPEECH:
             self.finish_speech(silence_ms)
+            await self.page.show_state("thinking")
         if action is Action.LISTEN_AGAIN:
-            self.detector.reset()
+            await self.listen_again()
+
+    async def listen_again(self) -> None:
+        self.detector.reset()
+        self.earlier_frames.clear()
+        await self.page.show_state("listening")
+
+    async def stop(self) -> None:
+        self.stop_turn()
+        self.speech = None
+        self.state = State.LISTENING
+        await self.listen_again()
 
     def start_turn(self) -> None:
-        self.stop_turn()
         self.speech = LiveSpeech()
         for frame in self.earlier_frames:
             self.speech.add(frame)
@@ -120,4 +122,4 @@ class Session:
     async def show_problem(self, message: str, speech: LiveSpeech) -> None:
         await speech.finished.wait()  # do not interrupt the user
         await self.page.show_problem(message)
-        self.handle(Event.TURN_FAILED)
+        await self.handle(Event.TURN_FAILED)

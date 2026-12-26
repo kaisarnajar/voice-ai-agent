@@ -4,24 +4,23 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from voice import QUESTION, SILENCE
 
 from server.errors import ServiceError
 from server.main import app
 
 client = TestClient(app)
-FRAME = bytes(640)
 
 
 def talk(ws):
-    ws.send_json({"type": "start"})
-    ws.send_bytes(FRAME)
-    ws.send_json({"type": "end_of_speech"})
+    for frame in QUESTION + SILENCE:
+        ws.send_bytes(frame)
 
 
 def receive(ws):
     while True:
         message = ws.receive_json()
-        if message["type"] != "live_text":
+        if message["type"] not in ("live_text", "state"):
             return message
 
 
@@ -67,21 +66,13 @@ def test_a_failed_turn_is_shown_and_the_next_one_works(
 def test_no_sound_at_all_is_explained(stand_in):
     stand_in.question = ""
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"type": "start"})
-        ws.send_json({"type": "end_of_speech"})
+        talk(ws)
         reply = receive(ws)
         assert reply["type"] == "turn_failed"
         assert "did not hear anything" in reply["message"]
 
 
-def test_finishing_without_starting_does_nothing():
-    with client.websocket_connect("/ws") as ws:
-        ws.send_json({"type": "end_of_speech"})
-        ws.send_json({"type": "ping", "t": 1})
-        assert receive(ws) == {"type": "pong", "t": 1}
-
-
-def test_talking_again_stops_the_answer(stand_in, monkeypatch):
+def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch):
     normal_reply = stand_in.stream_reply
 
     async def never_finish(messages):
@@ -97,6 +88,9 @@ def test_talking_again_stops_the_answer(stand_in, monkeypatch):
 
         ws.send_json({"type": "ping", "t": 1})
         assert receive(ws) == {"type": "pong", "t": 1}
+
+        ws.send_json({"type": "stop"})
+        assert ws.receive_json() == {"type": "state", "state": "listening"}
 
         monkeypatch.setattr(stand_in, "stream_reply", normal_reply)
         talk(ws)

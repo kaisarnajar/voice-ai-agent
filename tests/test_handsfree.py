@@ -2,25 +2,22 @@ import asyncio
 
 import pytest
 from fastapi.testclient import TestClient
+from voice import QUESTION, SILENCE
 
-from benchmarks.simulate import QUESTION_FILE, read_sound, split_into_frames
 from server.errors import ServiceError
 from server.main import app
 from server.session import EARLIER_FRAMES
-from server.state import State
-
-QUESTION = split_into_frames(read_sound(QUESTION_FILE))
-SILENCE = [bytes(640)] * 50  # one second
+from server.state import Event, State
 
 
-def talk(session):
+async def talk(session):
     for frame in QUESTION + SILENCE:
-        session.add_audio(frame)
+        await session.add_audio(frame)
 
 
 @pytest.mark.asyncio
-async def test_a_question_works_without_the_button(session, browser, stand_in):
-    talk(session)
+async def test_speech_and_silence_make_a_turn(session, browser, stand_in):
+    await talk(session)
     await browser.wait_for("turn_done")
 
     assert session.state is State.AGENT_TURN
@@ -34,11 +31,11 @@ async def test_a_question_works_without_the_button(session, browser, stand_in):
 async def test_the_sound_just_before_the_start_is_sent_too(session, browser, stand_in):
     sound = SILENCE + QUESTION + SILENCE
     for number, frame in enumerate(sound):
-        session.add_audio(frame)
+        await session.add_audio(frame)
         if session.state is State.USER_SPEAKING:
             break
     for frame in sound[number + 1 :]:
-        session.add_audio(frame)
+        await session.add_audio(frame)
     await browser.wait_for("turn_done")
 
     first = number - EARLIER_FRAMES
@@ -47,22 +44,22 @@ async def test_the_sound_just_before_the_start_is_sent_too(session, browser, sta
 
 @pytest.mark.asyncio
 async def test_the_agents_own_voice_is_not_kept(session, browser, stand_in):
-    talk(session)
+    await talk(session)
     await browser.wait_for("turn_done")
-    talk(session)  # its own voice, from the speakers
-    session.finish_playback()
+    await talk(session)  # its own voice, from the speakers
+    await session.finish_playback()
     stand_in.frames.clear()
 
-    session.press_button()
-    session.add_audio(b"new")
-    session.release_button()
+    await session.handle(Event.SPEECH_STARTED)
+    await session.add_audio(b"new")
+    await session.handle(Event.SPEECH_ENDED)
     await asyncio.sleep(0.01)
     assert stand_in.frames == [b"new"]
 
 
 @pytest.mark.asyncio
 async def test_the_silence_counts_as_waiting(session, browser):
-    talk(session)
+    await talk(session)
     done = await browser.wait_for("turn_done")
 
     assert done["marks"]["silence_done"] == 704  # 22 chunks of 32 ms
@@ -72,7 +69,7 @@ async def test_the_silence_counts_as_waiting(session, browser):
 @pytest.mark.asyncio
 async def test_silence_starts_nothing(session, browser):
     for frame in SILENCE:
-        session.add_audio(frame)
+        await session.add_audio(frame)
     await asyncio.sleep(0.01)
 
     assert browser.messages == []
@@ -81,9 +78,9 @@ async def test_silence_starts_nothing(session, browser):
 
 @pytest.mark.asyncio
 async def test_the_agent_does_not_answer_its_own_voice(session, browser, stand_in):
-    talk(session)
+    await talk(session)
     await browser.wait_for("turn_done")
-    talk(session)  # its own voice, from the speakers
+    await talk(session)  # its own voice, from the speakers
     await asyncio.sleep(0.01)
 
     assert len(stand_in.requests) == 1
@@ -93,26 +90,41 @@ async def test_the_agent_does_not_answer_its_own_voice(session, browser, stand_i
 @pytest.mark.asyncio
 async def test_a_failed_turn_listens_again(session, browser, stand_in):
     stand_in.speak_error = ServiceError("Deepgram took too long.")
-    talk(session)
+    await talk(session)
     await browser.wait_for("turn_failed")
     await asyncio.sleep(0.01)
 
     assert session.state is State.LISTENING
 
     stand_in.speak_error = None
-    talk(session)
+    await talk(session)
     await browser.wait_for("turn_done")
 
 
-@pytest.mark.asyncio
-async def test_a_pause_does_not_end_the_question_while_the_button_is_held(session):
-    session.press_button()
-    talk(session)
-    assert session.state is State.USER_SPEAKING
+def get_states(browser):
+    return [m["state"] for m in browser.messages if m["type"] == "state"]
 
-    session.release_button()
-    assert session.state is State.AGENT_TURN
-    await session.close()
+
+@pytest.mark.asyncio
+async def test_the_page_hears_about_every_state(session, browser):
+    await talk(session)
+    await browser.wait_for("turn_done")
+    await session.finish_playback()
+
+    states = ["user_speaking", "thinking", "speaking", "listening"]
+    assert get_states(browser) == states
+
+
+@pytest.mark.asyncio
+async def test_stop_in_the_middle_of_a_question(session, browser, stand_in):
+    for frame in QUESTION:
+        await session.add_audio(frame)
+    await session.stop()
+    assert get_states(browser) == ["user_speaking", "listening"]
+
+    await talk(session)
+    await browser.wait_for("turn_done")
+    assert len(stand_in.requests) == 1
 
 
 def test_after_the_answer_the_next_question_works():

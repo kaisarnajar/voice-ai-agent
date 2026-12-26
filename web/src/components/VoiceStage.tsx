@@ -3,15 +3,16 @@ import { Details } from "@/components/Details";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Waveform, type WaveMood } from "@/components/Waveform";
 import { useMicrophone } from "@/hooks/useMicrophone";
-import type { TurnState, Voice } from "@/hooks/useVoiceAgent";
+import type { Voice } from "@/hooks/useVoiceAgent";
 import type { Status } from "@/lib/connection";
+import type { TurnState } from "@/lib/protocol";
 import { chooseMessage } from "@/lib/stageMessage";
 
 export function VoiceStage({ voice }: { voice: Voice }) {
   const { status, errorMessage, speed, roundTrip, sendFrame } =
     voice.connection;
   const isConnected = status === "connected";
-  const microphone = useMicrophone(isConnected, sendFrame, voice.finishSpeech);
+  const microphone = useMicrophone(isConnected, sendFrame, voice.stop);
 
   const { title, text } = chooseMessage({
     status,
@@ -21,7 +22,7 @@ export function VoiceStage({ voice }: { voice: Voice }) {
     turnError: voice.turnError,
   });
 
-  const isUserTalking = voice.turnState === "listening";
+  const isUserTalking = voice.turnState === "user_speaking";
   const readLoudness = isUserTalking
     ? microphone.readLoudness
     : voice.readLoudness;
@@ -58,6 +59,6 @@ function chooseMood(status: Status, turnState: TurnState): WaveMood {
   if (status === "connecting") return "waiting";
   if (status !== "connected") return "off";
   if (turnState === "thinking") return "waiting";
-  if (turnState === "idle") return "calm";
+  if (turnState === "listening") return "calm";
   return "live";
 }
