@@ -7,14 +7,17 @@ class Page:
     def __init__(self, ws: WebSocket):
         self.ws = ws
 
-    async def show_state(self, state: str) -> None:
+    async def send_if_open(self, message: dict) -> None:
         try:
-            await self.ws.send_json({"type": "state", "state": state})
+            await self.ws.send_json(message)
         except WebSocketDisconnect:
             pass  # the browser has already left
 
-    async def show_live_text(self, sure: str, guess: str) -> None:
-        await self.ws.send_json({"type": "live_text", "sure": sure, "guess": guess})
+    async def show_state(self, state: str) -> None:
+        await self.send_if_open({"type": "state", "state": state})
+
+    async def show_live_text(self, text: str) -> None:
+        await self.send_if_open({"type": "live_text", "text": text})
 
     async def show_question(self, text: str) -> None:
         await self.ws.send_json({"type": "question", "text": text})
@@ -35,7 +38,4 @@ class Page:
         await self.ws.send_json({"type": "turn_done", "marks": marks})
 
     async def show_problem(self, message: str) -> None:
-        try:
-            await self.ws.send_json({"type": "turn_failed", "message": message})
-        except WebSocketDisconnect:
-            pass  # the browser has already left
+        await self.send_if_open({"type": "turn_failed", "message": message})

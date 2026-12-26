@@ -6,8 +6,9 @@ from server.state import Action, Event, State, get_next
 
 # Written out again on purpose: a wrong change in the rules must fail here.
 EXPECTED = {
-    (State.LISTENING, Event.SPEECH_STARTED): (State.USER_SPEAKING, Action.START_TURN),
-    (State.USER_SPEAKING, Event.SPEECH_ENDED): (State.AGENT_TURN, Action.FINISH_SPEECH),
+    (State.LISTENING, Event.SPEECH_STARTED): (State.USER_SPEAKING, Action.FOLLOW_USER),
+    (State.USER_SPEAKING, Event.SPEECH_ENDED): (State.AGENT_TURN, Action.START_TURN),
+    (State.USER_SPEAKING, Event.HEARING_LOST): (State.LISTENING, Action.LISTEN_AGAIN),
     (State.AGENT_TURN, Event.PLAYBACK_DONE): (State.LISTENING, Action.LISTEN_AGAIN),
     (State.AGENT_TURN, Event.TURN_FAILED): (State.LISTENING, Action.LISTEN_AGAIN),
 }
@@ -22,8 +23,8 @@ def test_every_state_with_every_event(state, event):
 
 def test_a_conversation_with_two_questions():
     one_question = [
-        (Event.SPEECH_STARTED, Action.START_TURN),
-        (Event.SPEECH_ENDED, Action.FINISH_SPEECH),
+        (Event.SPEECH_STARTED, Action.FOLLOW_USER),
+        (Event.SPEECH_ENDED, Action.START_TURN),
         (Event.SPEECH_STARTED, None),  # the agent hears its own voice
         (Event.SPEECH_ENDED, None),
         (Event.PLAYBACK_DONE, Action.LISTEN_AGAIN),

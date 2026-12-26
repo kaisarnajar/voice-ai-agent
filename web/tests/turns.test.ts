@@ -6,21 +6,18 @@ import {
   addTurn,
   formatSeconds,
   getSteps,
-  hasWords,
 } from "../src/lib/turns.ts";
 
 const MARKS = {
-  silence_done: 700,
-  stt_done: 1200,
-  first_words: 1800,
-  first_sentence: 2000,
-  first_audio: 2400,
+  first_words: 600,
+  first_sentence: 800,
+  first_audio: 1200,
 };
 
 test("each step is the time between two marks", () => {
   assert.deepEqual(
     getSteps(MARKS).map((step) => step.milliseconds),
-    [700, 500, 600, 200, 400],
+    [600, 200, 400],
   );
 });
 
@@ -46,10 +43,4 @@ test("the answer grows and the times go to the newest turn", () => {
     },
   ]);
   assert.equal(first.length, 1);
-});
-
-test("the live text shows as soon as there is one word", () => {
-  assert.equal(hasWords({ sure: "", guess: "" }), false);
-  assert.equal(hasWords({ sure: "", guess: "Tell" }), true);
-  assert.equal(hasWords({ sure: "Tell me.", guess: "" }), true);
 });

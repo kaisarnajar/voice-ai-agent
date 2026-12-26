@@ -1,13 +1,13 @@
 import { Turns } from "@/components/Turns";
-import { hasWords, type LiveText, type Turn } from "@/lib/turns";
+import type { Turn } from "@/lib/turns";
 
 type Props = {
   turns: Turn[];
-  liveText: LiveText;
+  liveText: string;
 };
 
 export function ConversationPanel({ turns, liveText }: Props) {
-  const isEmpty = turns.length === 0 && !hasWords(liveText);
+  const isEmpty = turns.length === 0 && !liveText;
 
   return (
     <section className="conversation" aria-labelledby="conversation">

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from voice import QUESTION, SILENCE
+from voice import QUESTION
 
 from server.errors import ServiceError
 from server.main import app
@@ -13,7 +13,7 @@ client = TestClient(app)
 
 
 def talk(ws):
-    for frame in QUESTION + SILENCE:
+    for frame in QUESTION:
         ws.send_bytes(frame)
 
 
@@ -26,6 +26,7 @@ def receive(ws):
 
 def test_a_turn_sends_the_text_the_sound_and_the_times():
     with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "start"})
         talk(ws)
         assert receive(ws) == {"type": "question", "text": "Hello?"}
         assert receive(ws) == {"type": "sentence", "text": "Answer to: Hello?"}
@@ -51,6 +52,7 @@ def test_a_failed_turn_is_shown_and_the_next_one_works(
 ):
     stand_in.speak_error = problem
     with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "start"})
         talk(ws)
         assert receive(ws)["type"] == "question"
         assert receive(ws)["type"] == "sentence"
@@ -66,6 +68,7 @@ def test_a_failed_turn_is_shown_and_the_next_one_works(
 def test_no_sound_at_all_is_explained(stand_in):
     stand_in.question = ""
     with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "start"})
         talk(ws)
         reply = receive(ws)
         assert reply["type"] == "turn_failed"
@@ -80,6 +83,7 @@ def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch)
         await asyncio.sleep(60)
 
     with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "start"})
         monkeypatch.setattr(stand_in, "stream_reply", never_finish)
         talk(ws)
         received = [receive(ws)["type"] for _ in range(3)]
@@ -91,6 +95,7 @@ def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch)
 
         ws.send_json({"type": "stop"})
         assert ws.receive_json() == {"type": "state", "state": "listening"}
+        ws.send_json({"type": "start"})
 
         monkeypatch.setattr(stand_in, "stream_reply", normal_reply)
         talk(ws)
@@ -110,6 +115,7 @@ def test_the_turn_stops_when_the_browser_leaves(stand_in, monkeypatch):
 
     monkeypatch.setattr(stand_in, "stream_reply", never_answer)
     with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "start"})
         talk(ws)
         assert receive(ws)["type"] == "question"
 

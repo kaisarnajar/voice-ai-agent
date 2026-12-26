@@ -2,7 +2,7 @@ import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
 
-PROTOCOL_VERSION = 8  # raise this when the messages change
+PROTOCOL_VERSION = 9  # raise this when the messages change
 
 SIMPLE_MESSAGES = ("start", "playback_done", "stop")
 

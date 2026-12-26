@@ -19,11 +19,11 @@ def test_marks_count_from_the_start_of_the_turn():
     trace = Trace(turn_id=1, clock=clock)
 
     clock.wait(0.25)
-    trace.mark("stt_done")
+    trace.mark("first_words")
     clock.wait(1.5)
     trace.mark("llm_done")
 
-    assert trace.marks == {"stt_done": 250, "llm_done": 1750}
+    assert trace.marks == {"first_words": 250, "llm_done": 1750}
 
 
 def test_mark_first_keeps_the_first_time():
@@ -43,7 +43,7 @@ def test_each_turn_is_saved_as_one_line(tmp_path):
 
     finished = Trace(turn_id=1, clock=clock)
     clock.wait(0.25)
-    finished.mark("stt_done")
+    finished.mark("first_words")
     finished.save("done", path)
 
     failed = Trace(turn_id=2, clock=clock)
@@ -51,7 +51,7 @@ def test_each_turn_is_saved_as_one_line(tmp_path):
 
     lines = path.read_text().splitlines()
     assert [json.loads(line) for line in lines] == [
-        {"turn_id": 1, "status": "done", "marks": {"stt_done": 250}},
+        {"turn_id": 1, "status": "done", "marks": {"first_words": 250}},
         {"turn_id": 2, "status": "error", "marks": {}},
     ]
 

@@ -6,8 +6,6 @@ import {
   addMarks,
   addSentence,
   addTurn,
-  type LiveText,
-  NO_TEXT,
   type Turn,
 } from "@/lib/turns";
 
@@ -17,7 +15,7 @@ export function useVoiceAgent() {
   const [turnState, setTurnState] = useState<TurnState>("listening");
   const [turnError, setTurnError] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [liveText, setLiveText] = useState<LiveText>(NO_TEXT);
+  const [liveText, setLiveText] = useState("");
 
   const speaker = useRef<Speaker | null>(null);
 
@@ -32,10 +30,10 @@ export function useVoiceAgent() {
       showState(message.state);
     }
     if (message.type === "live_text") {
-      setLiveText({ sure: message.sure, guess: message.guess });
+      setLiveText(message.text);
     }
     if (message.type === "question") {
-      setLiveText(NO_TEXT);
+      setLiveText("");
       setTurns((turns) => addTurn(turns, message.text));
     }
     if (message.type === "sentence") {
@@ -58,7 +56,7 @@ export function useVoiceAgent() {
     if (state === "user_speaking") setTurnError("");
     if (state === "listening") {
       speaker.current?.stop();
-      setLiveText(NO_TEXT);
+      setLiveText("");
     }
   }
 
@@ -74,7 +72,7 @@ export function useVoiceAgent() {
   function endTurn() {
     speaker.current?.close();
     speaker.current = null;
-    setLiveText(NO_TEXT);
+    setLiveText("");
     setTurnState("listening");
     setTurnError("");
   }

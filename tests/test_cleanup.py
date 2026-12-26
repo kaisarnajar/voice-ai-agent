@@ -2,13 +2,10 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import pytest
-from voice import QUESTION, SILENCE
+from voice import QUESTION
 
 from server.main import voice_connection
 from server.session import Session
-from server.state import Event
-
-FRAME = bytes(640)
 
 
 class StandInSocket:
@@ -47,9 +44,9 @@ def closed_voices(stand_in, monkeypatch):
 
 async def ask(session):
     session.page.ws.has_sound.clear()
-    await session.handle(Event.SPEECH_STARTED)
-    await session.add_audio(FRAME)
-    await session.handle(Event.SPEECH_ENDED)
+    session.start()
+    for frame in QUESTION:
+        session.add_audio(frame)
     await session.page.ws.has_sound.wait()
 
 
@@ -83,7 +80,8 @@ async def test_closing_without_a_question_works(services):
 class LeavingSocket(StandInSocket):
     def __init__(self):
         super().__init__()
-        self.messages = [{"bytes": frame} for frame in QUESTION + SILENCE]
+        self.messages = [{"text": '{"type": "start"}'}]
+        self.messages += [{"bytes": frame} for frame in QUESTION]
 
     async def accept(self):
         pass

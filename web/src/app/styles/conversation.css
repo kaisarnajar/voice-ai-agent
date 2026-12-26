@@ -73,10 +73,6 @@
   color: var(--on-deep-soft);
 }
 
-.guess {
-  color: var(--on-deep-soft);
-}
-
 .timing {
   margin-top: 0.75rem;
   color: var(--ink-soft);
@@ -108,26 +104,16 @@
 
 .timing-step:nth-child(1),
 .timing-label:nth-child(1) {
-  --step-color: var(--step-silence);
+  --step-color: var(--step-words);
 }
 
 .timing-step:nth-child(2),
 .timing-label:nth-child(2) {
-  --step-color: var(--step-speech);
+  --step-color: var(--step-sentence);
 }
 
 .timing-step:nth-child(3),
 .timing-label:nth-child(3) {
-  --step-color: var(--step-words);
-}
-
-.timing-step:nth-child(4),
-.timing-label:nth-child(4) {
-  --step-color: var(--step-sentence);
-}
-
-.timing-step:nth-child(5),
-.timing-label:nth-child(5) {
   --step-color: var(--step-voice);
 }
 

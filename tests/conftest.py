@@ -3,55 +3,45 @@ from contextlib import asynccontextmanager
 
 import pytest
 
+from server.flux import FluxEvent, TurnChange
 from server.main import app
 from server.pipeline import Conversation
 from server.services import Services
 from server.session import Session
-from server.speech import LiveSpeech
-from server.stt import Transcript
 
 
-class StandInHearing:
+class StandInFlux:
     def __init__(self, stand_in):
         self.stand_in = stand_in
 
     @asynccontextmanager
     async def open_stream(self):
-        yield StandInTranscript(self.stand_in)
+        yield StandInFluxStream(self.stand_in)
 
 
-class StandInTranscript:
+class StandInFluxStream:
     def __init__(self, stand_in):
         self.stand_in = stand_in
-        self.texts = asyncio.Queue()
+        self.is_in_turn = False
+        self.events = asyncio.Queue()
 
     async def send_audio(self, frame):
-        self.stand_in.frames.append(frame)
-        if len(self.stand_in.frames) == 1:
-            await self.texts.put(Transcript("Hel", is_final=False))
+        has_voice = any(frame)
+        if has_voice and not self.is_in_turn:
+            self.is_in_turn = True
+            await self.events.put(FluxEvent(TurnChange.STARTED, "Hel"))
+        if not has_voice and self.is_in_turn:
+            await self.end_turn()
 
-    async def finish(self):
-        await self.texts.put(Transcript(self.stand_in.question, is_final=True))
-        await self.texts.put(None)
+    async def end_turn(self):
+        self.is_in_turn = False
+        await self.events.put(FluxEvent(TurnChange.ENDED, self.stand_in.question))
 
     async def listen(self):
         if self.stand_in.hear_error:
             raise self.stand_in.hear_error
-        while (text := await self.texts.get()) is not None:
-            yield text
-
-
-class StandInFlux:
-    @asynccontextmanager
-    async def open_stream(self):
-        yield self
-
-    async def send_audio(self, sound):
-        pass
-
-    async def listen(self):
-        await asyncio.sleep(60)
-        yield
+        while True:
+            yield await self.events.get()
 
 
 class StandInSpeech:
@@ -77,7 +67,6 @@ class StandInSpeech:
 class StandIn:
     def __init__(self):
         self.question = "Hello?"
-        self.frames = []
         self.hear_error = None
         self.speak_error = None
         self.is_silent = False
@@ -101,12 +90,8 @@ class StandIn:
 class StandInPage:
     def __init__(self):
         self.events = []
-        self.live_texts = []
         self.marks = None
         self.has_sound = asyncio.Event()
-
-    async def show_live_text(self, sure, guess):
-        self.live_texts.append((sure, guess))
 
     async def show_question(self, text):
         self.events.append(("question", text))
@@ -152,7 +137,7 @@ def stand_in():
 
 @pytest.fixture
 def services(stand_in):
-    return Services(StandInHearing(stand_in), stand_in, stand_in, StandInFlux())
+    return Services(StandInFlux(stand_in), stand_in, stand_in)
 
 
 @pytest.fixture
@@ -176,12 +161,9 @@ def conversation(services, tmp_path):
 
 
 @pytest.fixture
-def ask(conversation, page):
+def ask(conversation, page, stand_in):
     async def run():
-        speech = LiveSpeech()
-        speech.add(bytes(640))
-        speech.finish()
-        return await conversation.run_turn(speech, page)
+        return await conversation.run_turn(stand_in.question, page)
 
     return run
 

@@ -1,15 +1,12 @@
 import asyncio
 from pathlib import Path
 
-from server.errors import ServiceError
+from server.errors import ServiceError, find_first_error
 from server.llm import AnswerCutOff
 from server.page import Page
 from server.sentences import SentenceSplitter
 from server.services import Services
-from server.speech import LiveSpeech
-from server.stt import TranscriptStream
 from server.trace import TRACE_FILE, Trace
-from server.transcript import QuestionText
 from server.tts import SpeechStream
 
 NOTHING_HEARD = "We did not hear anything. Please try again."
@@ -24,13 +21,13 @@ class Conversation:
         self.messages: list[dict] = []
         self.turn_count = 0
 
-    async def run_turn(self, speech: LiveSpeech, page: Page) -> Trace:
+    async def run_turn(self, question: str, page: Page) -> Trace:
         self.turn_count += 1
         trace = Trace(turn_id=self.turn_count)
         turn = Turn(self.services, page, trace)
         status = "error"
         try:
-            new_messages = await turn.run(speech, self.messages)
+            new_messages = await turn.run(question, self.messages)
             # Remembered only now, so a failed turn leaves nothing behind.
             self.messages += new_messages
             status = "done"
@@ -52,13 +49,7 @@ class Turn:
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
         self.answer: list[str] = []
 
-    async def run(self, speech: LiveSpeech, earlier_messages: list[dict]) -> list[dict]:
-        question = await self.understand(speech)
-        await speech.finished.wait()
-        # The user's wait begins when they stop talking.
-        self.trace.started_at = speech.finished_at
-        self.trace.marks["silence_done"] = round(speech.silence_ms)
-        self.trace.mark("stt_done")
+    async def run(self, question: str, earlier_messages: list[dict]) -> list[dict]:
         if not question:
             raise ServiceError(NOTHING_HEARD)
 
@@ -72,23 +63,6 @@ class Turn:
 
         agent_message = {"role": "assistant", "content": " ".join(self.answer)}
         return [user_message, agent_message]
-
-    async def understand(self, speech: LiveSpeech) -> str:
-        question = QuestionText()
-        async with (
-            self.services.speech_to_text.open_stream() as stream,
-            asyncio.TaskGroup() as tasks,
-        ):
-            tasks.create_task(self.send_speech(speech, stream))
-            async for transcript in stream.listen():
-                question.add(transcript)
-                await self.page.show_live_text(question.sure, question.guess)
-        return question.read()
-
-    async def send_speech(self, speech: LiveSpeech, stream: TranscriptStream) -> None:
-        async for frame in speech.read():
-            await stream.send_audio(frame)
-        await stream.finish()
 
     async def write(self, messages: list[dict]) -> None:
         splitter = SentenceSplitter()
@@ -141,11 +115,3 @@ class Turn:
         if not has_sound:
             raise ServiceError("Deepgram sent no sound.")
         self.trace.mark("tts_done")
-
-
-def find_first_error(group: ExceptionGroup) -> Exception:
-    # A TaskGroup puts errors into groups, even inside each other.
-    error = group.exceptions[0]
-    if isinstance(error, ExceptionGroup):
-        return find_first_error(error)
-    return error

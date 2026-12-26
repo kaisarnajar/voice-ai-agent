@@ -10,7 +10,6 @@ class Settings:
     # repr=False: never show the keys when the settings are printed.
     deepgram_api_key: str = field(repr=False)
     anthropic_api_key: str = field(repr=False)
-    stt_model: str
     flux_model: str
     llm_model: str
     tts_model: str
@@ -32,7 +31,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     return Settings(
         deepgram_api_key=env.get("DEEPGRAM_API_KEY") or "",
         anthropic_api_key=env.get("ANTHROPIC_API_KEY") or "",
-        stt_model=env.get("STT_MODEL") or "nova-3",
         flux_model=env.get("FLUX_MODEL") or "flux-general-en-v1.5",
         llm_model=env.get("LLM_MODEL") or "claude-haiku-5-5",
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",

@@ -37,6 +37,9 @@ class FluxStream:
         for chunk in self.rechunker.add(sound):
             await self.socket.send(chunk)
 
+    async def end_turn(self) -> None:
+        await self.socket.send({"type": "ForceEndTurn"})
+
     async def listen(self) -> AsyncIterator[FluxEvent]:
         async for message in self.socket.listen():
             if message["type"] in ("Connected", "Warning"):

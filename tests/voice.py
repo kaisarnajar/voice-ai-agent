@@ -1,4 +1,6 @@
-from benchmarks.simulate import QUESTION_FILE, read_sound, split_into_frames
+# The stand-in for Flux takes any sound for a voice, and zeros for silence.
+VOICE = b"\1" * 640
+SILENCE = bytes(640)
 
-QUESTION = split_into_frames(read_sound(QUESTION_FILE))
-SILENCE = [bytes(640)] * 50  # one second
+START_TALKING = [VOICE] * 5
+QUESTION = [*START_TALKING, SILENCE]

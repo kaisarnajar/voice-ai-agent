@@ -3,13 +3,12 @@ import json
 
 import pytest
 from local_deepgram import connect_to
-from voice import QUESTION, SILENCE
 
-from server.errors import ServiceError
 from server.flux import FluxSpeechToText
 from server.state import State
 
 FRAME = bytes(640)  # 20 ms
+STARTED = {"type": "TurnInfo", "event": "StartOfTurn", "transcript": "My order"}
 
 
 class PretendFlux:
@@ -31,30 +30,22 @@ async def wait_until(is_true):
             await asyncio.sleep(0.005)
 
 
-async def talk(session):
-    for frame in QUESTION + SILENCE:
-        await session.add_audio(frame)
+def add_frames(session, count):
+    for _ in range(count):
+        session.add_audio(FRAME)
 
 
 @pytest.mark.asyncio
-async def test_one_connection_hears_everything(session, browser, monkeypatch):
+async def test_one_connection_hears_every_state(session, monkeypatch):
     flux = PretendFlux()
     async with connect_to(flux.answer, monkeypatch) as deepgram:
         session.listener.flux = FluxSpeechToText("test-model", 0.7, deepgram)
         session.start()
-        await wait_until(lambda: len(flux.connections) == 1)
+        for state in State:
+            session.state = state
+            add_frames(session, 8)
 
-        await talk(session)
-        await browser.wait_for("turn_done")
-        assert session.state is State.AGENT_TURN
-        await talk(session)  # Flux hears the agent's turn too
-        await session.finish_playback()
-        await talk(session)
-
-        chunk_count = 3 * len(QUESTION + SILENCE) // 4
-        await wait_until(lambda: len(flux.connections[0]) == chunk_count)
-        assert set(flux.connections[0]) == {2560}
-        assert len(flux.connections) == 1
+        await wait_until(lambda: flux.connections == [[2560] * 6])
         await session.close()
         await wait_until(lambda: flux.closed == 1)
 
@@ -69,28 +60,26 @@ async def test_stop_closes_it_and_start_opens_a_new_one(session, monkeypatch):
         await session.stop()
         await wait_until(lambda: flux.closed == 1)
 
-        for _ in range(4):
-            await session.add_audio(FRAME)  # after Stop, so nobody hears it
+        add_frames(session, 4)  # after Stop, so nobody hears it
         session.start()
-        for _ in range(8):
-            await session.add_audio(FRAME)
+        add_frames(session, 8)
         await wait_until(lambda: flux.connections == [[], [2560, 2560]])
         await session.close()
 
 
 @pytest.mark.asyncio
-async def test_the_agent_still_answers_when_flux_fails(
-    session, browser, monkeypatch, caplog
-):
-    async def fail(ws):
-        await ws.send(json.dumps({"type": "Error"}))
+async def test_a_lost_connection_is_explained(session, browser, monkeypatch):
+    async def leave_while_the_user_talks(ws):
+        await ws.send(json.dumps(STARTED))
 
-    async with connect_to(fail, monkeypatch) as deepgram:
+    async with connect_to(leave_while_the_user_talks, monkeypatch) as deepgram:
         session.listener.flux = FluxSpeechToText("test-model", 0.7, deepgram)
         session.start()
-        await wait_until(lambda: "Flux stopped" in caplog.text)
-        assert ServiceError.__name__ in caplog.text
-        await talk(session)
-        await browser.wait_for("turn_done")
-        assert session.listener.frames.qsize() == 0
+        problem = await browser.wait_for("turn_failed")
+        assert problem["message"] == (
+            "We lost the connection to Deepgram. Press Stop, and then Start."
+        )
+        await wait_until(lambda: session.state is State.LISTENING)
+        add_frames(session, 4)
+        assert session.listener.frames.empty()
         await session.close()

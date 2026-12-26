@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Bubble } from "@/components/Bubble";
 import { TimingChart } from "@/components/TimingChart";
-import { hasWords, type LiveText, type Turn } from "@/lib/turns";
+import type { Turn } from "@/lib/turns";
 
 type Props = {
   turns: Turn[];
-  liveText: LiveText;
+  liveText: string;
 };
 
 export function Turns({ turns, liveText }: Props) {
@@ -27,11 +27,9 @@ export function Turns({ turns, liveText }: Props) {
           {turn.marks && <TimingChart marks={turn.marks} slowest={slowest} />}
         </li>
       ))}
-      {hasWords(liveText) && (
+      {liveText && (
         <li className="turn">
-          <Bubble speaker="You">
-            {liveText.sure} <span className="guess">{liveText.guess}</span>
-          </Bubble>
+          <Bubble speaker="You">{liveText}</Bubble>
         </li>
       )}
     </ol>
