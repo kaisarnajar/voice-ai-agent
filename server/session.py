@@ -4,14 +4,18 @@ from dataclasses import dataclass
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from server.audio import FRAME_MS
 from server.errors import OUR_MISTAKE, ServiceError
 from server.flux import FluxEvent, TurnChange
 from server.listener import Listener
+from server.overlap import find_real_words
 from server.page import Page
 from server.pipeline import Conversation
 from server.services import Services
 from server.state import Action, Event, State, get_next
 from server.vad import SilenceStopwatch, SpeechChange, SpeechWatcher
+
+LONGEST_PAUSE_WITHOUT_NEW_WORDS_MS = 3000
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -39,6 +43,9 @@ class Session:
         )
         self.stopwatch = SilenceStopwatch()
         self.speech_over_agent = SpeechWatcher()
+        self.is_paused = False
+        self.ms_without_new_words = 0  # counted during a pause
+        self.last_words: list[str] = []
         self.state = State.LISTENING
         self.reply_id = 0  # the newest reply
         # An interrupted turn stays here until it has really stopped.
@@ -59,18 +66,39 @@ class Session:
             return
         change = self.speech_over_agent.add(frame)
         if change is SpeechChange.STARTED:
-            await self.page.pause()
+            await self.pause_agent()
         if change is SpeechChange.ENDED:
+            await self.resume_agent()
+
+        self.ms_without_new_words += FRAME_MS
+        if self.ms_without_new_words > LONGEST_PAUSE_WITHOUT_NEW_WORDS_MS:
+            await self.resume_agent()
+
+    async def pause_agent(self) -> None:
+        self.is_paused = True
+        self.ms_without_new_words = 0
+        await self.page.pause()
+
+    async def resume_agent(self) -> None:
+        if self.is_paused:
+            self.is_paused = False
             await self.page.resume()
 
     async def follow_speech(self, event: FluxEvent) -> None:
         if event.change is TurnChange.STARTED:
             await self.handle(Event.SPEECH_STARTED)
+        self.note_words(event.text)
         # During the agent's turn, Flux may hear the agent's own voice.
         if self.state is State.USER_SPEAKING:
             await self.page.show_live_text(event.text)
         if event.change is TurnChange.ENDED:
             await self.finish_speech(event.text)
+
+    def note_words(self, text: str) -> None:
+        words = find_real_words(text)
+        if words and words != self.last_words:  # Flux often repeats the same text
+            self.ms_without_new_words = 0
+        self.last_words = words
 
     async def finish_speech(self, question: str) -> None:
         if question:
@@ -114,6 +142,7 @@ class Session:
     def start_turn(self, question: str) -> None:
         self.reply_id += 1
         self.speech_over_agent.reset()
+        self.is_paused = False
         silence_ms = self.stopwatch.read_ms()
         task = asyncio.create_task(self.run_turn(self.reply_id, question, silence_ms))
         self.turn_tasks.add(task)

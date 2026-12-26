@@ -4,7 +4,9 @@ from voice import QUESTION, SILENCE
 
 from benchmarks.simulate import QUESTION_FILE, read_sound, split_into_frames
 from server.audio import FRAME_MS
+from server.flux import FluxEvent, TurnChange
 from server.main import app
+from server.state import State
 
 RECORDING = split_into_frames(read_sound(QUESTION_FILE))
 PAUSE = {"type": "pause"}
@@ -17,6 +19,17 @@ def cut_speech(ms):
 
 def make_silence(ms):
     return [SILENCE] * (ms // FRAME_MS)
+
+
+def make_long_voice(ms):
+    speech = cut_speech(2000)  # it has no long silence
+    frames = speech * (ms // 2000 + 1)
+    return frames[: ms // FRAME_MS]
+
+
+async def hear(session, text, change=TurnChange.UPDATED):
+    session.state = State.AGENT_TURN
+    await session.follow_speech(FluxEvent(change, text))
 
 
 async def talk_over(session, frames):
@@ -72,6 +85,68 @@ async def test_there_is_no_pause_while_the_agent_is_silent(session, browser, sta
     browser.messages.clear()
     await talk_over(session, RECORDING)
     assert browser.messages == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["", "Mm-hmm. Okay."])
+async def test_long_noise_without_words_does_not_hold_the_agent(
+    speaking_session, browser, text
+):
+    await talk_over(speaking_session, cut_speech(400))
+    await hear(speaking_session, text)
+    await talk_over(speaking_session, make_long_voice(2800))
+    assert browser.messages == [PAUSE]
+
+    await talk_over(speaking_session, make_long_voice(7000))
+    assert browser.messages == [PAUSE, RESUME]
+
+    await talk_over(speaking_session, make_silence(1000))
+    assert browser.messages == [PAUSE, RESUME]
+
+
+@pytest.mark.asyncio
+async def test_the_agent_waits_for_the_end_of_a_long_question(
+    speaking_session, browser
+):
+    for text in (
+        "What",
+        "What about",
+        "What about the other",
+        "What about the other moons",
+    ):
+        await talk_over(speaking_session, make_long_voice(2500))
+        await hear(speaking_session, text)
+    assert browser.messages == [PAUSE]
+
+    await talk_over(speaking_session, make_silence(1000))
+    assert browser.messages == [PAUSE, RESUME]
+
+
+@pytest.mark.asyncio
+async def test_noise_after_the_words_does_not_hold_the_agent(speaking_session, browser):
+    await talk_over(speaking_session, make_long_voice(2000))
+    await hear(speaking_session, "What about Mars?", TurnChange.ENDED)
+    await talk_over(speaking_session, make_long_voice(2500))
+    assert browser.messages == [PAUSE]
+
+    await talk_over(speaking_session, make_long_voice(1000))
+    assert browser.messages == [PAUSE, RESUME]
+
+
+@pytest.mark.asyncio
+async def test_the_same_words_again_do_not_hold_the_agent(speaking_session, browser):
+    for _ in range(5):
+        await talk_over(speaking_session, make_long_voice(1000))
+        await hear(speaking_session, "What the")
+    assert browser.messages == [PAUSE, RESUME]
+
+
+@pytest.mark.asyncio
+async def test_a_new_answer_does_not_start_paused(speaking_session, browser):
+    await talk_over(speaking_session, cut_speech(600))
+    speaking_session.start_turn("Hello?")
+    assert not speaking_session.is_paused
+    await speaking_session.close()
 
 
 def test_a_real_connection_pauses_and_resumes():
