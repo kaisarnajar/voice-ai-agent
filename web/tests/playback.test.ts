@@ -77,21 +77,25 @@ class StandInAudio {
   }
 }
 
+const REPLY = 2;
+const OLD_REPLY = 1;
+const SOUND = new ArrayBuffer(200);
+
 function startSpeaker() {
   const audio = new StandInAudio();
   Object.assign(globalThis, { AudioContext: function () { return audio; } });
   const speaker = new Speaker();
   const ends: string[] = [];
-  speaker.start(VOICE_RATE, () => ends.push("end"));
-  speaker.add(new ArrayBuffer(200));
-  speaker.add(new ArrayBuffer(200));
+  speaker.start(REPLY, VOICE_RATE, () => ends.push("end"));
+  speaker.add(REPLY, SOUND);
+  speaker.add(REPLY, SOUND);
   return { speaker, pieces: audio.pieces, ends };
 }
 
 test("the end is reported after the last sound, and only once", () => {
   const { speaker, pieces, ends } = startSpeaker();
   pieces[0].onended?.();
-  speaker.finish(); // one piece is still playing
+  speaker.finish(REPLY); // one piece is still playing
   assert.deepEqual(ends, []);
 
   pieces[1].onended?.();
@@ -104,14 +108,41 @@ test("a pause in the sound is not the end", () => {
   pieces[1].onended?.();
   assert.deepEqual(ends, []);
 
-  speaker.finish();
+  speaker.finish(REPLY);
   assert.deepEqual(ends, ["end"]);
 });
 
 test("a stopped answer has no end", () => {
   const { speaker, pieces, ends } = startSpeaker();
   speaker.stop();
-  speaker.finish();
+  speaker.finish(REPLY);
   pieces[1].onended?.();
   assert.deepEqual(ends, []);
+});
+
+test("late sound from an old answer is not played", () => {
+  const { speaker, pieces } = startSpeaker();
+  speaker.add(OLD_REPLY, SOUND);
+  assert.equal(pieces.length, 2);
+
+  speaker.add(REPLY, SOUND);
+  assert.equal(pieces.length, 3);
+});
+
+test("sound that arrives after a stop is not played", () => {
+  const { speaker, pieces } = startSpeaker();
+  speaker.stop();
+  speaker.add(REPLY, SOUND);
+  assert.equal(pieces.length, 2);
+});
+
+test("the end of an old answer does not end the new one", () => {
+  const { speaker, pieces, ends } = startSpeaker();
+  speaker.finish(OLD_REPLY);
+  pieces[0].onended?.();
+  pieces[1].onended?.();
+  assert.deepEqual(ends, []);
+
+  speaker.finish(REPLY);
+  assert.deepEqual(ends, ["end"]);
 });

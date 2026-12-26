@@ -44,7 +44,7 @@ export class Schedule {
 }
 
 export class Speaker {
-  isActive = false;
+  private replyId: number | null = null; // null while nothing is playing
 
   // The rate of the voice avoids small clicks between the pieces.
   private audio = new AudioContext({ sampleRate: VOICE_RATE });
@@ -61,18 +61,18 @@ export class Speaker {
     this.meter.input.connect(this.audio.destination);
   }
 
-  start(sampleRate: number, onEnd: () => void) {
+  start(replyId: number, sampleRate: number, onEnd: () => void) {
     this.stop();
     this.reader = new SampleReader();
     this.schedule = new Schedule();
     this.sampleRate = sampleRate;
     this.onEnd = onEnd;
     this.isComplete = false;
-    this.isActive = true;
+    this.replyId = replyId;
   }
 
-  add(sound: ArrayBuffer) {
-    if (!this.isActive) return;
+  add(replyId: number, sound: ArrayBuffer) {
+    if (replyId !== this.replyId) return;
     const decimals = this.reader.read(sound);
     if (decimals.length === 0) return;
 
@@ -90,8 +90,8 @@ export class Speaker {
     piece.start(this.schedule.add(this.audio.currentTime, clip.duration));
   }
 
-  finish() {
-    if (!this.isActive) return;
+  finish(replyId: number) {
+    if (replyId !== this.replyId) return;
     this.isComplete = true;
     if (this.schedule.gaps > 0) {
       console.warn("Gaps in the agent's voice:", this.schedule.gaps);
@@ -101,7 +101,7 @@ export class Speaker {
 
   private checkEnd() {
     if (!this.isComplete || this.playing.size > 0) return;
-    this.isActive = false;
+    this.replyId = null;
     this.onEnd();
   }
 
@@ -110,7 +110,7 @@ export class Speaker {
   }
 
   stop() {
-    this.isActive = false;
+    this.replyId = null;
     for (const piece of this.playing) {
       piece.onended = null; // it did not reach its end
       piece.stop();

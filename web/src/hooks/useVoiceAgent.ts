@@ -44,13 +44,14 @@ export function useVoiceAgent() {
       setTurns((turns) => addSentence(turns, message.text));
     }
     if (message.type === "audio_start") {
-      speaker.current?.start(message.sample_rate, () =>
-        finishPlayback(message.reply_id),
+      const replyId = message.reply_id;
+      speaker.current?.start(replyId, message.sample_rate, () =>
+        finishPlayback(replyId),
       );
       setTurns((turns) => addMarks(turns, message.marks));
     }
     if (message.type === "turn_done") {
-      speaker.current?.finish();
+      speaker.current?.finish(message.reply_id);
     }
     if (message.type === "turn_failed") {
       setTurnError(message.message);
@@ -67,9 +68,8 @@ export function useVoiceAgent() {
   }
 
   function playSound(data: ArrayBuffer) {
-    if (!speaker.current?.isActive) return; // the user stopped this answer
-    const { sound } = readSoundMessage(data);
-    speaker.current.add(sound);
+    const { replyId, sound } = readSoundMessage(data);
+    speaker.current?.add(replyId, sound);
   }
 
   function finishPlayback(replyId: number) {
