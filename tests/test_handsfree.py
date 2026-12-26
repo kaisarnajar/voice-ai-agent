@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from benchmarks.simulate import QUESTION_FILE, read_sound, split_into_frames
 from server.errors import ServiceError
 from server.main import app
+from server.session import EARLIER_FRAMES
 from server.state import State
 
 QUESTION = split_into_frames(read_sound(QUESTION_FILE))
@@ -27,6 +28,36 @@ async def test_a_question_works_without_the_button(session, browser, stand_in):
     # Deepgram gets the question itself, and the silence that ended it.
     assert set(stand_in.frames) <= set(QUESTION + SILENCE)
     assert len(stand_in.frames) > len(QUESTION) / 2
+
+
+@pytest.mark.asyncio
+async def test_the_sound_just_before_the_start_is_sent_too(session, browser, stand_in):
+    sound = SILENCE + QUESTION + SILENCE
+    for number, frame in enumerate(sound):
+        session.add_audio(frame)
+        if session.state is State.USER_SPEAKING:
+            break
+    for frame in sound[number + 1 :]:
+        session.add_audio(frame)
+    await browser.wait_for("turn_done")
+
+    first = number - EARLIER_FRAMES
+    assert stand_in.frames == sound[first : first + len(stand_in.frames)]
+
+
+@pytest.mark.asyncio
+async def test_the_agents_own_voice_is_not_kept(session, browser, stand_in):
+    talk(session)
+    await browser.wait_for("turn_done")
+    talk(session)  # its own voice, from the speakers
+    session.finish_playback()
+    stand_in.frames.clear()
+
+    session.press_button()
+    session.add_audio(b"new")
+    session.release_button()
+    await asyncio.sleep(0.01)
+    assert stand_in.frames == [b"new"]
 
 
 @pytest.mark.asyncio

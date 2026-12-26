@@ -1,9 +1,11 @@
 import asyncio
 import logging
+from collections import deque
 from dataclasses import dataclass
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from server.audio import FRAME_MS
 from server.errors import ServiceError
 from server.page import Page
 from server.pipeline import Conversation
@@ -11,6 +13,8 @@ from server.services import Services
 from server.speech import LiveSpeech
 from server.state import Action, Event, State, get_next
 from server.vad import SpeechDetector, SpeechStarted
+
+EARLIER_FRAMES = 300 // FRAME_MS  # the detector needs a moment to notice a voice
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -33,6 +37,7 @@ class Session:
         self.detector = SpeechDetector()
         self.state = State.LISTENING
         self.is_button_held = False
+        self.earlier_frames: deque[bytes] = deque(maxlen=EARLIER_FRAMES)
         self.speech: LiveSpeech | None = None
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks: set[asyncio.Task] = set()
@@ -44,6 +49,8 @@ class Session:
             self.detect_speech(frame)
         if self.speech:
             self.speech.add(frame)
+        elif self.state is State.LISTENING:
+            self.earlier_frames.append(frame)
 
     def detect_speech(self, frame: bytes) -> None:
         for found in self.detector.add(frame):
@@ -76,6 +83,9 @@ class Session:
     def start_turn(self) -> None:
         self.stop_turn()
         self.speech = LiveSpeech()
+        for frame in self.earlier_frames:
+            self.speech.add(frame)
+        self.earlier_frames.clear()
         task = asyncio.create_task(self.run_turn(self.speech))
         self.turn_tasks.add(task)
         task.add_done_callback(self.turn_tasks.discard)
