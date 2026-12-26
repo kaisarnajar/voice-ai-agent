@@ -10,6 +10,7 @@ class State(Enum):
 class Event(Enum):
     SPEECH_STARTED = auto()
     SPEECH_ENDED = auto()
+    NOTHING_SAID = auto()
     HEARING_LOST = auto()
     PLAYBACK_DONE = auto()
     TURN_FAILED = auto()
@@ -24,6 +25,7 @@ class Action(Enum):
 RULES = {
     (State.LISTENING, Event.SPEECH_STARTED): (State.USER_SPEAKING, Action.FOLLOW_USER),
     (State.USER_SPEAKING, Event.SPEECH_ENDED): (State.AGENT_TURN, Action.START_TURN),
+    (State.USER_SPEAKING, Event.NOTHING_SAID): (State.LISTENING, Action.LISTEN_AGAIN),
     (State.USER_SPEAKING, Event.HEARING_LOST): (State.LISTENING, Action.LISTEN_AGAIN),
     (State.AGENT_TURN, Event.PLAYBACK_DONE): (State.LISTENING, Action.LISTEN_AGAIN),
     (State.AGENT_TURN, Event.TURN_FAILED): (State.LISTENING, Action.LISTEN_AGAIN),

@@ -51,7 +51,13 @@ class Session:
         if self.state is State.USER_SPEAKING:
             await self.page.show_live_text(event.text)
         if event.change is TurnChange.ENDED:
-            await self.handle(Event.SPEECH_ENDED, question=event.text)
+            await self.finish_speech(event.text)
+
+    async def finish_speech(self, question: str) -> None:
+        if question:
+            await self.handle(Event.SPEECH_ENDED, question)
+        else:
+            await self.handle(Event.NOTHING_SAID)
 
     async def show_hearing_problem(self, message: str) -> None:
         await self.page.show_problem(f"{message} Press Stop, and then Start.")

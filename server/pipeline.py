@@ -9,7 +9,6 @@ from server.services import Services
 from server.trace import TRACE_FILE, Trace
 from server.tts import SpeechStream
 
-NOTHING_HEARD = "We did not hear anything. Please try again."
 APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
 NO_MORE_SENTENCES = None
 
@@ -50,9 +49,6 @@ class Turn:
         self.answer: list[str] = []
 
     async def run(self, question: str, earlier_messages: list[dict]) -> list[dict]:
-        if not question:
-            raise ServiceError(NOTHING_HEARD)
-
         await self.page.show_question(question)
         user_message = {"role": "user", "content": question}
 

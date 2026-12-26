@@ -130,14 +130,6 @@ async def test_a_stopped_turn_closes_everything(
 
 
 @pytest.mark.asyncio
-async def test_silence_does_not_reach_the_language_model(ask, stand_in):
-    stand_in.question = ""
-    with pytest.raises(ServiceError, match="did not hear anything"):
-        await ask()
-    assert stand_in.requests == []
-
-
-@pytest.mark.asyncio
 async def test_no_sound_from_deepgram_is_explained(ask, stand_in):
     stand_in.is_silent = True
     with pytest.raises(ServiceError, match="sent no sound"):

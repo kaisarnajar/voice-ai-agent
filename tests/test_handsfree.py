@@ -63,6 +63,21 @@ async def test_silence_starts_nothing(listening_session, browser):
 
 
 @pytest.mark.asyncio
+async def test_an_empty_turn_goes_back_to_listening(
+    listening_session, browser, stand_in
+):
+    stand_in.question = ""
+    talk(listening_session)
+    await asyncio.sleep(0.01)
+    assert get_states(browser) == ["user_speaking", "listening"]
+    assert stand_in.requests == []
+
+    stand_in.question = "Hello?"
+    talk(listening_session)
+    await browser.wait_for("turn_done")
+
+
+@pytest.mark.asyncio
 async def test_the_agent_does_not_answer_its_own_voice(
     listening_session, browser, stand_in
 ):
