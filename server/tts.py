@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 
 from server.audio import TTS_RATE
@@ -37,7 +37,7 @@ class DeepgramTextToSpeech:
         self.deepgram = deepgram
 
     @asynccontextmanager
-    async def open_stream(self) -> AsyncIterator[SpeechStream]:
+    async def open_stream(self) -> AsyncGenerator[SpeechStream]:
         params = {
             "model": self.model,
             "encoding": "linear16",  # Deepgram's name for 16-bit PCM

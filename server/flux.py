@@ -1,5 +1,5 @@
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import Enum
@@ -59,7 +59,7 @@ class FluxSpeechToText:
         self.deepgram = deepgram
 
     @asynccontextmanager
-    async def open_stream(self) -> AsyncIterator[FluxStream]:
+    async def open_stream(self) -> AsyncGenerator[FluxStream]:
         params = {
             "model": self.model,
             "encoding": "linear16",  # Deepgram's name for 16-bit PCM

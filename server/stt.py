@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -47,7 +47,7 @@ class DeepgramSpeechToText:
         self.deepgram = deepgram
 
     @asynccontextmanager
-    async def open_stream(self) -> AsyncIterator[TranscriptStream]:
+    async def open_stream(self) -> AsyncGenerator[TranscriptStream]:
         params = {
             "model": self.model,
             "encoding": "linear16",  # Deepgram's name for 16-bit PCM

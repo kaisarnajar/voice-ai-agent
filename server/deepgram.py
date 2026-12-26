@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from urllib.parse import urlencode
 
@@ -70,7 +70,7 @@ class DeepgramClient:
     @asynccontextmanager
     async def open_socket(
         self, path: str, params: dict
-    ) -> AsyncIterator[DeepgramSocket]:
+    ) -> AsyncGenerator[DeepgramSocket]:
         ws = await self.connect(path, params)
         try:
             yield DeepgramSocket(ws)
