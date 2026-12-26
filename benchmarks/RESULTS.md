@@ -13,6 +13,7 @@ We ask the same question after every phase: `question.wav` ("Tell me four senten
 | 2. Streaming output: the voice starts after the first sentence | 2,479 ms | 3,111 ms |
 | 3. Streaming transcription: the server listens while the user talks | 1,448 ms | 1,563 ms |
 | 4. No button: the server waits for silence | 1,964 ms | 2,034 ms |
+| 5. Turn detection: Deepgram Flux decides when the user has finished | 2,161 ms | 2,902 ms |
 
 We measured phases 1 and 2 side by side and in turns, so a slow moment on the internet affected both. The answers were about equally long (47 and 49 words, p50).
 
@@ -89,3 +90,36 @@ All 10 delays, in order: 2034, 1921, 2031, 1940, 1915, 1980, 1922, 2022, 1948, 2
 - The agent answered only the first half, for example: "I'm sorry your order is late. Can you tell me your order number, so I can look into what's happening?"
 
 Waiting longer for silence would help, but then every answer would be slower. The next phase uses Deepgram Flux, which also looks at the words to decide if the user has finished.
+
+## Phase 5: turn detection
+
+Measured with commit `7498fce`, Flux 1.5 and our default threshold of 0.7. The threshold says how sure Flux must be that the user has finished.
+
+| Step | p50 | p95 |
+| --- | --- | --- |
+| Noticing the end | 1,217 ms | 1,284 ms |
+| First words | 607 ms | 1,504 ms |
+| First sentence | 144 ms | 405 ms |
+| Voice, until the first piece of sound | 300 ms | 364 ms |
+
+- The wait is about 0.2 seconds longer than in phase 4. There, silence and speech to text took about 979 ms together. Flux needs about 1,217 ms for both.
+- Noticing the end is now more than half of the wait. Phase 7 will use this time to prepare the answer.
+- The slowest run had a slow start from Claude (1,504 ms), not from Flux.
+
+All 10 delays, in order: 2443, 2061, 2077, 2185, 2902, 2139, 2082, 2183, 2082, 2252 ms.
+
+### The pause problem again
+
+Both recordings have a pause of one second in the middle. We asked each one 3 times with each threshold, and the 3 results were always the same. At the same time, we asked the moon question 10 times with a threshold of 0.8.
+
+| | Phase 4 | Flux, 0.7 | Flux, 0.8 |
+| --- | --- | --- | --- |
+| `pause.wav`: "My order is late. ... Can you check it?" | cut in two | cut in two | one question |
+| `pause_unfinished.wav`: "I want to know if ... my order is late." | not measured | one question | one question |
+| Moon question, p50 | 1,964 ms | 2,161 ms | 2,812 ms |
+| Moon question, p95 | 2,034 ms | 2,902 ms | 3,377 ms |
+
+- Flux waits when the words clearly sound unfinished. Phase 4 would have cut that pause too, because it was longer than 0.7 seconds.
+- "My order is late." is already a full sentence. At 0.7, Flux takes it for the end.
+- At 0.8 both pauses work, but every answer comes about 0.65 seconds later. So we keep 0.7 for now.
+- These are computer voices. Real voices may give other results.
