@@ -67,13 +67,35 @@ test("a late piece is counted, and the voice continues after it", () => {
 
 class StandInAudio {
   pieces: { onended: (() => void) | null }[] = [];
+  starts: number[] = [];
   currentTime = 0;
-  createAnalyser = () => ({ fftSize: 2048, connect() {} });
+  state = "running";
+  resumes = 0;
+  createAnalyser = () => ({
+    fftSize: 2048,
+    connect() {},
+    getFloatTimeDomainData: (samples: Float32Array) => samples.fill(0.1),
+  });
   createBuffer = () => ({ duration: 0.1, copyToChannel() {} });
   createBufferSource() {
-    const piece = { onended: null, connect() {}, start() {}, stop() {} };
+    const start = (time: number) => this.starts.push(time);
+    const piece = { onended: null, connect() {}, start, stop() {} };
     this.pieces.push(piece);
     return piece;
+  }
+  suspend() {
+    this.state = "suspended";
+  }
+  resume() {
+    this.resumes += 1;
+    this.state = "running";
+  }
+  close() {
+    assert.equal(this.resumes, 0, "a browser reports an error for this");
+    this.state = "closed";
+  }
+  wait(seconds: number) {
+    if (this.state === "running") this.currentTime += seconds;
   }
 }
 
@@ -89,7 +111,7 @@ function startSpeaker() {
   speaker.start(REPLY, VOICE_RATE, () => ends.push("end"));
   speaker.add(REPLY, SOUND);
   speaker.add(REPLY, SOUND);
-  return { speaker, pieces: audio.pieces, ends };
+  return { speaker, audio, pieces: audio.pieces, ends };
 }
 
 test("the end is reported after the last sound, and only once", () => {
@@ -145,4 +167,62 @@ test("the end of an old answer does not end the new one", () => {
 
   speaker.finish(REPLY);
   assert.deepEqual(ends, ["end"]);
+});
+
+test("sound that arrives during a pause plays right after the rest", () => {
+  const { speaker, audio } = startSpeaker();
+  audio.wait(0.15);
+  speaker.pause();
+  audio.wait(5);
+  speaker.add(REPLY, SOUND);
+  speaker.resume();
+  audio.wait(0.05);
+  speaker.add(REPLY, SOUND);
+
+  const starts = audio.starts.map((start) => start.toFixed(1));
+  assert.deepEqual(starts, ["0.1", "0.2", "0.3", "0.4"]);
+});
+
+test("an answer that is complete during a pause ends only after its sound", () => {
+  const { speaker, pieces, ends } = startSpeaker();
+  speaker.pause();
+  speaker.finish(REPLY);
+  assert.deepEqual(ends, []);
+
+  speaker.resume();
+  pieces[0].onended?.();
+  pieces[1].onended?.();
+  assert.deepEqual(ends, ["end"]);
+});
+
+test("a stop ends the pause", () => {
+  const { speaker, audio } = startSpeaker();
+  speaker.pause();
+  assert.equal(audio.state, "suspended");
+
+  speaker.stop();
+  assert.equal(audio.state, "running");
+});
+
+test("a new answer ends the pause", () => {
+  const { speaker, audio } = startSpeaker();
+  speaker.pause();
+  speaker.start(REPLY + 1, VOICE_RATE, () => {});
+  assert.equal(audio.state, "running");
+});
+
+test("a paused voice is silent on the screen", () => {
+  const { speaker } = startSpeaker();
+  assert.ok(speaker.readLoudness() > 0);
+
+  speaker.pause();
+  assert.equal(speaker.readLoudness(), 0);
+});
+
+test("the player can close during a pause", () => {
+  const { speaker, audio } = startSpeaker();
+  speaker.pause();
+  audio.resumes = 0;
+  speaker.close();
+  assert.equal(audio.state, "closed");
 });

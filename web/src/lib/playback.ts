@@ -105,21 +105,36 @@ export class Speaker {
     this.onEnd();
   }
 
+  // Stopping the clock keeps every piece at its place.
+  pause() {
+    this.audio.suspend();
+  }
+
+  resume() {
+    this.audio.resume();
+  }
+
   readLoudness() {
+    if (this.audio.state === "suspended") return 0; // the meter keeps its last value
     return this.meter.read();
   }
 
   stop() {
+    this.dropSound();
+    this.resume(); // the next answer must not start paused
+  }
+
+  close() {
+    this.dropSound();
+    this.audio.close();
+  }
+
+  private dropSound() {
     this.replyId = null;
     for (const piece of this.playing) {
       piece.onended = null; // it did not reach its end
       piece.stop();
     }
     this.playing.clear();
-  }
-
-  close() {
-    this.stop();
-    this.audio.close();
   }
 }
