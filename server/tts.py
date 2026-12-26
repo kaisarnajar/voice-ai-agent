@@ -1,16 +1,18 @@
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 
-from server.audio import TTS_RATE
+from server.audio import BYTES_PER_SAMPLE, TTS_RATE
 from server.deepgram import CONNECTION_LOST, DeepgramClient, DeepgramSocket
 from server.errors import ServiceError
+
+BYTES_PER_SECOND = TTS_RATE * BYTES_PER_SAMPLE
 
 
 class SpeechStream:
     def __init__(self, socket: DeepgramSocket):
         self.socket = socket
         self.sentences_sent = 0
-        self.sentences_spoken = 0
+        self.sentence_ends: list[float] = []  # in seconds of sound
 
     async def speak(self, sentence: str) -> None:
         self.sentences_sent += 1
@@ -21,13 +23,15 @@ class SpeechStream:
         await self.socket.send({"type": "Close"})
 
     async def listen(self) -> AsyncIterator[bytes]:
+        sound_bytes = 0
         async for data in self.socket.listen():
             if isinstance(data, bytes):
+                sound_bytes += len(data)
                 yield data
             elif data["type"] == "Flushed":  # one sentence is complete
-                self.sentences_spoken += 1
+                self.sentence_ends.append(sound_bytes / BYTES_PER_SECOND)
 
-        if self.sentences_spoken < self.sentences_sent:
+        if len(self.sentence_ends) < self.sentences_sent:
             raise ServiceError(CONNECTION_LOST)
 
 
