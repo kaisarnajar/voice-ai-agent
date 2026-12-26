@@ -97,5 +97,8 @@ async def handle_text_message(ws: WebSocket, session: Session, text: str) -> Non
     if message["type"] == "playback_done":
         await session.finish_playback(message["reply_id"])
 
+    if message["type"] == "playback_stopped":
+        session.receive_heard_seconds(message["reply_id"], message["heard_seconds"])
+
     if message["type"] == "stop":
         await session.stop(message["heard_seconds"])

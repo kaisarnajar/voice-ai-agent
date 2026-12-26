@@ -2,9 +2,13 @@ import asyncio
 
 import pytest
 import pytest_asyncio
+from fastapi.testclient import TestClient
 from voice import QUESTION
 
 from server.history import INTERRUPTED
+from server.main import app
+from server.playback_clock import PlaybackClock
+from server.session import Session
 from server.state import State
 
 USER = {"role": "user", "content": "Hello?"}
@@ -109,3 +113,119 @@ async def test_the_next_question_sees_only_the_heard_part(
     await session.stop(heard_seconds=0.4)
     await ask_out_loud(wait_for="turn_done")
     assert stand_in.requests[1] == [USER, agent(f"Answer… {INTERRUPTED}"), USER]
+
+
+@pytest.fixture
+def interruption(session):
+    tasks = []
+
+    def begin():
+        tasks.append(asyncio.create_task(session.interrupt()))
+        return tasks[-1]
+
+    return begin
+
+
+@pytest.mark.asyncio
+async def test_the_browser_says_how_much_was_heard(
+    ask_out_loud, session, browser, interruption
+):
+    await ask_out_loud(wait_for="turn_done")
+    task = interruption()
+    question = await browser.wait_for("stop_playback")
+    assert question == {"type": "stop_playback", "reply_id": 1}
+
+    session.receive_heard_seconds(1, 0.4)
+    session.receive_heard_seconds(1, 0.9)  # the second one is ignored
+    await task
+    heard = [USER, agent(f"Answer… {INTERRUPTED}")]
+    assert session.conversation.messages == heard
+
+    session.receive_heard_seconds(1, 0.9)  # and a late one too
+    assert session.conversation.messages == heard
+
+
+@pytest.mark.asyncio
+async def test_a_silent_browser_does_not_block_us(
+    ask_out_loud, session, interruption, monkeypatch
+):
+    monkeypatch.setattr("server.session.LONGEST_WAIT_FOR_BROWSER", 0.02)
+    await ask_out_loud(wait_for="turn_done")
+    monkeypatch.setattr(session.page.playback_clock, "read", lambda: 0.4)
+
+    await asyncio.wait_for(interruption(), timeout=1)
+    remembered = [USER, agent(f"Answer… {INTERRUPTED}")]
+    assert session.conversation.messages == remembered
+
+
+@pytest.mark.asyncio
+async def test_a_report_about_an_old_reply_does_not_count(
+    ask_out_loud, session, browser, interruption
+):
+    await ask_out_loud(wait_for="turn_done")
+    task = interruption()
+    await browser.wait_for("stop_playback")
+    session.receive_heard_seconds(0, 0.9)
+    session.receive_heard_seconds(1, 0.4)
+    await task
+    remembered = [USER, agent(f"Answer… {INTERRUPTED}")]
+    assert session.conversation.messages == remembered
+
+
+@pytest.mark.asyncio
+async def test_before_the_first_sound_there_is_nothing_to_ask(
+    ask_out_loud, session, browser, stand_in, interruption
+):
+    stand_in.is_silent = True
+    await ask_out_loud(wait_for="question")
+    await interruption()
+    assert session.conversation.messages == [USER, agent(INTERRUPTED)]
+    assert "stop_playback" not in [message["type"] for message in browser.messages]
+
+
+def test_the_estimate_leaves_out_the_pauses():
+    now = 100.0
+    clock = PlaybackClock(lambda: now)
+    assert clock.read() == 0
+
+    clock.start()
+    now += 2
+    assert clock.read() == 2
+    clock.pause()
+    now += 10
+    assert clock.read() == 2
+    clock.resume()
+    now += 1
+    clock.resume()  # it is running already
+    assert clock.read() == 3
+
+    clock.start()  # the next reply
+    assert clock.read() == 0
+
+
+def test_a_real_connection_waits_for_the_report(monkeypatch):
+    sessions = []
+    normal_start = Session.start
+
+    def start(session):
+        sessions.append(session)
+        normal_start(session)
+
+    monkeypatch.setattr(Session, "start", start)
+    with TestClient(app).websocket_connect("/ws") as ws:
+        ws.send_json({"type": "start"})
+        for frame in QUESTION:
+            ws.send_bytes(frame)
+        read_until(ws, "turn_done")
+
+        waiting = ws.portal.start_task_soon(sessions[0].interrupt)
+        read_until(ws, "stop_playback")
+        ws.send_json({"type": "playback_stopped", "reply_id": 1, "heard_seconds": 0.4})
+        waiting.result(timeout=1)
+    remembered = [USER, agent(f"Answer… {INTERRUPTED}")]
+    assert sessions[0].conversation.messages == remembered
+
+
+def read_until(ws, message_type):
+    while f'"type":"{message_type}"' not in ws.receive().get("text", ""):
+        pass

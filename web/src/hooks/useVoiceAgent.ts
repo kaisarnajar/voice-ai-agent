@@ -56,6 +56,13 @@ export function useVoiceAgent() {
     if (message.type === "resume") {
       speaker.current?.resume();
     }
+    if (message.type === "stop_playback") {
+      connection.sendMessage({
+        type: "playback_stopped",
+        reply_id: message.reply_id,
+        heard_seconds: speaker.current?.stop() ?? 0,
+      });
+    }
     if (message.type === "turn_done") {
       speaker.current?.finish(message.reply_id);
     }

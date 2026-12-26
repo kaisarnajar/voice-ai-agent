@@ -1,6 +1,7 @@
 from fastapi import WebSocket, WebSocketDisconnect
 
 from server.audio import TTS_RATE
+from server.playback_clock import PlaybackClock
 
 REPLY_ID_BYTES = 4  # in front of each piece of sound
 
@@ -9,6 +10,7 @@ class Page:
     def __init__(self, ws: WebSocket):
         self.ws = ws
         self.is_agent_speaking = False
+        self.playback_clock = PlaybackClock()
 
     async def send_if_open(self, message: dict) -> None:
         try:
@@ -30,6 +32,7 @@ class Page:
         await self.ws.send_json({"type": "sentence", "text": text})
 
     async def start_sound(self, reply_id: int, marks: dict[str, int]) -> None:
+        self.playback_clock.start()
         await self.show_state("speaking")
         await self.ws.send_json(
             {
@@ -45,10 +48,15 @@ class Page:
         await self.ws.send_bytes(header + piece)
 
     async def pause(self) -> None:
+        self.playback_clock.pause()
         await self.send_if_open({"type": "pause"})
 
     async def resume(self) -> None:
+        self.playback_clock.resume()
         await self.send_if_open({"type": "resume"})
+
+    async def stop_playback(self, reply_id: int) -> None:
+        await self.send_if_open({"type": "stop_playback", "reply_id": reply_id})
 
     async def finish(self, reply_id: int, marks: dict[str, int]) -> None:
         await self.ws.send_json(

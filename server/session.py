@@ -16,6 +16,7 @@ from server.state import Action, Event, State, get_next
 from server.vad import SilenceStopwatch, SpeechChange, SpeechWatcher
 
 LONGEST_PAUSE_WITHOUT_NEW_WORDS_MS = 3000
+LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -48,6 +49,7 @@ class Session:
         self.last_words: list[str] = []
         self.state = State.LISTENING
         self.reply_id = 0  # the newest reply
+        self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks: set[asyncio.Task] = set()
 
@@ -154,6 +156,30 @@ class Session:
         for task in self.turn_tasks:
             if not task.cancelling():  # it may be closing its connections already
                 task.cancel()
+
+    async def interrupt(self) -> None:
+        self.stop_turn()
+        heard_seconds = 0.0
+        if self.page.is_agent_speaking:
+            heard_seconds = await self.ask_heard_seconds()
+        self.conversation.interrupt(self.reply_id, heard_seconds)
+
+    async def ask_heard_seconds(self) -> float:
+        estimate = self.page.playback_clock.read()
+        self.heard_seconds = asyncio.Future()
+        await self.page.stop_playback(self.reply_id)
+        try:
+            return await asyncio.wait_for(self.heard_seconds, LONGEST_WAIT_FOR_BROWSER)
+        except TimeoutError:
+            logger.warning("The browser did not say how much was heard")
+            return estimate
+        finally:
+            self.heard_seconds = None
+
+    def receive_heard_seconds(self, reply_id: int, heard_seconds: float) -> None:
+        is_expected = self.heard_seconds and not self.heard_seconds.done()
+        if is_expected and reply_id == self.reply_id:
+            self.heard_seconds.set_result(heard_seconds)
 
     async def close(self) -> None:
         self.listener.stop()

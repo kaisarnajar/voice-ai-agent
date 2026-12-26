@@ -7,6 +7,8 @@ client = TestClient(app)
 
 NO_REPLY_ID = "playback_done needs a whole number in 'reply_id'"
 NO_HEARD_SECONDS = "stop needs a number in 'heard_seconds'"
+STOPPED_NO_REPLY_ID = "playback_stopped needs a whole number in 'reply_id'"
+STOPPED_NO_HEARD_SECONDS = "playback_stopped needs a number in 'heard_seconds'"
 
 
 @pytest.mark.parametrize(
@@ -22,6 +24,8 @@ NO_HEARD_SECONDS = "stop needs a number in 'heard_seconds'"
         ('{"type": "ping", "t": "now"}', "ping needs a number in 't'"),
         ('{"type": "stop"}', NO_HEARD_SECONDS),
         ('{"type": "stop", "heard_seconds": "1"}', NO_HEARD_SECONDS),
+        ('{"type": "playback_stopped", "heard_seconds": 1}', STOPPED_NO_REPLY_ID),
+        ('{"type": "playback_stopped", "reply_id": 1}', STOPPED_NO_HEARD_SECONDS),
         ('{"type": "playback_done"}', NO_REPLY_ID),
         ('{"type": "playback_done", "reply_id": "1"}', NO_REPLY_ID),
         ('{"type": "playback_done", "reply_id": true}', NO_REPLY_ID),
