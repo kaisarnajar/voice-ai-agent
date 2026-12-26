@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 import websockets
@@ -12,3 +13,9 @@ async def connect_to(pretend_deepgram, monkeypatch, **options):
         url = f"ws://localhost:{port}"
         monkeypatch.setattr("server.deepgram.DEEPGRAM_SOCKET_URL", url)
         yield DeepgramClient("test-key")
+
+
+async def wait_until(is_true):
+    async with asyncio.timeout(1):
+        while not is_true():
+            await asyncio.sleep(0.005)

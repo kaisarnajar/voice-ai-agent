@@ -15,11 +15,14 @@ class Listener:
         self,
         flux: FluxSpeechToText,
         on_event: Callable[[FluxEvent], Awaitable[None]],
+        on_break: Callable[[], Awaitable[None]],
         on_problem: Callable[[str], Awaitable[None]],
     ):
         self.flux = flux
         self.on_event = on_event
+        self.on_break = on_break
         self.on_problem = on_problem
+        self.has_worked = False
         self.is_in_turn = False
         # Frames wait here until the connection to Flux is open.
         self.frames: asyncio.Queue[bytes | None] = asyncio.Queue()
@@ -55,6 +58,28 @@ class Listener:
 
     async def run(self, frames: asyncio.Queue[bytes | None]) -> None:
         try:
+            await self.keep_listening(frames)
+        except Exception:  # a mistake in our own code, so the user gets no details
+            logger.exception("Flux stopped")
+            await self.on_break()
+            await self.on_problem(OUR_MISTAKE)
+
+    async def keep_listening(self, frames: asyncio.Queue[bytes | None]) -> None:
+        while True:
+            self.has_worked = False
+            error = await self.listen_until_break(frames)
+            self.is_in_turn = False  # the new connection does not know this turn
+            await self.on_break()
+            if not self.has_worked:
+                logger.warning("Flux stopped: %s", error)
+                await self.on_problem(str(error))
+                return
+            logger.warning("Flux stopped, so we connect again: %s", error)
+
+    async def listen_until_break(
+        self, frames: asyncio.Queue[bytes | None]
+    ) -> ServiceError:
+        try:
             async with (
                 self.flux.open_stream() as stream,
                 asyncio.TaskGroup() as tasks,
@@ -62,14 +87,10 @@ class Listener:
                 tasks.create_task(self.send_frames(frames, stream))
                 await self.read_events(stream)
         except Exception as group:
-            self.is_in_turn = False
             error = find_first_error(group)
             if isinstance(error, ServiceError):
-                logger.warning("Flux stopped: %s", error)
-                await self.on_problem(str(error))
-            else:
-                logger.exception("Flux stopped")
-                await self.on_problem(OUR_MISTAKE)
+                return error
+            raise
 
     async def send_frames(
         self, frames: asyncio.Queue[bytes | None], stream: FluxStream
@@ -83,6 +104,7 @@ class Listener:
 
     async def read_events(self, stream: FluxStream) -> None:
         async for event in stream.listen():
+            self.has_worked = True
             if event.change is TurnChange.STARTED:
                 self.is_in_turn = True
             if event.change is TurnChange.ENDED:

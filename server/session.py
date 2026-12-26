@@ -32,7 +32,10 @@ class Session:
         self.conversation = Conversation(services)
         self.received = ReceivedAudio()
         self.listener = Listener(
-            services.speech_to_text, self.follow_speech, self.show_hearing_problem
+            services.speech_to_text,
+            on_event=self.follow_speech,
+            on_break=self.drop_question,
+            on_problem=self.show_hearing_problem,
         )
         self.stopwatch = SilenceStopwatch()
         self.state = State.LISTENING
@@ -64,9 +67,11 @@ class Session:
         else:
             await self.handle(Event.NOTHING_SAID)
 
+    async def drop_question(self) -> None:
+        await self.handle(Event.HEARING_LOST)
+
     async def show_hearing_problem(self, message: str) -> None:
         await self.page.show_problem(f"{message} Press Stop, and then Start.")
-        await self.handle(Event.HEARING_LOST)
 
     async def finish_playback(self) -> None:
         await self.handle(Event.PLAYBACK_DONE)

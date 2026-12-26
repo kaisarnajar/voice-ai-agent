@@ -1,14 +1,10 @@
-import asyncio
-import json
-
 import pytest
-from local_deepgram import connect_to
+from local_deepgram import connect_to, wait_until
 
 from server.flux import FluxSpeechToText
 from server.state import State
 
 FRAME = bytes(640)  # 20 ms
-STARTED = {"type": "TurnInfo", "event": "StartOfTurn", "transcript": "My order"}
 
 
 class PretendFlux:
@@ -22,12 +18,6 @@ class PretendFlux:
         async for chunk in ws:
             sizes.append(len(chunk))
         self.closed += 1
-
-
-async def wait_until(is_true):
-    async with asyncio.timeout(1):
-        while not is_true():
-            await asyncio.sleep(0.005)
 
 
 def add_frames(session, count):
@@ -64,22 +54,4 @@ async def test_stop_closes_it_and_start_opens_a_new_one(session, monkeypatch):
         session.start()
         add_frames(session, 8)
         await wait_until(lambda: flux.connections == [[], [2560, 2560]])
-        await session.close()
-
-
-@pytest.mark.asyncio
-async def test_a_lost_connection_is_explained(session, browser, monkeypatch):
-    async def leave_while_the_user_talks(ws):
-        await ws.send(json.dumps(STARTED))
-
-    async with connect_to(leave_while_the_user_talks, monkeypatch) as deepgram:
-        session.listener.flux = FluxSpeechToText("test-model", 0.7, deepgram)
-        session.start()
-        problem = await browser.wait_for("turn_failed")
-        assert problem["message"] == (
-            "We lost the connection to Deepgram. Press Stop, and then Start."
-        )
-        await wait_until(lambda: session.state is State.LISTENING)
-        add_frames(session, 4)
-        assert session.listener.frames.empty()
         await session.close()
