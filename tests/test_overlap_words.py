@@ -1,6 +1,6 @@
 import pytest
 
-from server.overlap import find_real_words
+from server.overlap import Overlap, classify_overlap, find_real_words
 
 
 @pytest.mark.parametrize(
@@ -44,3 +44,33 @@ def test_real_words_are_found(text, real_words):
 
 def test_a_word_that_contains_a_listening_sound_is_real():
     assert find_real_words("Rightly so, Yesterday") == ["rightly", "so", "yesterday"]
+
+
+@pytest.mark.parametrize(
+    ("text", "while_speaking", "when_finished"),
+    [
+        ("", Overlap.IGNORE, Overlap.IGNORE),
+        (" … ", Overlap.IGNORE, Overlap.IGNORE),
+        ("Okay.", Overlap.LISTENING_SOUND, Overlap.LISTENING_SOUND),
+        ("Oh, I see.", Overlap.LISTENING_SOUND, Overlap.LISTENING_SOUND),
+        ("Stop.", Overlap.UNDECIDED, Overlap.INTERRUPT),
+        ("Yeah, stop.", Overlap.UNDECIDED, Overlap.INTERRUPT),
+        ("What about", Overlap.INTERRUPT, Overlap.INTERRUPT),
+        ("Okay. What about Mars?", Overlap.INTERRUPT, Overlap.INTERRUPT),
+    ],
+)
+def test_speech_over_the_agent_is_classified(text, while_speaking, when_finished):
+    assert classify_overlap(text, is_final=False) == while_speaking
+    assert classify_overlap(text, is_final=True) == when_finished
+
+
+def test_the_decision_follows_a_growing_sentence():
+    texts = ["", "Okay", "Okay what", "Okay what about", "Okay what about Mars"]
+    decisions = [classify_overlap(text, is_final=False) for text in texts]
+    assert decisions == [
+        Overlap.IGNORE,
+        Overlap.LISTENING_SOUND,
+        Overlap.UNDECIDED,
+        Overlap.INTERRUPT,
+        Overlap.INTERRUPT,
+    ]

@@ -1,5 +1,6 @@
 import re
 import string
+from enum import Enum, auto
 
 LISTENING_SOUNDS = {
     "ah", "aha", "alright", "cool", "great", "hm", "hmm", "huh", "mhm", "mm", "mmm",
@@ -12,11 +13,35 @@ WORD_BREAKS = r"[\s\-–—…]+"
 PUNCTUATION = string.punctuation + "“”‘’¿¡।"
 
 
+class Overlap(Enum):
+    IGNORE = auto()
+    LISTENING_SOUND = auto()
+    UNDECIDED = auto()
+    INTERRUPT = auto()
+
+
+def classify_overlap(text: str, is_final: bool) -> Overlap:
+    if not split_into_words(text):
+        return Overlap.IGNORE
+
+    real_words = find_real_words(text)
+    if not real_words:
+        return Overlap.LISTENING_SOUND
+    if len(real_words) == 1 and not is_final:
+        return Overlap.UNDECIDED  # the first word often changes a moment later
+    return Overlap.INTERRUPT
+
+
 def find_real_words(text: str) -> list[str]:
-    text = re.sub(LISTENING_PHRASES, "", text.lower())
-    real_words = []
+    text_without_phrases = re.sub(LISTENING_PHRASES, "", text.lower())
+    words = split_into_words(text_without_phrases)
+    return [word for word in words if word not in LISTENING_SOUNDS]
+
+
+def split_into_words(text: str) -> list[str]:
+    words = []
     for piece in re.split(WORD_BREAKS, text):
         word = piece.strip(PUNCTUATION)
-        if word and word not in LISTENING_SOUNDS:
-            real_words.append(word)
-    return real_words
+        if word:
+            words.append(word)
+    return words
