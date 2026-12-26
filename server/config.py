@@ -11,6 +11,7 @@ class Settings:
     deepgram_api_key: str = field(repr=False)
     anthropic_api_key: str = field(repr=False)
     stt_model: str
+    flux_model: str
     llm_model: str
     tts_model: str
     end_of_turn_threshold: float
@@ -32,6 +33,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         deepgram_api_key=env.get("DEEPGRAM_API_KEY") or "",
         anthropic_api_key=env.get("ANTHROPIC_API_KEY") or "",
         stt_model=env.get("STT_MODEL") or "nova-3",
+        flux_model=env.get("FLUX_MODEL") or "flux-general-en-v1.5",
         llm_model=env.get("LLM_MODEL") or "claude-haiku-5-5",
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),

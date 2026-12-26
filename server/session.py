@@ -7,6 +7,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 from server.audio import FRAME_MS
 from server.errors import ServiceError
+from server.listener import Listener
 from server.page import Page
 from server.pipeline import Conversation
 from server.services import Services
@@ -33,6 +34,7 @@ class Session:
     def __init__(self, ws: WebSocket, services: Services):
         self.page = Page(ws)
         self.conversation = Conversation(services)
+        self.listener = Listener(services.flux)
         self.received = ReceivedAudio()
         self.detector = SpeechDetector()
         self.state = State.LISTENING
@@ -41,8 +43,12 @@ class Session:
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks: set[asyncio.Task] = set()
 
+    def start(self) -> None:
+        self.listener.start()
+
     async def add_audio(self, frame: bytes) -> None:
         self.received.add(frame)
+        self.listener.add(frame)
         # During the agent's turn, the microphone may hear the agent's own voice.
         if self.state is not State.AGENT_TURN:
             await self.detect_speech(frame)
@@ -56,6 +62,7 @@ class Session:
             if isinstance(found, SpeechStarted):
                 await self.handle(Event.SPEECH_STARTED)
             else:
+                self.listener.log("Silence timer: ENDED")
                 await self.handle(Event.SPEECH_ENDED, found.silence_ms)
 
     async def finish_playback(self) -> None:
@@ -78,6 +85,7 @@ class Session:
         await self.page.show_state("listening")
 
     async def stop(self) -> None:
+        self.listener.stop()
         self.stop_turn()
         self.speech = None
         self.state = State.LISTENING
@@ -103,6 +111,7 @@ class Session:
 
     async def close(self) -> None:
         self.stop_turn()
+        await self.listener.close()
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
 

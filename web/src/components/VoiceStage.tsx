@@ -12,7 +12,11 @@ export function VoiceStage({ voice }: { voice: Voice }) {
   const { status, errorMessage, speed, roundTrip, sendFrame } =
     voice.connection;
   const isConnected = status === "connected";
-  const microphone = useMicrophone(isConnected, sendFrame, voice.stop);
+  const microphone = useMicrophone(isConnected, {
+    onStart: voice.startListening,
+    onFrame: sendFrame,
+    onLost: voice.stop,
+  });
 
   const { title, text } = chooseMessage({
     status,

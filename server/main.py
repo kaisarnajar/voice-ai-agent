@@ -90,6 +90,9 @@ async def handle_text_message(ws: WebSocket, session: Session, text: str) -> Non
     if message["type"] == "ping":
         await ws.send_json({"type": "pong", "t": message["t"]})
 
+    if message["type"] == "start":
+        session.start()
+
     if message["type"] == "playback_done":
         await session.finish_playback()
 

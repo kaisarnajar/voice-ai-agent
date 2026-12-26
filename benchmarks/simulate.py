@@ -100,6 +100,7 @@ async def read_reply(ws, end_of_question: float) -> Reply:
 async def call(url: str, sound: bytes) -> Reply:
     try:
         async with websockets.connect(url) as ws:
+            await ws.send(json.dumps({"type": "start"}))
             return await ask(ws, sound)
     except OSError:
         raise CallError(f"No server at {url}. Start it first.") from None

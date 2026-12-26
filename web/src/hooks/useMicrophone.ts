@@ -6,10 +6,15 @@ export type MicrophoneState = "off" | "starting" | "on" | "failed";
 
 export type MicrophoneControl = ReturnType<typeof useMicrophone>;
 
+type MicrophoneEvents = {
+  onStart: () => void;
+  onFrame: (frame: AudioFrame) => void;
+  onLost: () => void;
+};
+
 export function useMicrophone(
   isConnected: boolean,
-  onFrame: (frame: AudioFrame) => void,
-  onLost: () => void,
+  { onStart, onFrame, onLost }: MicrophoneEvents,
 ) {
   const [state, setState] = useState<MicrophoneState>("off");
   const [errorName, setErrorName] = useState("");
@@ -44,7 +49,10 @@ export function useMicrophone(
           fail("MicrophoneLost");
         },
       });
-      if (!microphone.isStopped) setState("on");
+      if (!microphone.isStopped) {
+        onStart();
+        setState("on");
+      }
     } catch (error) {
       console.warn("The microphone did not start:", error);
       if (!microphone.isStopped) {

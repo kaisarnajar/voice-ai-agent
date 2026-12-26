@@ -26,9 +26,10 @@ def test_bad_text_gets_an_error_and_connection_stays_open(text, error):
         assert_still_open(ws)
 
 
-def test_playback_done_is_accepted():
+@pytest.mark.parametrize("message_type", ["start", "playback_done"])
+def test_simple_messages_are_accepted(message_type):
     with client.websocket_connect("/ws") as ws:
-        ws.send_text('{"type": "playback_done"}')
+        ws.send_json({"type": message_type})
         assert_still_open(ws)
 
 

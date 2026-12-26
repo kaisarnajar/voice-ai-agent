@@ -88,6 +88,10 @@ export function useVoiceAgent() {
     speaker.current ??= new Speaker();
   }
 
+  function startListening() {
+    connection.sendMessage("start");
+  }
+
   function stop() {
     speaker.current?.stop();
     connection.sendMessage("stop");
@@ -106,6 +110,7 @@ export function useVoiceAgent() {
     turns,
     liveText,
     allowSound,
+    startListening,
     stop,
     readLoudness,
     retry,

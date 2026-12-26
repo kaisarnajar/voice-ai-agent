@@ -41,6 +41,19 @@ class StandInTranscript:
             yield text
 
 
+class StandInFlux:
+    @asynccontextmanager
+    async def open_stream(self):
+        yield self
+
+    async def send_audio(self, sound):
+        pass
+
+    async def listen(self):
+        await asyncio.sleep(60)
+        yield
+
+
 class StandInSpeech:
     def __init__(self, error, is_silent):
         self.error = error
@@ -139,7 +152,7 @@ def stand_in():
 
 @pytest.fixture
 def services(stand_in):
-    return Services(StandInHearing(stand_in), stand_in, stand_in)
+    return Services(StandInHearing(stand_in), stand_in, stand_in, StandInFlux())
 
 
 @pytest.fixture
