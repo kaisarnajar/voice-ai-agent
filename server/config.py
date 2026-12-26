@@ -14,6 +14,7 @@ class Settings:
     llm_model: str
     tts_model: str
     end_of_turn_threshold: float
+    key_terms: list[str]
 
     def require_keys(self) -> None:
         if not self.deepgram_api_key:
@@ -35,6 +36,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         llm_model=env.get("LLM_MODEL") or "claude-haiku-5-5",
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),
+        key_terms=read_list(env, "KEY_TERMS"),
     )
 
 
@@ -46,3 +48,9 @@ def read_number(env: Mapping[str, str], name: str, default: float) -> float:
         return float(text)
     except ValueError:
         raise ValueError(f"{name} must be a number, for example {default}") from None
+
+
+def read_list(env: Mapping[str, str], name: str) -> list[str]:
+    text = env.get(name) or ""
+    items = [item.strip() for item in text.split(",")]
+    return [item for item in items if item]

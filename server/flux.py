@@ -1,5 +1,5 @@
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import Enum
@@ -55,11 +55,16 @@ class FluxStream:
 
 class FluxSpeechToText:
     def __init__(
-        self, model: str, end_of_turn_threshold: float, deepgram: DeepgramClient
+        self,
+        model: str,
+        end_of_turn_threshold: float,
+        deepgram: DeepgramClient,
+        key_terms: Sequence[str] = (),
     ):
         self.model = model
         self.end_of_turn_threshold = end_of_turn_threshold
         self.deepgram = deepgram
+        self.key_terms = key_terms
 
     @asynccontextmanager
     async def open_stream(self) -> AsyncGenerator[FluxStream]:
@@ -68,6 +73,7 @@ class FluxSpeechToText:
             "encoding": "linear16",  # Deepgram's name for 16-bit PCM
             "sample_rate": MIC_RATE,
             "eot_threshold": self.end_of_turn_threshold,
+            "keyterm": self.key_terms,
         }
         async with self.deepgram.open_socket("/v2/listen", params) as socket:
             yield FluxStream(socket)

@@ -52,6 +52,23 @@ async def test_a_question_with_a_pause_is_one_turn(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_key_terms_are_sent_one_by_one(monkeypatch):
+    paths = []
+
+    async def pretend_flux(ws):
+        paths.append(ws.request.path)
+
+    async with connect_to(pretend_flux, monkeypatch) as deepgram:
+        key_terms = ["Claude Haiku", "Müller & Co"]
+        flux = FluxSpeechToText("test-model", 0.7, deepgram, key_terms)
+        async with flux.open_stream():
+            pass
+
+    [path] = paths
+    assert path.endswith("&keyterm=Claude+Haiku&keyterm=M%C3%BCller+%26+Co")
+
+
+@pytest.mark.asyncio
 async def test_sound_is_sent_in_pieces_of_80_ms(monkeypatch):
     sizes = []
 

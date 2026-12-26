@@ -8,9 +8,12 @@ from server.tts import DeepgramTextToSpeech
 
 
 def test_all_services_are_created():
-    settings = load_settings({"DEEPGRAM_API_KEY": "dg", "ANTHROPIC_API_KEY": "an"})
+    settings = load_settings(
+        {"DEEPGRAM_API_KEY": "dg", "ANTHROPIC_API_KEY": "an", "KEY_TERMS": "Silero"}
+    )
     services = create_services(settings)
     assert isinstance(services.speech_to_text, FluxSpeechToText)
+    assert services.speech_to_text.key_terms == ["Silero"]
     assert isinstance(services.language_model, ClaudeLanguageModel)
     assert isinstance(services.text_to_speech, DeepgramTextToSpeech)
 

@@ -78,9 +78,10 @@ class DeepgramClient:
             await ws.close()
 
     async def connect(self, path: str, params: dict) -> ClientConnection:
+        query = urlencode(params, doseq=True)  # a list repeats its name for each item
         try:
             return await websockets.connect(
-                f"{DEEPGRAM_SOCKET_URL}{path}?{urlencode(params)}",
+                f"{DEEPGRAM_SOCKET_URL}{path}?{query}",
                 additional_headers={"Authorization": f"Token {self.api_key}"},
                 open_timeout=TIMEOUT,
                 close_timeout=CLOSE_TIMEOUT,

@@ -17,6 +17,20 @@ def test_our_values_replace_the_defaults():
     assert settings.end_of_turn_threshold == 0.8
 
 
+@pytest.mark.parametrize(
+    ("text", "key_terms"),
+    [
+        (None, []),
+        ("", []),
+        ("Silero", ["Silero"]),
+        (" Silero ,, Claude Haiku, ", ["Silero", "Claude Haiku"]),
+    ],
+)
+def test_the_key_terms_are_read(text, key_terms):
+    env = {} if text is None else {"KEY_TERMS": text}
+    assert load_settings(env).key_terms == key_terms
+
+
 def test_a_bad_number_is_explained():
     with pytest.raises(ValueError, match="END_OF_TURN_THRESHOLD must be a number"):
         load_settings({"END_OF_TURN_THRESHOLD": "high"})

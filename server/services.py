@@ -19,7 +19,12 @@ def create_services(settings: Settings) -> Services:
     deepgram = DeepgramClient(settings.deepgram_api_key)
     claude = create_client(settings.anthropic_api_key)
     return Services(
-        FluxSpeechToText(settings.flux_model, settings.end_of_turn_threshold, deepgram),
+        FluxSpeechToText(
+            settings.flux_model,
+            settings.end_of_turn_threshold,
+            deepgram,
+            settings.key_terms,
+        ),
         ClaudeLanguageModel(settings.llm_model, claude),
         DeepgramTextToSpeech(settings.tts_model, deepgram),
     )
