@@ -2,9 +2,7 @@ import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
 
-PROTOCOL_VERSION = 12  # raise this when the messages change
-
-SIMPLE_MESSAGES = ("start", "stop")
+PROTOCOL_VERSION = 13  # raise this when the messages change
 
 ACCEPTED_FORMAT = {
     "version": PROTOCOL_VERSION,
@@ -34,7 +32,9 @@ def read_text_message(text: str) -> dict:
         check_ping(message)
     elif message_type == "playback_done":
         check_playback_done(message)
-    elif message_type not in SIMPLE_MESSAGES:
+    elif message_type == "stop":
+        check_stop(message)
+    elif message_type != "start":
         raise MessageError("Unknown message type")
 
     return message
@@ -47,10 +47,17 @@ def check_hello(message: dict) -> None:
 
 
 def check_ping(message: dict) -> None:
-    time = message.get("t")
-    is_number = isinstance(time, int | float) and not isinstance(time, bool)
-    if not is_number:
+    if not is_number(message.get("t")):
         raise MessageError("ping needs a number in 't'")
+
+
+def check_stop(message: dict) -> None:
+    if not is_number(message.get("heard_seconds")):
+        raise MessageError("stop needs a number in 'heard_seconds'")
+
+
+def is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def check_playback_done(message: dict) -> None:

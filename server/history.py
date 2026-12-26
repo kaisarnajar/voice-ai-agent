@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-INTERRUPTED = "[interrupted]"
+INTERRUPTED = "[the user interrupted here]"
 
 
 def keep_heard(
@@ -18,7 +18,7 @@ def keep_heard(
         start = end
 
     heard_text = " ".join(heard_sentences).strip()
-    if heard_text == " ".join(sentences):
+    if sentences and heard_text == " ".join(sentences):
         return heard_text
     return f"{heard_text} {INTERRUPTED}".strip()
 

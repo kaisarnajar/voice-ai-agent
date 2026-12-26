@@ -83,7 +83,7 @@ def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch)
         ws.send_json({"type": "ping", "t": 1})
         assert receive(ws) == {"type": "pong", "t": 1}
 
-        ws.send_json({"type": "stop"})
+        ws.send_json({"type": "stop", "heard_seconds": 0})
         assert ws.receive_json() == {"type": "state", "state": "listening"}
         ws.send_json({"type": "start"})
 

@@ -6,6 +6,7 @@ from server.main import app
 client = TestClient(app)
 
 NO_REPLY_ID = "playback_done needs a whole number in 'reply_id'"
+NO_HEARD_SECONDS = "stop needs a number in 'heard_seconds'"
 
 
 @pytest.mark.parametrize(
@@ -19,6 +20,8 @@ NO_REPLY_ID = "playback_done needs a whole number in 'reply_id'"
         ('{"type": ["ping"]}', "Unknown message type"),
         ('{"type": "ping"}', "ping needs a number in 't'"),
         ('{"type": "ping", "t": "now"}', "ping needs a number in 't'"),
+        ('{"type": "stop"}', NO_HEARD_SECONDS),
+        ('{"type": "stop", "heard_seconds": "1"}', NO_HEARD_SECONDS),
         ('{"type": "playback_done"}', NO_REPLY_ID),
         ('{"type": "playback_done", "reply_id": "1"}', NO_REPLY_ID),
         ('{"type": "playback_done", "reply_id": true}', NO_REPLY_ID),
@@ -31,12 +34,13 @@ def test_bad_text_gets_an_error_and_connection_stays_open(text, error):
         assert_still_open(ws)
 
 
-@pytest.mark.parametrize("message_type", ["start", "stop"])
-def test_simple_messages_are_accepted(message_type):
+def test_start_and_stop_are_accepted():
     with client.websocket_connect("/ws") as ws:
-        ws.send_json({"type": message_type})
-        if message_type == "stop":
-            assert ws.receive_json() == {"type": "state", "state": "listening"}
+        ws.send_json({"type": "start"})
+        assert_still_open(ws)
+
+        ws.send_json({"type": "stop", "heard_seconds": 1.5})
+        assert ws.receive_json() == {"type": "state", "state": "listening"}
         assert_still_open(ws)
 
 

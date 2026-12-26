@@ -6,7 +6,7 @@ export type AudioFrame = Int16Array<ArrayBuffer>;
 
 export const HELLO = {
   type: "hello",
-  version: 12,
+  version: 13,
   encoding: "pcm16",
   sample_rate: SAMPLES_PER_SECOND,
   channels: 1,
@@ -15,7 +15,7 @@ export const HELLO = {
 export type ClientMessage =
   | { type: "start" }
   | { type: "playback_done"; reply_id: number }
-  | { type: "stop" };
+  | { type: "stop"; heard_seconds: number };
 
 export type TurnState = "listening" | "user_speaking" | "thinking" | "speaking";
 

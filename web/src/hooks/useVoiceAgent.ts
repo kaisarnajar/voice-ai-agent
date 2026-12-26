@@ -104,8 +104,8 @@ export function useVoiceAgent() {
   }
 
   function stop() {
-    speaker.current?.stop();
-    connection.sendMessage({ type: "stop" });
+    const heardSeconds = speaker.current?.stop() ?? 0;
+    connection.sendMessage({ type: "stop", heard_seconds: heardSeconds });
     setTurnError("");
   }
 

@@ -132,9 +132,11 @@ class Session:
         self.listener.forget_turn()
         await self.page.show_state("listening")
 
-    async def stop(self) -> None:
+    async def stop(self, heard_seconds: float) -> None:
         self.listener.stop()
         self.stop_turn()
+        if self.state is State.AGENT_TURN:
+            self.conversation.interrupt(self.reply_id, heard_seconds)
         self.stopwatch.reset()
         self.state = State.LISTENING
         await self.page.show_state("listening")

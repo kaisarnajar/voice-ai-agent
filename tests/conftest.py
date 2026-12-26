@@ -51,6 +51,7 @@ class StandInSpeech:
     def __init__(self, error, is_silent):
         self.error = error
         self.is_silent = is_silent
+        self.sentence_ends = []
         self.sounds = asyncio.Queue()
 
     async def speak(self, sentence):
@@ -65,6 +66,7 @@ class StandInSpeech:
             raise self.error
         while (sound := await self.sounds.get()) is not None:
             yield sound
+            self.sentence_ends.append(len(self.sentence_ends) + 1.0)  # 1 second each
 
 
 class StandIn:

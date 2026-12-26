@@ -64,7 +64,7 @@ async def test_no_task_is_left_after_closing(services, closed_voices):
 async def test_a_stopped_turn_is_closed_too(services, closed_voices):
     session = Session(StandInSocket(), services)
     await ask(session)
-    await session.stop()
+    await session.stop(heard_seconds=0)
     await ask(session)
     await session.close()
 

@@ -143,7 +143,7 @@ async def test_a_failed_turn_listens_again(listening_session, browser, stand_in)
 async def test_stop_in_the_middle_of_a_question(listening_session, browser, stand_in):
     talk(listening_session, START_TALKING)
     await browser.wait_for("live_text")
-    await listening_session.stop()
+    await listening_session.stop(heard_seconds=0)
     assert get_states(browser) == ["user_speaking", "listening"]
 
     listening_session.start()

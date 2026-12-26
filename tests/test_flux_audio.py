@@ -47,7 +47,7 @@ async def test_stop_closes_it_and_start_opens_a_new_one(session, monkeypatch):
         session.listener.flux = FluxSpeechToText("test-model", 0.7, deepgram)
         session.start()
         await wait_until(lambda: len(flux.connections) == 1)
-        await session.stop()
+        await session.stop(heard_seconds=0)
         await wait_until(lambda: flux.closed == 1)
 
         add_frames(session, 4)  # after Stop, so nobody hears it

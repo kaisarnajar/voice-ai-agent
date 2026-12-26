@@ -32,7 +32,7 @@ async def test_a_late_message_for_an_old_reply_changes_nothing(
     ask_out_loud, session, browser
 ):
     await ask_out_loud()
-    await session.stop()
+    await session.stop(heard_seconds=0)
     await ask_out_loud()
     assert (await browser.wait_for("turn_done"))["reply_id"] == 2
     browser.messages.clear()
