@@ -21,7 +21,7 @@ INSTRUCTIONS = ["Be friendly.", "Today is Monday."]
 QUESTION = [{"role": "user", "content": "What is the capital of France?"}]
 
 
-async def ask(pretend_anthropic, messages=QUESTION, tools=()):
+async def ask(pretend_anthropic, messages=QUESTION, tools=(), can_use_tools=True):
     transport = httpx2.MockTransport(pretend_anthropic)
     async with anthropic.AsyncAnthropic(
         api_key="test-key",
@@ -29,12 +29,8 @@ async def ask(pretend_anthropic, messages=QUESTION, tools=()):
         http_client=anthropic.DefaultAsyncHttpxClient(transport=transport),
     ) as client:
         model = ClaudeLanguageModel("test-model", client)
-        return [
-            piece
-            async for piece in model.stream_reply(
-                LLMRequest(INSTRUCTIONS, messages, list(tools))
-            )
-        ]
+        request = LLMRequest(INSTRUCTIONS, messages, list(tools), can_use_tools)
+        return [piece async for piece in model.stream_reply(request)]
 
 
 def make_event(event):
@@ -145,6 +141,21 @@ async def test_the_tools_are_sent_in_the_format_of_claude():
             },
         }
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("can_use_tools", "tool_choice"), [(True, "auto"), (False, "none")]
+)
+async def test_tools_can_be_switched_off(can_use_tools, tool_choice):
+    requests = []
+
+    def pretend_anthropic(request):
+        requests.append(request)
+        return stream(make_start(), make_text("Paris."), make_end())
+
+    await ask(pretend_anthropic, can_use_tools=can_use_tools)
+    assert json.loads(requests[0].content)["tool_choice"] == {"type": tool_choice}
 
 
 @pytest.mark.asyncio

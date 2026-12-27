@@ -4,6 +4,7 @@ import pytest
 
 from server.history import INTERRUPTED
 from server.llm import ToolCall, ToolRequest, ToolResult, ToolRound
+from server.prompts import ANSWER_NOW
 
 QUESTION = {"role": "user", "content": "Hello?"}
 WEATHER_CALL = ToolCall("call_1", "get_weather", {"city": "Pune"})
@@ -167,3 +168,39 @@ async def test_the_language_model_knows_the_tools(ask, stand_in, monkeypatch):
     monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
     await ask()
     assert tool_names == ["get_weather", "get_order_status"]
+
+
+@pytest.fixture
+def always_ask_for_tools(stand_in, monkeypatch):
+    could_use_tools = []
+
+    async def stream_reply(request):
+        stand_in.requests.append(request.messages)
+        could_use_tools.append(request.can_use_tools)
+        if not request.can_use_tools:
+            yield "This is all I found."
+        yield ToolRequest("", [WEATHER_CALL])
+
+    monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
+    return could_use_tools
+
+
+@pytest.mark.asyncio
+async def test_after_three_rounds_the_model_must_answer(
+    ask, conversation, stand_in, always_ask_for_tools
+):
+    await asyncio.wait_for(ask(), timeout=1)
+    assert always_ask_for_tools == [True, True, True, False]
+    assert len(conversation.turn.tool_rounds) == 3
+    assert conversation.memory.messages[-1] == agent("This is all I found.")
+
+    answer_now = {"role": "user", "content": ANSWER_NOW}
+    assert stand_in.requests[-1][-1] == answer_now
+    assert answer_now not in conversation.memory.messages
+
+
+@pytest.mark.asyncio
+async def test_the_next_question_can_use_tools_again(ask, always_ask_for_tools):
+    await ask()
+    await ask()
+    assert always_ask_for_tools == [True, True, True, False] * 2

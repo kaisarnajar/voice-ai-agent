@@ -44,6 +44,7 @@ class LLMRequest:
     instructions: list[str]
     messages: list[dict | ToolRound]
     tools: list[Tool] = field(default_factory=list)
+    can_use_tools: bool = True  # False: the model must answer in words
 
 
 class LanguageModel(Protocol):

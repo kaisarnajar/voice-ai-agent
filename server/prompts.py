@@ -15,3 +15,8 @@ What you hear:
 
 If you do not know something, say so. Never make up facts.
 """
+
+ANSWER_NOW = (
+    "Answer now, with what you have found so far. "
+    "You cannot use more tools for this question."
+)

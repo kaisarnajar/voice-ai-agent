@@ -3,11 +3,12 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
-from server.conversation import ConversationMemory
+from server.conversation import ConversationMemory, make_message
 from server.errors import ServiceError, find_first_error
 from server.history import keep_heard
 from server.llm import AnswerCutOff, LLMRequest, ToolRequest, ToolRound
 from server.page import Page
+from server.prompts import ANSWER_NOW
 from server.sentences import SentenceSplitter
 from server.services import Services
 from server.tools.registry import ToolRegistry
@@ -17,6 +18,7 @@ from server.tts import SpeechStream
 
 APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
 NO_MORE_SENTENCES = None
+MOST_TOOL_ROUNDS = 3  # for one question
 
 
 class Conversation:
@@ -130,13 +132,21 @@ class Turn:
             tool_round = await self.run_tools(tool_request)
             self.tool_rounds.append(tool_round)
             self.final_start = len(self.answer)
-            request = replace(request, messages=[*request.messages, tool_round])
+            request = self.add_tool_round(request, tool_round)
 
         if not self.get_final_sentences():
             self.trace.mark_first("first_words")  # the model may have sent nothing
             await self.hand_over(APOLOGY)
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
+
+    def add_tool_round(self, request: LLMRequest, tool_round: ToolRound) -> LLMRequest:
+        messages = [*request.messages, tool_round]
+        can_use_tools = len(self.tool_rounds) < MOST_TOOL_ROUNDS
+        if not can_use_tools:
+            # Without this, the model may answer with nothing.
+            messages.append(make_message("user", ANSWER_NOW))
+        return replace(request, messages=messages, can_use_tools=can_use_tools)
 
     async def write_sentences(self, request: LLMRequest) -> ToolRequest | None:
         splitter = SentenceSplitter()
@@ -155,7 +165,7 @@ class Turn:
 
         if last_sentence:
             await self.hand_over(last_sentence)
-        return tool_request
+        return tool_request if request.can_use_tools else None
 
     async def run_tools(self, tool_request: ToolRequest) -> ToolRound:
         results = []

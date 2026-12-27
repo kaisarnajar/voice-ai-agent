@@ -44,6 +44,7 @@ class ClaudeLanguageModel:
                 system=system,
                 messages=make_messages(request.messages),
                 tools=[describe_tool(tool) for tool in request.tools],
+                tool_choice={"type": "auto" if request.can_use_tools else "none"},
                 output_config={"effort": "low"},  # think little, answer fast
             ) as stream:
                 # text_stream skips the model's thinking.
