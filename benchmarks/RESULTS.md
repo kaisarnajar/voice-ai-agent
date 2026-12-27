@@ -14,6 +14,7 @@ We ask the same question after every phase: `question.wav` ("Tell me four senten
 | 3. Streaming transcription: the server listens while the user talks | 1,448 ms | 1,563 ms |
 | 4. No button: the server waits for silence | 1,964 ms | 2,034 ms |
 | 5. Turn detection: Deepgram Flux decides when the user has finished | 2,161 ms | 2,902 ms |
+| 6. Interruptions: the user can speak over the answer | 2,386 ms | 2,648 ms |
 
 We measured phases 1 and 2 side by side and in turns, so a slow moment on the internet affected both. The answers were about equally long (47 and 49 words, p50).
 
@@ -103,7 +104,7 @@ Measured with commit `7498fce`, Flux 1.5 and our default threshold of 0.7. The t
 | Voice, until the first piece of sound | 300 ms | 364 ms |
 
 - The wait is about 0.2 seconds longer than in phase 4. There, silence and speech to text took about 979 ms together. Flux needs about 1,217 ms for both.
-- Noticing the end is now more than half of the wait. Phase 7 will use this time to prepare the answer.
+- Noticing the end is now more than half of the wait. Phase 8 will use this time to prepare the answer.
 - The slowest run had a slow start from Claude (1,504 ms), not from Flux.
 
 All 10 delays, in order: 2443, 2061, 2077, 2185, 2902, 2139, 2082, 2183, 2082, 2252 ms.
@@ -123,3 +124,39 @@ Both recordings have a pause of one second in the middle. We asked each one 3 ti
 - "My order is late." is already a full sentence. At 0.7, Flux takes it for the end.
 - At 0.8 both pauses work, but every answer comes about 0.65 seconds later. So we keep 0.7 for now.
 - These are computer voices. Real voices may give other results.
+
+## Phase 6: interruptions
+
+Measured with commit `9b5a68d`.
+
+| Step | p50 | p95 |
+| --- | --- | --- |
+| Noticing the end | 1,238 ms | 1,278 ms |
+| First words | 765 ms | 1,072 ms |
+| First sentence | 198 ms | 344 ms |
+| Voice, until the first piece of sound | 308 ms | 373 ms |
+
+- The wait is about 0.2 seconds longer than in phase 5. Almost all of it comes from Claude: the first words and the first sentence took longer. We did not measure both phases on the same day, so this may only be a slower moment.
+- The steps that run in our own code and at Deepgram took as long as before.
+
+All 10 delays, in order: 2484, 2335, 2272, 2467, 2648, 2379, 2389, 2433, 2262, 2382 ms.
+
+### Speaking over the answer
+
+We spoke over the moon answer, 2 seconds after it started, 10 times with each recording. The times count from the start of the recording.
+
+| Spoken over the answer | Result | Paused, p50 | Stopped, p50 | Stopped, slowest |
+| --- | --- | --- | --- | --- |
+| `okay.wav`: "Okay" | went on 10 of 10 times | 341 ms | never | never |
+| `wait.wav`: "Wait, tell me about Mars." | stopped and answered 10 of 10 times | 343 ms | 1,125 ms | 1,202 ms |
+
+- The user hears silence after about 0.35 seconds. The decision comes later, but the agent is already quiet then.
+- These are computer voices in a silent room. Real voices may give other results.
+
+### Echo
+
+Without headphones, the microphone also hears the agent. We sent the agent's voice straight back into the microphone, without the echo removal of the browser. This is harder than a normal laptop.
+
+- In 3 of 5 tries, the agent still interrupted itself in the first 2 seconds. It pauses when it hears itself, so the sound is cut into pieces and Flux hears wrong words, such as "The mood" for "The moon".
+- In the other 2 tries it noticed the echo in time and kept speaking.
+- **Not tested yet:** a real laptop speaker, with the echo removal of the browser on and off. Until then, use headphones.
