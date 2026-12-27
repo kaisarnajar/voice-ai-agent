@@ -43,6 +43,9 @@ export function useVoiceAgent() {
         startPlayback(message.reply_id, message.sample_rate);
         setTurns((turns) => addMarks(turns, message.marks));
         break;
+      case "answer_start":
+        setTurns((turns) => addMarks(turns, message.marks));
+        break;
       case "pause":
         speaker.current?.pause();
         break;

@@ -21,6 +21,9 @@ def show(reply: Reply) -> None:
     print(f"Question: {reply.question}")
     print(f"Answer:   {reply.answer}")
     print(f"Delay:    {reply.delay_ms:.0f} ms from the end of the question")
+    if "answer_audio" in reply.marks:
+        seconds = reply.marks["answer_audio"] / 1000
+        print(f"          A short line came first, the answer after {seconds:.1f} s")
     print("Finished on the server after:")
     for name, milliseconds in reply.marks.items():
         print(f"  {name:<14} {milliseconds:.0f} ms")

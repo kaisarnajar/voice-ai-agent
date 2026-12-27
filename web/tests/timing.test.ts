@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatSeconds, getSteps } from "../src/lib/timing.ts";
+import { formatSeconds, getSteps, getWait } from "../src/lib/timing.ts";
 
 const MARKS = {
   end_noticed: 1300,
@@ -22,6 +22,15 @@ test("the first step is unknown when the server did not hear the voice", () => {
     getSteps(marks).map((step) => step.milliseconds),
     [null, 600, 200, 400],
   );
+});
+
+test("the answer is one more step when a short line came first", () => {
+  const marks = { ...MARKS, answer_audio: 7000 };
+  const steps = getSteps(marks);
+  assert.equal(steps.length, 5);
+  assert.deepEqual(steps[4], { name: "The answer", milliseconds: 4500 });
+  assert.equal(getWait(marks), 7000);
+  assert.equal(getWait(MARKS), 2500);
 });
 
 test("times are easy to read", () => {

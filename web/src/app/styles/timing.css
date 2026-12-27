@@ -47,6 +47,11 @@
   --step-color: var(--step-voice);
 }
 
+.timing-step:nth-child(5),
+.timing-label:nth-child(5) {
+  --step-color: var(--step-answer);
+}
+
 .timing-legend {
   display: flex;
   flex-wrap: wrap;

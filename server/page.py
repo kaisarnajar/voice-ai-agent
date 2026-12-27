@@ -43,6 +43,14 @@ class Page:
             }
         )
 
+    def read_seconds_left(self) -> float:
+        """How long the browser still plays what it has."""
+        return self.playback_clock.read_seconds_left()
+
+    async def start_answer(self, marks: dict[str, int]) -> None:
+        """After a short line. Without one, start_sound has all the times."""
+        await self.ws.send_json({"type": "answer_start", "marks": marks})
+
     async def play(self, reply_id: int, piece: bytes) -> None:
         header = reply_id.to_bytes(REPLY_ID_BYTES, "big")
         await self.ws.send_bytes(header + piece)

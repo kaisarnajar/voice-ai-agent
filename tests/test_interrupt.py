@@ -217,8 +217,10 @@ def test_the_estimate_waits_while_there_is_no_new_sound():
 
     clock.add_sound(3)
     assert clock.read() == 1
+    assert clock.read_seconds_left() == 3
     now += 2
     assert clock.read() == 3
+    assert clock.read_seconds_left() == 1
     now += 2
     assert clock.read() == 4
 

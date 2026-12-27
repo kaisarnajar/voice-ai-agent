@@ -14,6 +14,12 @@ class FakeClock:
         self.seconds += seconds
 
 
+def test_a_mark_can_be_in_the_future():
+    trace = Trace(turn_id=1, clock=lambda: 100.0)
+    trace.mark("answer_audio", seconds_from_now=1.5)
+    assert trace.marks == {"answer_audio": 1500}
+
+
 def test_marks_count_from_the_start_of_the_turn():
     clock = FakeClock()
     trace = Trace(turn_id=1, clock=clock)

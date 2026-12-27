@@ -51,6 +51,7 @@ class Turn:
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
         self.has_new_sentence = asyncio.Event()
         self.answer = SpokenAnswer()
+        self.timed_start = 0  # the answer that starts here has its time already
         self.tool_rounds: list[ToolRound] = []
 
     async def run(self, request: LLMRequest) -> None:
@@ -198,8 +199,18 @@ class Turn:
                 has_sound = True
                 self.trace.mark("first_audio")
                 await self.page.start_sound(self.reply_id, self.trace.marks)
+            await self.time_answer()
             await self.page.play(self.reply_id, piece)
 
         if not has_sound:
             raise ServiceError("Deepgram sent no sound.")
         self.trace.mark("tts_done")
+
+    async def time_answer(self) -> None:
+        """Only for an answer that comes after a filler or another sentence."""
+        start = self.answer.final_start
+        if start != self.timed_start and self.answer.is_sounding():
+            self.timed_start = start
+            # The browser may still be playing the sentence before it.
+            self.trace.mark("answer_audio", self.page.read_seconds_left())
+            await self.page.start_answer(self.trace.marks)

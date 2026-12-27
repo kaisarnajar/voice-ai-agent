@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Bubble } from "@/components/Bubble";
 import { TimingChart } from "@/components/TimingChart";
+import { getWait } from "@/lib/timing";
 import type { Turn } from "@/lib/turns";
 
 type TurnsProps = {
@@ -15,7 +16,7 @@ export function Turns({ turns, liveText }: TurnsProps) {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [turns, liveText]);
 
-  const waits = turns.map((turn) => turn.marks?.first_audio ?? 0);
+  const waits = turns.map((turn) => (turn.marks ? getWait(turn.marks) : 0));
   const slowest = Math.max(...waits);
 
   return (

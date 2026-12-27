@@ -20,8 +20,8 @@ class Trace:
         self.started_at -= silence_ms / 1000
         self.mark("end_noticed")
 
-    def mark(self, name: str) -> None:
-        seconds = self.clock() - self.started_at
+    def mark(self, name: str, seconds_from_now: float = 0.0) -> None:
+        seconds = self.clock() - self.started_at + seconds_from_now
         self.marks[name] = round(seconds * 1000)
 
     def mark_first(self, name: str) -> None:

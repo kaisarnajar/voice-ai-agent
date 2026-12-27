@@ -22,6 +22,9 @@ class PlaybackClock:
             self.running_since = self.clock()
         self.sound_seconds += seconds
 
+    def read_seconds_left(self) -> float:
+        return self.sound_seconds - self.read()
+
     def pause(self) -> None:
         self.played_seconds = self.read()
         self.running_since = None

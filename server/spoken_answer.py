@@ -18,6 +18,13 @@ class SpokenAnswer:
     def get_final_sentences(self) -> list[str]:
         return self.sentences[self.final_start :]
 
+    def is_sounding(self) -> bool:
+        """Is the newest sound from the answer, and not from a filler before it?"""
+        finished_sentences = len(self.sentence_ends)
+        return bool(self.get_final_sentences()) and (
+            finished_sentences >= self.final_start
+        )
+
     def get_heard_text(self, heard_seconds: float) -> str:
         """Without the fillers, and what was said before a tool."""
         earlier_ends = self.sentence_ends[: self.final_start]

@@ -114,7 +114,12 @@ class StandInPage:
     def __init__(self):
         self.events = []
         self.marks = None
+        self.answer_marks = None
         self.has_sound = asyncio.Event()
+        self.seconds_left = 0.0
+
+    def read_seconds_left(self):
+        return self.seconds_left
 
     async def show_question(self, text):
         self.events.append(("question", text))
@@ -125,6 +130,9 @@ class StandInPage:
     async def start_sound(self, reply_id, marks):
         self.marks = dict(marks)  # as they are now
         self.events.append(("start_sound",))
+
+    async def start_answer(self, marks):
+        self.answer_marks = dict(marks)
 
     async def play(self, reply_id, piece):
         self.events.append(("play", piece))
