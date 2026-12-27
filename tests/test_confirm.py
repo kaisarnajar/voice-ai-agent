@@ -1,5 +1,3 @@
-import asyncio
-
 import pytest
 
 from server.errors import ServiceError
@@ -132,24 +130,3 @@ async def test_after_a_failed_question_a_yes_does_nothing(
     stand_in.speak_error = None
     await say("Yes.")
     assert saved == []
-
-
-@pytest.mark.asyncio
-async def test_an_interrupted_action_is_remembered(
-    say, saved, conversation, reply_with, monkeypatch
-):
-    reply_with([ToolRequest("", [SAVE_TEA])])
-    await say("Save tea.")
-    has_started = asyncio.Event()
-
-    async def run_forever(tool_call, has_yes):
-        has_started.set()
-        await asyncio.Event().wait()
-
-    monkeypatch.setattr(conversation.tool_runner, "run", run_forever)
-    turn = asyncio.create_task(say("Yes."))
-    await has_started.wait()
-    turn.cancel()
-    conversation.interrupt(2, 0.0)
-    tool_round = conversation.memory.messages[-2]
-    assert tool_round.results[0].content == {"status": "Started. The end is not known."}

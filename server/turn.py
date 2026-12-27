@@ -24,6 +24,7 @@ from server.tts import SpeechStream
 
 APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
 NO_MORE_SENTENCES = None
+NOT_STARTED = {"status": "Not done, because the user interrupted."}
 MOST_TOOL_ROUNDS = 3  # for one question
 FIRST_LINE_AFTER = 2.0  # seconds, so a quick lookup needs no line
 NEXT_LINE_AFTER = 8.0  # seconds after the last sentence
@@ -77,9 +78,7 @@ class Turn:
         while tool_request := await self.write_sentences(request):
             self.answer.start_final_part()
             await self.introduce_lookup(tool_request.tool_calls)
-            results = await self.tool_runner.run_all(tool_request.tool_calls)
-            tool_round = ToolRound(tool_request, results)
-            self.tool_rounds.append(tool_round)
+            tool_round = await self.run_tools(tool_request)
             if self.tool_runner.question:
                 await self.hand_over(self.tool_runner.question)
                 break
@@ -115,12 +114,22 @@ class Turn:
 
     async def run_confirmed(self, request: LLMRequest, call: ToolCall) -> LLMRequest:
         call = replace(call, call_id=f"{call.call_id}_confirmed")
-        unknown = ToolResult(call.call_id, {"status": "Started. The end is not known."})
-        tool_round = ToolRound(ToolRequest("", [call]), [unknown])
+        tool_round = await self.run_tools(ToolRequest("", [call]), has_yes=True)
+        return self.add_tool_round(request, tool_round)
+
+    async def run_tools(self, request: ToolRequest, has_yes: bool = False) -> ToolRound:
+        calls = request.tool_calls
+        if self.tool_runner.only_read(calls):
+            tool_round = ToolRound(request, await self.tool_runner.run_all(calls))
+            self.tool_rounds.append(tool_round)
+            return tool_round
+
+        results = [ToolResult(call.call_id, NOT_STARTED) for call in calls]
+        tool_round = ToolRound(request, results)
         # Remembered before it runs, because the user may interrupt it.
         self.tool_rounds.append(tool_round)
-        tool_round.results[0] = await self.tool_runner.run(call, has_yes=True)
-        return self.add_tool_round(request, tool_round)
+        await self.tool_runner.run_in_order(calls, results, has_yes)
+        return tool_round
 
     def add_tool_round(self, request: LLMRequest, tool_round: ToolRound) -> LLMRequest:
         messages = [*request.messages, tool_round]

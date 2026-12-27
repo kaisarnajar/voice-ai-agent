@@ -22,6 +22,10 @@ class Tool:
     # With a question, the tool runs only after the user has said yes to it.
     make_question: Callable[..., str] | None = None
 
+    @property
+    def changes_something(self) -> bool:
+        return not self.only_reads or self.make_question is not None
+
     def make_input_schema(self) -> dict:
         return {
             "type": "object",

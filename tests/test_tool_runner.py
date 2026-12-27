@@ -119,7 +119,11 @@ def run_two():
             ToolCall("call_1", "first", {"city": "Pune"}),
             ToolCall("call_2", "second", {"city": "London"}),
         ]
-        results = await ToolRunner(ToolRegistry([first, second])).run_all(calls)
+        runner = ToolRunner(ToolRegistry([first, second]))
+        if runner.only_read(calls):
+            return events, await runner.run_all(calls)
+        results = [None, None]
+        await runner.run_in_order(calls, results, has_yes=False)
         return events, results
 
     return run_both

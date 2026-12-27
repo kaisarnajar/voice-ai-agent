@@ -187,6 +187,7 @@ class Session:
         await self.listener.close()
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
+        await self.conversation.tool_runner.close()
 
     async def run_turn(
         self, reply_id: int, question: str, silence_ms: float | None, announcement: str

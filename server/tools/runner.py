@@ -8,12 +8,14 @@ from server.yes import is_clear_yes
 
 # Add a type here when a tool needs it.
 PYTHON_TYPES = {"string": str, "integer": int}
+STILL_RUNNING = {"status": "It has started and is still running."}
 
 
 class ToolRunner:
     def __init__(self, registry: ToolRegistry):
         self.registry = registry
         self.waiting_call: ToolCall | None = None  # until the user says yes
+        self.actions: set[asyncio.Task] = set()  # they are running now
         self.question = ""  # what we ask the user before the waiting call
 
     def take_confirmed_call(self, user_text: str) -> ToolCall | None:
@@ -29,14 +31,50 @@ class ToolRunner:
         self.question = ""
 
     async def run_all(self, tool_calls: Sequence[ToolCall]) -> list[ToolResult]:
-        if all(self.only_reads(tool_call) for tool_call in tool_calls):
-            return await asyncio.gather(*map(self.run, tool_calls))
-        # A tool that changes something must not overtake another one.
-        return [await self.run(tool_call) for tool_call in tool_calls]
+        """Together, so it is only for calls that change nothing."""
+        return await asyncio.gather(*map(self.run, tool_calls))
 
-    def only_reads(self, tool_call: ToolCall) -> bool:
+    async def run_in_order(
+        self, tool_calls: Sequence[ToolCall], results: list[ToolResult], has_yes: bool
+    ) -> None:
+        """Fills in the results one by one, because the user may interrupt."""
+        for position, tool_call in enumerate(tool_calls):
+            if self.is_action(tool_call, has_yes):
+                await self.run_action(tool_call, results, position, has_yes)
+            else:
+                results[position] = await self.run(tool_call, has_yes)
+
+    async def run_action(
+        self,
+        tool_call: ToolCall,
+        results: list[ToolResult],
+        position: int,
+        has_yes: bool,
+    ) -> None:
+        async def run_to_the_end() -> None:
+            results[position] = await self.run(tool_call, has_yes)
+
+        results[position] = ToolResult(tool_call.call_id, STILL_RUNNING)
+        action = asyncio.create_task(run_to_the_end())
+        self.actions.add(action)
+        action.add_done_callback(self.actions.discard)
+        await asyncio.shield(action)  # an interruption stops only our waiting
+
+    async def close(self) -> None:
+        for action in self.actions:
+            action.cancel()
+        await asyncio.gather(*self.actions, return_exceptions=True)
+
+    def is_action(self, tool_call: ToolCall, has_yes: bool) -> bool:
+        """Will this call change something now, and not only ask?"""
         tool = self.registry.find(tool_call.tool_name)
-        return tool is None or tool.only_reads
+        if tool is None or not tool.changes_something:
+            return False
+        return has_yes or tool.make_question is None
+
+    def only_read(self, tool_calls: Sequence[ToolCall]) -> bool:
+        tools = [self.registry.find(tool_call.tool_name) for tool_call in tool_calls]
+        return not any(tool and tool.changes_something for tool in tools)
 
     def has_slow_tool(self, tool_calls: Sequence[ToolCall]) -> bool:
         tools = [self.registry.find(tool_call.tool_name) for tool_call in tool_calls]
