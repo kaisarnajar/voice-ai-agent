@@ -16,6 +16,9 @@ We ask the same question after every phase: `question.wav` ("Tell me four senten
 | 5. Turn detection: Deepgram Flux decides when the user has finished | 2,161 ms | 2,902 ms |
 | 6. Interruptions: the user can speak over the answer | 2,386 ms | 2,648 ms |
 | 7. Tools: the agent looks things up and does things | 2,312 ms | 2,538 ms |
+| 8. Feels immediate: a draft of the answer, and a voice server in India | 1,072 ms | 1,808 ms |
+
+Phase 8 looks about 0.4 seconds better here than it is, because its calls start with a greeting. The section on phase 8 has a fair comparison.
 
 We measured phases 1 and 2 side by side and in turns, so a slow moment on the internet affected both. The answers were about equally long (47 and 49 words, p50).
 
@@ -191,4 +194,70 @@ All 10 delays, in order: 2339, 2362, 2247, 2308, 2317, 2296, 2457, 2290, 2227, 2
 - The weather needs a little more than 2 seconds, so all 10 calls got a short line first, and the answer came right after it. A faster lookup would need no line at all.
 - A web search is the slowest. The short line comes after 2 seconds, and then the user waits about 5 more seconds.
 - Cancelling an order worked 10 of 10 times. The server asks the question itself, so it needs Claude only once.
+- These are computer voices in a silent room. Real voices may give other results.
+
+## Phase 8: feels immediate
+
+We compared three versions, 10 runs each. One call to each version ran at the same time, so a slow moment on the internet affected all three.
+
+- **Before:** commit `5e7bd22`, before the speed changes.
+- **After:** commit `d1ffcd8`, with the normal voice server.
+- **After, India:** the same code, with `TTS_HOST=api.in.deepgram.com`. This server is closer to our computer.
+
+| Step | Before, p50 | p95 | After, p50 | p95 | After, India, p50 | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Noticing the end | 759 ms | 811 ms | 734 ms | 798 ms | 747 ms | 924 ms |
+| First words | 692 ms | 753 ms | 193 ms | 320 ms | 176 ms | 727 ms |
+| First sentence | 105 ms | 189 ms | 106 ms | 162 ms | 120 ms | 210 ms |
+| Voice, until the first piece of sound | 305 ms | 338 ms | 694 ms | 778 ms | 96 ms | 408 ms |
+| **The whole wait** | **1,743 ms** | **1,869 ms** | **1,622 ms** | **1,708 ms** | **1,072 ms** | **1,808 ms** |
+
+- The goal was about 1 second. With the server in India, we almost reach it. With the normal server, we do not.
+- The biggest part that remains is noticing the end, with about 0.7 seconds. It did not get faster.
+- The draft brings the first words about 0.5 seconds sooner. With the normal server, the user gets only about 0.1 seconds of that: the first sentence is ready, but the connection for the voice is not open yet.
+- The server in India opens that connection much faster (0.12 seconds instead of 0.7), so the sentence hardly ever has to wait.
+- One of the 10 calls with India was slow, because Claude needed 0.7 seconds for its first words, even with a draft.
+
+All 10 delays, in order:
+
+- Before: 1811, 1865, 1754, 1721, 1689, 1742, 1727, 1743, 1751, 1869 ms.
+- After: 1627, 1673, 1691, 1708, 1600, 1639, 1621, 1566, 1622, 1621 ms.
+- After, India: 1808, 1072, 1088, 1366, 1154, 976, 1116, 1036, 1024, 1019 ms.
+
+These numbers change from hour to hour. An earlier round of 10 gave these p50 values: 1,859 ms before, 1,650 ms after, and 1,261 ms with India. The order of the three versions was the same.
+
+### The start of the call matters
+
+Until phase 7, the recording started at the very beginning of the call. Now the agent greets the user first. This alone changes the result: when we gave the old code 6 seconds of silence before the question, Flux noticed the end after 759 ms instead of 1,201 ms, and the whole wait was 1,743 ms instead of 2,168 ms. We do not know why. So "Before" above has the silence too, and the 0.4 seconds are not a success of phase 8.
+
+### Which change helped most
+
+We measured the first four on their own, 10 runs each (20 for the connection to Claude). The greeting was one call on the page. The last two rows come from the table above.
+
+| Change | What it brings |
+| --- | --- |
+| One open connection to Claude | no new connection for each question, which takes about 54 ms |
+| Warm-up at the start of the call | first question: first words after 746 ms instead of 976 ms |
+| Voice server in India, the voice alone | first sound after 98 ms instead of 303 ms |
+| Voice server in India, opening its connection | 119 ms instead of 731 ms |
+| Greeting from a stored clip | the user hears it about 0.14 seconds after Start |
+| All changes in the code together, with the draft | whole wait: 121 ms less |
+| Then also the voice server in India | whole wait: 550 ms less |
+
+- The closer voice server helped most. It is only a setting, and the best server depends on where you are.
+- The draft and the closer server help each other: the draft has the words early, and the server can say them at once.
+
+### Other questions
+
+5 runs each, before and after with the server in India.
+
+| The user says | First sound, p50, before | After | p95, before | After |
+| --- | --- | --- | --- | --- |
+| "Cancel order five six seven eight." | 4,091 ms | 2,098 ms | 4,209 ms | 2,372 ms |
+| "Yes, please." | 1,750 ms | 1,452 ms | 1,891 ms | 1,535 ms |
+| "Is it warmer in Pune or in London?" | 2,516 ms | 2,325 ms | 2,547 ms | 2,381 ms |
+
+- For the cancelled order, about 1.1 seconds of the difference come from Flux, which noticed the end sooner. We do not know why. After that, the draft was ready at once: the sound came 245 ms after the end was noticed, and before it took 1,079 ms.
+- "Yes, please." gets no draft, because the action must run first. It gains mostly from the faster voice.
+- The weather still needs a short line first ("Just a moment."), and that line comes after 2 seconds. So the first sound is only a little faster.
 - These are computer voices in a silent room. Real voices may give other results.
