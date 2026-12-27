@@ -7,6 +7,7 @@ import "./styles/base.css";
 import "./styles/stage.css";
 import "./styles/waveform.css";
 import "./styles/conversation.css";
+import "./styles/timing.css";
 
 const font = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font" });
 

@@ -2,8 +2,7 @@ import type { CSSProperties } from "react";
 import { useLiveBars } from "@/hooks/useLiveBars";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
-// percent
-const BAR_HEIGHTS = [
+const BAR_HEIGHTS = [ // percent
   5, 11, 15, 17, 9, 34, 36, 54, 21, 34, 37, 72,
   61, 41, 36, 47, 89, 63, 61, 21, 72, 68, 89, 38,
   41, 49, 75, 72, 36, 36, 32, 68, 42, 39, 11, 31,

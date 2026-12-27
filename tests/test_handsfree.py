@@ -5,7 +5,7 @@ import pytest_asyncio
 from fastapi.testclient import TestClient
 from voice import QUESTION, SILENCE, START_TALKING
 
-from benchmarks.simulate import QUESTION_FILE, read_sound, split_into_frames
+from benchmarks.caller import QUESTION_FILE, read_sound, split_into_frames
 from server.errors import ServiceError
 from server.main import app
 from server.state import State

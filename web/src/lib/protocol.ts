@@ -1,4 +1,4 @@
-import type { Marks } from "./turns.ts";
+import type { Marks } from "./timing.ts";
 
 export const SAMPLES_PER_SECOND = 16000;
 

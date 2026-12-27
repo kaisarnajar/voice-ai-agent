@@ -1,17 +1,12 @@
 import { useRef, useState } from "react";
 import { useConnection } from "@/hooks/useConnection";
-import { Speaker } from "@/lib/playback";
+import { Speaker } from "@/lib/speaker";
 import {
   readSoundMessage,
   type ServerMessage,
   type TurnState,
 } from "@/lib/protocol";
-import {
-  addMarks,
-  addSentence,
-  addTurn,
-  type Turn,
-} from "@/lib/turns";
+import { addMarks, addSentence, addTurn, type Turn } from "@/lib/turns";
 
 export type Voice = ReturnType<typeof useVoiceAgent>;
 
@@ -30,44 +25,43 @@ export function useVoiceAgent() {
   });
 
   function handleMessage(message: ServerMessage) {
-    if (message.type === "state") {
-      showState(message.state);
-    }
-    if (message.type === "live_text") {
-      setLiveText(message.text);
-    }
-    if (message.type === "question") {
-      setLiveText("");
-      setTurns((turns) => addTurn(turns, message.text));
-    }
-    if (message.type === "sentence") {
-      setTurns((turns) => addSentence(turns, message.text));
-    }
-    if (message.type === "audio_start") {
-      const replyId = message.reply_id;
-      speaker.current?.start(replyId, message.sample_rate, () =>
-        finishPlayback(replyId),
-      );
-      setTurns((turns) => addMarks(turns, message.marks));
-    }
-    if (message.type === "pause") {
-      speaker.current?.pause();
-    }
-    if (message.type === "resume") {
-      speaker.current?.resume();
-    }
-    if (message.type === "stop_playback") {
-      connection.sendMessage({
-        type: "playback_stopped",
-        reply_id: message.reply_id,
-        heard_seconds: speaker.current?.stop() ?? 0,
-      });
-    }
-    if (message.type === "turn_done") {
-      speaker.current?.finish(message.reply_id);
-    }
-    if (message.type === "turn_failed") {
-      setTurnError(message.message);
+    switch (message.type) {
+      case "state":
+        showState(message.state);
+        break;
+      case "live_text":
+        setLiveText(message.text);
+        break;
+      case "question":
+        setLiveText("");
+        setTurns((turns) => addTurn(turns, message.text));
+        break;
+      case "sentence":
+        setTurns((turns) => addSentence(turns, message.text));
+        break;
+      case "audio_start":
+        startPlayback(message.reply_id, message.sample_rate);
+        setTurns((turns) => addMarks(turns, message.marks));
+        break;
+      case "pause":
+        speaker.current?.pause();
+        break;
+      case "resume":
+        speaker.current?.resume();
+        break;
+      case "stop_playback":
+        connection.sendMessage({
+          type: "playback_stopped",
+          reply_id: message.reply_id,
+          heard_seconds: stopPlayback(),
+        });
+        break;
+      case "turn_done":
+        speaker.current?.finish(message.reply_id);
+        break;
+      case "turn_failed":
+        setTurnError(message.message);
+        break;
     }
   }
 
@@ -75,7 +69,7 @@ export function useVoiceAgent() {
     setTurnState(state);
     if (state === "user_speaking") setTurnError("");
     if (state === "listening") {
-      speaker.current?.stop();
+      stopPlayback();
       setLiveText("");
     }
   }
@@ -85,8 +79,14 @@ export function useVoiceAgent() {
     speaker.current?.add(replyId, sound);
   }
 
-  function finishPlayback(replyId: number) {
-    connection.sendMessage({ type: "playback_done", reply_id: replyId });
+  function startPlayback(replyId: number, sampleRate: number) {
+    speaker.current?.start(replyId, sampleRate, () => {
+      connection.sendMessage({ type: "playback_done", reply_id: replyId });
+    });
+  }
+
+  function stopPlayback() {
+    return speaker.current?.stop() ?? 0;
   }
 
   function endTurn() {
@@ -111,8 +111,7 @@ export function useVoiceAgent() {
   }
 
   function stop() {
-    const heardSeconds = speaker.current?.stop() ?? 0;
-    connection.sendMessage({ type: "stop", heard_seconds: heardSeconds });
+    connection.sendMessage({ type: "stop", heard_seconds: stopPlayback() });
     setTurnError("");
   }
 

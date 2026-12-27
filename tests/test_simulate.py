@@ -5,7 +5,7 @@ import wave
 
 import pytest
 
-from benchmarks.simulate import (
+from benchmarks.caller import (
     QUESTION_FILE,
     CallError,
     Interrupter,

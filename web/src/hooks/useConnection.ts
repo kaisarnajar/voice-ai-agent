@@ -30,6 +30,15 @@ export function useConnection(events: ConnectionEvents) {
   const onSound = useEffectEvent(events.onSound);
   const onEnd = useEffectEvent(events.onEnd);
 
+  function reset(newStatus: Status) {
+    setStatus(newStatus);
+    setErrorMessage("");
+    setSpeed(NO_SOUND);
+    setRoundTrip(null);
+  }
+
+  const onClose = useEffectEvent(() => reset("offline"));
+
   useEffect(() => {
     const { protocol, hostname } = window.location;
     const url =
@@ -49,33 +58,31 @@ export function useConnection(events: ConnectionEvents) {
       }
 
       const message: ServerMessage = JSON.parse(event.data);
-      if (message.type === "ready") {
-        readySocket.current = socket;
-        setStatus("connected");
-      }
-      if (message.type === "error") {
-        setErrorMessage(message.message);
-        setStatus("refused");
-      }
-      if (message.type === "stats") {
-        setSpeed(calculateSpeed(previousTotals, message));
-        previousTotals = message;
-
-        // The server returns this time in "pong".
-        socket.send(JSON.stringify({ type: "ping", t: performance.now() }));
-      }
-      if (message.type === "pong") {
-        setRoundTrip(performance.now() - message.t);
+      switch (message.type) {
+        case "ready":
+          readySocket.current = socket;
+          setStatus("connected");
+          break;
+        case "error":
+          setErrorMessage(message.message);
+          setStatus("refused");
+          break;
+        case "stats":
+          setSpeed(calculateSpeed(previousTotals, message));
+          previousTotals = message;
+          // The server returns this time in "pong".
+          socket.send(JSON.stringify({ type: "ping", t: performance.now() }));
+          break;
+        case "pong":
+          setRoundTrip(performance.now() - message.t);
+          break;
       }
       onMessage(message);
     };
 
     socket.onclose = () => {
       readySocket.current = null;
-      setErrorMessage("");
-      setSpeed(NO_SOUND);
-      setRoundTrip(null);
-      setStatus("offline");
+      onClose();
       onEnd();
     };
 
@@ -91,10 +98,7 @@ export function useConnection(events: ConnectionEvents) {
   }, [retryCount]);
 
   function retry() {
-    setErrorMessage("");
-    setStatus("connecting");
-    setSpeed(NO_SOUND);
-    setRoundTrip(null);
+    reset("connecting");
     setRetryCount(retryCount + 1);
   }
 

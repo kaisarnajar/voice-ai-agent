@@ -3,12 +3,12 @@ import { Bubble } from "@/components/Bubble";
 import { TimingChart } from "@/components/TimingChart";
 import type { Turn } from "@/lib/turns";
 
-type Props = {
+type TurnsProps = {
   turns: Turn[];
   liveText: string;
 };
 
-export function Turns({ turns, liveText }: Props) {
+export function Turns({ turns, liveText }: TurnsProps) {
   const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {

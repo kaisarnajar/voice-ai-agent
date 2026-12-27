@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Microphone } from "@/lib/capture";
+import { Microphone } from "@/lib/microphone";
 import type { AudioFrame } from "@/lib/protocol";
 
 export type MicrophoneState = "off" | "starting" | "on" | "failed";

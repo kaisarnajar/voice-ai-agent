@@ -10,21 +10,22 @@ export function Details({ speed, roundTrip }: DetailsProps) {
     <details className="details">
       <summary>Details</summary>
       <dl className="details-list">
-        <div>
-          <dt className="details-name">Frames / sec</dt>
-          <dd className="details-value">{speed.framesPerSecond}</dd>
-        </div>
-        <div>
-          <dt className="details-name">Bytes / sec</dt>
-          <dd className="details-value">
-            {speed.bytesPerSecond.toLocaleString("en")}
-          </dd>
-        </div>
-        <div>
-          <dt className="details-name">Round trip</dt>
-          <dd className="details-value">{formatRoundTrip(roundTrip)}</dd>
-        </div>
+        <Detail name="Frames / sec" value={speed.framesPerSecond} />
+        <Detail
+          name="Bytes / sec"
+          value={speed.bytesPerSecond.toLocaleString("en")}
+        />
+        <Detail name="Round trip" value={formatRoundTrip(roundTrip)} />
       </dl>
     </details>
+  );
+}
+
+function Detail({ name, value }: { name: string; value: string | number }) {
+  return (
+    <div>
+      <dt className="details-name">{name}</dt>
+      <dd className="details-value">{value}</dd>
+    </div>
   );
 }

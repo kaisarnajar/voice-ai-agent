@@ -1,12 +1,12 @@
 import { Turns } from "@/components/Turns";
 import type { Turn } from "@/lib/turns";
 
-type Props = {
+type ConversationPanelProps = {
   turns: Turn[];
   liveText: string;
 };
 
-export function ConversationPanel({ turns, liveText }: Props) {
+export function ConversationPanel({ turns, liveText }: ConversationPanelProps) {
   const isEmpty = turns.length === 0 && !liveText;
 
   return (

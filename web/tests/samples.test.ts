@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SampleReader, toDecimals } from "../src/lib/samples.ts";
+import { Schedule } from "../src/lib/schedule.ts";
+import { VOICE_RATE } from "../src/lib/speaker.ts";
+
+test("whole numbers become decimals between -1 and 1", () => {
+  const sound = new Int16Array([0, 16384, -16384, -32768]).buffer;
+
+  assert.deepEqual([...toDecimals(sound)], [0, 0.5, -0.5, -1]);
+});
+
+test("the loudest sample stays below 1", () => {
+  const [loudest] = toDecimals(new Int16Array([32767]).buffer);
+
+  assert.ok(loudest > 0.999 && loudest < 1);
+});
+
+function makeTone() {
+  const samples = new Int16Array(VOICE_RATE);
+  for (let i = 0; i < samples.length; i++) {
+    samples[i] = Math.sin((2 * Math.PI * 440 * i) / VOICE_RATE) * 10000;
+  }
+  return samples.buffer;
+}
+
+test("a tone cut into odd pieces comes out the same, without gaps", () => {
+  const tone = makeTone();
+  const reader = new SampleReader();
+  const schedule = new Schedule();
+  const played: number[] = [];
+  let previousEnd: number | null = null;
+
+  const PIECE_SIZE = 1921; // an odd number, so it cuts samples in half
+  for (let from = 0; from < tone.byteLength; from += PIECE_SIZE) {
+    const samples = reader.read(tone.slice(from, from + PIECE_SIZE));
+    const duration = samples.length / VOICE_RATE;
+    const start = schedule.add(0, duration);
+    if (previousEnd !== null) assert.equal(start, previousEnd);
+    previousEnd = start + duration;
+    played.push(...samples);
+  }
+
+  assert.deepEqual(played, [...toDecimals(tone)]);
+  assert.equal(schedule.gaps, 0);
+});
+
+test("half a sample waits for its other half", () => {
+  const reader = new SampleReader();
+  const bytes = new Uint8Array(new Int16Array([16384]).buffer);
+  assert.equal(reader.read(bytes.slice(0, 1).buffer).length, 0);
+  assert.deepEqual([...reader.read(bytes.slice(1).buffer)], [0.5]);
+});

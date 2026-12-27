@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from voice import QUESTION, SILENCE
 
-from benchmarks.simulate import QUESTION_FILE, read_sound, split_into_frames
+from benchmarks.caller import QUESTION_FILE, read_sound, split_into_frames
 from server.audio import FRAME_MS
 from server.flux import FluxEvent, TurnChange
 from server.main import app
