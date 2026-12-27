@@ -4,6 +4,7 @@ import json
 import pytest
 
 from server.errors import ServiceError
+from server.llm import ToolCall
 
 TIMES_UNTIL_SOUND = [
     "end_noticed",
@@ -135,3 +136,22 @@ async def test_no_sound_from_deepgram_is_explained(ask, stand_in):
     stand_in.is_silent = True
     with pytest.raises(ServiceError, match="sent no sound"):
         await ask()
+
+
+@pytest.mark.asyncio
+async def test_a_tool_call_is_never_spoken(
+    ask, conversation, page, stand_in, monkeypatch
+):
+    tool_call = ToolCall("call_1", "find_order", {"order_id": "1234"})
+
+    async def stream_reply(request):
+        yield "Let me check."
+        yield tool_call
+
+    monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
+    await ask()
+    assert conversation.turn.answer == ["Let me check."]
+    assert conversation.turn.tool_calls == [tool_call]
+    assert [event for event in page.events if event[0] == "play"] == [
+        ("play", b"Let me check.")
+    ]

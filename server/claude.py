@@ -2,14 +2,16 @@ import logging
 from collections.abc import AsyncIterator
 
 import anthropic
+from anthropic.types import Message
 
 from server.errors import ServiceError
-from server.llm import AnswerCutOff, LLMRequest
+from server.llm import AnswerCutOff, LLMRequest, ToolCall
 from server.tools.registry import Tool
 
 TIMEOUT = 10.0  # seconds
 MAX_TOKENS = 1024  # for the answer and the thinking before it
 STOPPED_EARLY = "The AI model stopped in the middle of its answer."
+BROKEN_TOOL_CALL = "The AI model sent a tool request that we cannot read."
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -24,7 +26,7 @@ class ClaudeLanguageModel:
         self.model = model
         self.client = client
 
-    async def stream_reply(self, request: LLMRequest) -> AsyncIterator[str]:
+    async def stream_reply(self, request: LLMRequest) -> AsyncIterator[str | ToolCall]:
         system = [{"type": "text", "text": text} for text in request.instructions]
         try:
             async with self.client.messages.stream(
@@ -41,8 +43,12 @@ class ClaudeLanguageModel:
                 message = await stream.get_final_message()
         except anthropic.APIError as error:
             raise explain_error(error) from None
+        except ValueError:  # the inputs of a tool call are not valid JSON
+            raise ServiceError(BROKEN_TOOL_CALL) from None
 
         check_ending(message.stop_reason)
+        for tool_call in find_tool_calls(message):
+            yield tool_call
 
 
 def describe_tool(tool: Tool) -> dict:
@@ -51,6 +57,14 @@ def describe_tool(tool: Tool) -> dict:
         "description": tool.description,
         "input_schema": tool.make_input_schema(),
     }
+
+
+def find_tool_calls(message: Message) -> list[ToolCall]:
+    return [
+        ToolCall(block.id, block.name, block.input)
+        for block in message.content
+        if block.type == "tool_use"
+    ]
 
 
 def check_ending(stop_reason: str | None) -> None:

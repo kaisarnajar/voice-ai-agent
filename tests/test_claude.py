@@ -7,7 +7,7 @@ import pytest
 
 from server.claude import ClaudeLanguageModel
 from server.errors import ServiceError
-from server.llm import AnswerCutOff, LLMRequest
+from server.llm import AnswerCutOff, LLMRequest, ToolCall
 from server.tools.registry import Tool
 
 INSTRUCTIONS = ["Be friendly.", "Today is Monday."]
@@ -60,6 +60,12 @@ def make_block(index, block, deltas):
 def make_text(*pieces, index=0):
     deltas = [{"type": "text_delta", "text": piece} for piece in pieces]
     return make_block(index, {"type": "text", "text": ""}, deltas)
+
+
+def make_tool_call(call_id, name, *parts, index=0):
+    block = {"type": "tool_use", "id": call_id, "name": name, "input": {}}
+    deltas = [{"type": "input_json_delta", "partial_json": part} for part in parts]
+    return make_block(index, block, deltas)
 
 
 def make_end(stop_reason="end_turn"):
@@ -218,3 +224,52 @@ async def test_a_failed_connection_is_explained(problem, error):
 
     with pytest.raises(ServiceError, match=error):
         await ask(pretend_anthropic)
+
+
+@pytest.mark.asyncio
+async def test_a_tool_call_in_parts_is_joined():
+    tool_call = make_tool_call("call_1", "find_order", '{"order', '_id": "12', '34"}')
+    recorded = stream(make_start(), tool_call, make_end("tool_use"))
+    assert await ask(lambda request: recorded) == [
+        ToolCall("call_1", "find_order", {"order_id": "1234"})
+    ]
+
+
+@pytest.mark.asyncio
+async def test_text_comes_before_two_tool_calls():
+    recorded = stream(
+        make_start(),
+        make_text("Let me check."),
+        make_tool_call("call_1", "get_weather", '{"city": "Pune"}', index=1),
+        make_tool_call("call_2", "get_weather", '{"city": "Delhi"}', index=2),
+        make_end("tool_use"),
+    )
+    assert await ask(lambda request: recorded) == [
+        "Let me check.",
+        ToolCall("call_1", "get_weather", {"city": "Pune"}),
+        ToolCall("call_2", "get_weather", {"city": "Delhi"}),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_tool_call_without_inputs():
+    recorded = stream(
+        make_start(), make_tool_call("call_1", "say_time"), make_end("tool_use")
+    )
+    assert await ask(lambda request: recorded) == [ToolCall("call_1", "say_time", {})]
+
+
+@pytest.mark.asyncio
+async def test_broken_inputs_are_explained():
+    tool_call = make_tool_call("call_1", "find_order", '{"order_id": oops}')
+    recorded = stream(make_start(), tool_call, make_end("tool_use"))
+    with pytest.raises(ServiceError, match="cannot read"):
+        await ask(lambda request: recorded)
+
+
+@pytest.mark.asyncio
+async def test_a_tool_call_that_was_cut_off_is_not_used():
+    tool_call = make_tool_call("call_1", "find_order", '{"order_id": "12')
+    recorded = stream(make_start(), tool_call, make_end("max_tokens"))
+    with pytest.raises(AnswerCutOff):
+        await ask(lambda request: recorded)

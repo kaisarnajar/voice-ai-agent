@@ -5,7 +5,7 @@ from pathlib import Path
 from server.conversation import ConversationMemory
 from server.errors import ServiceError, find_first_error
 from server.history import keep_heard
-from server.llm import AnswerCutOff, LLMRequest
+from server.llm import AnswerCutOff, LLMRequest, ToolCall
 from server.page import Page
 from server.sentences import SentenceSplitter
 from server.services import Services
@@ -71,6 +71,7 @@ class Turn:
         self.trace = trace
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
         self.answer: list[str] = []
+        self.tool_calls: list[ToolCall] = []
         self.sentence_ends: list[float] = []
 
     def is_asking(self, heard_seconds: float) -> bool:
@@ -104,6 +105,9 @@ class Turn:
         splitter = SentenceSplitter()
         try:
             async for piece in self.services.language_model.stream_reply(request):
+                if isinstance(piece, ToolCall):
+                    self.tool_calls.append(piece)
+                    continue
                 self.trace.mark_first("first_words")
                 for sentence in splitter.add(piece):
                     await self.hand_over(sentence)

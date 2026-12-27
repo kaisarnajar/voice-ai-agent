@@ -12,10 +12,19 @@ class LLMRequest:
     tools: list[Tool] = field(default_factory=list)
 
 
+@dataclass
+class ToolCall:
+    """The model asks us to run a tool."""
+
+    call_id: str
+    tool_name: str
+    inputs: dict
+
+
 class LanguageModel(Protocol):
     """What every language model must be able to do."""
 
-    def stream_reply(self, request: LLMRequest) -> AsyncIterator[str]: ...
+    def stream_reply(self, request: LLMRequest) -> AsyncIterator[str | ToolCall]: ...
 
 
 class AnswerCutOff(Exception):
