@@ -3,8 +3,8 @@ from collections.abc import AsyncIterator
 
 import anthropic
 
+from server.conversation import ClaudeRequest
 from server.errors import ServiceError
-from server.prompts import VOICE_PROMPT
 
 TIMEOUT = 10.0  # seconds
 MAX_TOKENS = 1024  # for the answer and the thinking before it
@@ -27,13 +27,13 @@ class ClaudeLanguageModel:
         self.model = model
         self.client = client
 
-    async def stream_reply(self, messages: list[dict]) -> AsyncIterator[str]:
+    async def stream_reply(self, request: ClaudeRequest) -> AsyncIterator[str]:
         try:
             async with self.client.messages.stream(
                 model=self.model,
                 max_tokens=MAX_TOKENS,
-                system=VOICE_PROMPT,
-                messages=messages,
+                system=request.system,
+                messages=request.messages,
                 output_config={"effort": "low"},  # think little, answer fast
             ) as stream:
                 # text_stream skips the model's thinking.

@@ -68,7 +68,7 @@ def test_a_failed_turn_is_shown_and_the_next_one_works(
 def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch):
     normal_reply = stand_in.stream_reply
 
-    async def never_finish(messages):
+    async def never_finish(request):
         yield "One. "
         await asyncio.sleep(60)
 
@@ -99,7 +99,7 @@ def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch)
 
 
 def test_the_turn_stops_when_the_browser_leaves(stand_in, monkeypatch):
-    async def never_answer(messages):
+    async def never_answer(request):
         await asyncio.sleep(60)
         yield "Too late."
 

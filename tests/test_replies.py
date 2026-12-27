@@ -19,7 +19,7 @@ from server.pipeline import APOLOGY
 async def test_the_answer_ends_well(
     ask, conversation, page, stand_in, monkeypatch, pieces, is_cut_off, answer
 ):
-    async def stream_reply(messages):
+    async def stream_reply(request):
         for piece in pieces:
             yield piece
         if is_cut_off:
@@ -33,4 +33,4 @@ async def test_the_answer_ends_well(
     assert " ".join(shown) == answer
     assert spoken == shown
     assert {"first_words", "first_sentence", "first_audio"} <= page.marks.keys()
-    assert conversation.messages[-1] == {"role": "assistant", "content": answer}
+    assert conversation.memory.messages[-1] == {"role": "assistant", "content": answer}

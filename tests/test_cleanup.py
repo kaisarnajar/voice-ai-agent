@@ -24,7 +24,7 @@ def closed_voices(stand_in, monkeypatch):
     closed = []
     normal_open_stream = stand_in.open_stream
 
-    async def never_finish(messages):
+    async def never_finish(request):
         yield "One. "
         await asyncio.sleep(60)
 

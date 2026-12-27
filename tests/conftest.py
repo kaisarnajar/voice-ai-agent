@@ -78,10 +78,10 @@ class StandIn:
         self.requests = []
         self.is_speech_open = False
 
-    async def stream_reply(self, messages):
-        self.requests.append(messages)
+    async def stream_reply(self, request):
+        self.requests.append(request.messages)
         yield "Answer to: "
-        yield messages[-1]["content"]
+        yield request.messages[-1]["content"]
 
     @asynccontextmanager
     async def open_stream(self):

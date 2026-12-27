@@ -36,8 +36,8 @@ def written(stand_in, monkeypatch):
     """The model writes two sentences, and then one more for each wait."""
     pieces = []
 
-    async def stream_reply(messages):
-        stand_in.requests.append(messages)
+    async def stream_reply(request):
+        stand_in.requests.append(request.messages)
         for piece in ["One two. ", "Three four. "]:
             pieces.append(piece)
             yield piece
@@ -68,16 +68,19 @@ async def test_only_the_heard_part_is_remembered(ask_out_loud, session, written)
     await session.stop(heard_seconds=1.5)  # each sentence takes one second
 
     remembered = [USER, agent(f"One two. Three… {INTERRUPTED}")]
-    assert session.conversation.messages == remembered
+    assert session.conversation.memory.messages == remembered
 
 
 @pytest.mark.asyncio
 async def test_a_completely_written_answer_is_cut_too(ask_out_loud, session):
     await ask_out_loud(wait_for="turn_done")
-    assert session.conversation.messages == [USER, agent("Answer to: Hello?")]
+    assert session.conversation.memory.messages == [USER, agent("Answer to: Hello?")]
 
     await session.stop(heard_seconds=0.4)
-    assert session.conversation.messages == [USER, agent(f"Answer… {INTERRUPTED}")]
+    assert session.conversation.memory.messages == [
+        USER,
+        agent(f"Answer… {INTERRUPTED}"),
+    ]
 
 
 @pytest.mark.asyncio
@@ -85,7 +88,7 @@ async def test_a_stop_before_the_first_sound(ask_out_loud, session, stand_in):
     stand_in.is_silent = True
     await ask_out_loud(wait_for="question")
     await session.stop(heard_seconds=0)
-    assert session.conversation.messages == [USER, agent(INTERRUPTED)]
+    assert session.conversation.memory.messages == [USER, agent(INTERRUPTED)]
 
 
 @pytest.mark.asyncio
@@ -93,7 +96,7 @@ async def test_a_stop_after_the_answer_changes_nothing(ask_out_loud, session):
     await ask_out_loud(wait_for="turn_done")
     await session.finish_playback(1)
     await session.stop(heard_seconds=0)
-    assert session.conversation.messages == [USER, agent("Answer to: Hello?")]
+    assert session.conversation.memory.messages == [USER, agent("Answer to: Hello?")]
 
 
 @pytest.mark.asyncio
@@ -102,7 +105,7 @@ async def test_a_turn_that_has_not_begun_keeps_the_last_one(ask_out_loud, sessio
     session.start_turn("Next?")  # its task has not run yet
     assert session.state is State.AGENT_TURN
     await session.stop(heard_seconds=0)
-    assert session.conversation.messages == [USER, agent("Answer to: Hello?")]
+    assert session.conversation.memory.messages == [USER, agent("Answer to: Hello?")]
 
 
 @pytest.mark.asyncio
@@ -139,10 +142,10 @@ async def test_the_browser_says_how_much_was_heard(
     session.receive_heard_seconds(1, 0.9)  # the second one is ignored
     await task
     heard = [USER, agent(f"Answer… {INTERRUPTED}")]
-    assert session.conversation.messages == heard
+    assert session.conversation.memory.messages == heard
 
     session.receive_heard_seconds(1, 0.9)  # and a late one too
-    assert session.conversation.messages == heard
+    assert session.conversation.memory.messages == heard
 
 
 @pytest.mark.asyncio
@@ -155,7 +158,7 @@ async def test_a_silent_browser_does_not_block_us(
 
     await asyncio.wait_for(interruption(), timeout=1)
     remembered = [USER, agent(f"Answer… {INTERRUPTED}")]
-    assert session.conversation.messages == remembered
+    assert session.conversation.memory.messages == remembered
 
 
 @pytest.mark.asyncio
@@ -169,7 +172,7 @@ async def test_a_report_about_an_old_reply_does_not_count(
     session.receive_heard_seconds(1, 0.4)
     await task
     remembered = [USER, agent(f"Answer… {INTERRUPTED}")]
-    assert session.conversation.messages == remembered
+    assert session.conversation.memory.messages == remembered
 
 
 @pytest.mark.asyncio
@@ -179,7 +182,7 @@ async def test_before_the_first_sound_there_is_nothing_to_ask(
     stand_in.is_silent = True
     await ask_out_loud(wait_for="question")
     await interruption()
-    assert session.conversation.messages == [USER, agent(INTERRUPTED)]
+    assert session.conversation.memory.messages == [USER, agent(INTERRUPTED)]
     assert "stop_playback" not in [message["type"] for message in browser.messages]
 
 
@@ -223,7 +226,7 @@ def test_a_real_connection_waits_for_the_report(monkeypatch):
         ws.send_json({"type": "playback_stopped", "reply_id": 1, "heard_seconds": 0.4})
         waiting.result(timeout=1)
     remembered = [USER, agent(f"Answer… {INTERRUPTED}")]
-    assert sessions[0].conversation.messages == remembered
+    assert sessions[0].conversation.memory.messages == remembered
 
 
 def read_until(ws, message_type):

@@ -2,6 +2,7 @@ import asyncio
 import math
 from pathlib import Path
 
+from server.conversation import ClaudeRequest, ConversationMemory
 from server.errors import ServiceError, find_first_error
 from server.history import keep_heard
 from server.llm import AnswerCutOff
@@ -19,8 +20,7 @@ class Conversation:
     def __init__(self, services: Services, trace_file: Path = TRACE_FILE):
         self.services = services
         self.trace_file = trace_file
-        self.messages: list[dict] = []
-        self.earlier_messages: list[dict] = []  # before the newest turn
+        self.memory = ConversationMemory()
         self.turn: Turn | None = None  # the newest one
 
     async def run_turn(
@@ -31,12 +31,12 @@ class Conversation:
             trace.include_silence(silence_ms)
         turn = Turn(reply_id, question, self.services, page, trace)
         self.turn = turn
-        self.earlier_messages = self.messages
+        self.memory.start_turn()
         status = "error"
         try:
-            await turn.run(self.earlier_messages)
+            await turn.run(self.memory.build_request(question))
             # Remembered only now, so a failed turn leaves nothing behind.
-            self.remember(turn, " ".join(turn.answer))
+            self.memory.remember(question, " ".join(turn.answer))
             status = "done"
             return trace
         except asyncio.CancelledError:
@@ -52,14 +52,7 @@ class Conversation:
         if turn is None or turn.reply_id != reply_id:  # that turn has not begun yet
             return
         answer = keep_heard(turn.answer, turn.sentence_ends, heard_seconds)
-        self.remember(turn, answer)
-
-    def remember(self, turn: "Turn", answer: str) -> None:
-        self.messages = [
-            *self.earlier_messages,
-            turn.user_message,
-            {"role": "assistant", "content": answer},
-        ]
+        self.memory.remember(turn.question, answer)
 
 
 class Turn:
@@ -73,7 +66,6 @@ class Turn:
     ):
         self.reply_id = reply_id
         self.question = question
-        self.user_message = {"role": "user", "content": question}
         self.services = services
         self.page = page
         self.trace = trace
@@ -100,18 +92,18 @@ class Turn:
             sentence_start = sentence_end
         return " ".join(sentences)
 
-    async def run(self, earlier_messages: list[dict]) -> None:
+    async def run(self, request: ClaudeRequest) -> None:
         await self.page.show_question(self.question)
 
         # If one task fails, the other one stops too.
         async with asyncio.TaskGroup() as tasks:
-            tasks.create_task(self.write([*earlier_messages, self.user_message]))
+            tasks.create_task(self.write(request))
             tasks.create_task(self.speak())
 
-    async def write(self, messages: list[dict]) -> None:
+    async def write(self, request: ClaudeRequest) -> None:
         splitter = SentenceSplitter()
         try:
-            async for piece in self.services.language_model.stream_reply(messages):
+            async for piece in self.services.language_model.stream_reply(request):
                 self.trace.mark_first("first_words")
                 for sentence in splitter.add(piece):
                     await self.hand_over(sentence)

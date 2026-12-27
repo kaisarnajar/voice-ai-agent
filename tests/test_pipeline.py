@@ -47,7 +47,7 @@ async def test_the_page_gets_the_times_with_the_first_sound(ask, page):
 async def test_the_agent_speaks_before_the_answer_is_complete(
     ask, conversation, page, stand_in, monkeypatch
 ):
-    async def stream_reply(messages):
+    async def stream_reply(request):
         yield "One. "
         # Go on only after the page has the sound of "One."
         await asyncio.wait_for(page.has_sound.wait(), timeout=1)
@@ -60,7 +60,7 @@ async def test_the_agent_speaks_before_the_answer_is_complete(
     sounds = [event[1] for event in page.events if event[0] == "play"]
     assert sounds == [b"One.", b"Two.", b"Three."]
     assert page.events.count(("start_sound",)) == 1
-    assert conversation.messages[-1]["content"] == "One. Two. Three."
+    assert conversation.memory.messages[-1]["content"] == "One. Two. Three."
 
 
 @pytest.mark.asyncio
@@ -84,13 +84,13 @@ async def test_a_failed_turn_is_saved_but_not_remembered(ask, conversation, stan
     with pytest.raises(ServiceError, match="took too long"):
         await ask()
 
-    assert conversation.messages == []
+    assert conversation.memory.messages == []
     assert not stand_in.is_speech_open
     assert read_traces(conversation)[0]["status"] == "error"
 
     stand_in.speak_error = None
     await ask()
-    assert len(conversation.messages) == 2
+    assert len(conversation.memory.messages) == 2
     assert read_traces(conversation)[1]["turn_id"] == 2
 
 
@@ -98,7 +98,7 @@ async def test_a_failed_turn_is_saved_but_not_remembered(ask, conversation, stan
 async def test_when_the_language_model_fails_the_voice_stops_too(
     ask, conversation, page, stand_in, monkeypatch
 ):
-    async def stream_reply(messages):
+    async def stream_reply(request):
         yield "One. "
         await page.has_sound.wait()
         raise ServiceError("The AI model stopped.")
@@ -107,14 +107,14 @@ async def test_when_the_language_model_fails_the_voice_stops_too(
     with pytest.raises(ServiceError, match="The AI model stopped"):
         await ask()
     assert not stand_in.is_speech_open
-    assert conversation.messages == []
+    assert conversation.memory.messages == []
 
 
 @pytest.mark.asyncio
 async def test_a_stopped_turn_closes_everything(
     ask, conversation, page, stand_in, monkeypatch
 ):
-    async def stream_reply(messages):
+    async def stream_reply(request):
         yield "One. "
         await asyncio.sleep(60)
 
@@ -126,7 +126,7 @@ async def test_a_stopped_turn_closes_everything(
         await turn
 
     assert not stand_in.is_speech_open
-    assert conversation.messages == []
+    assert conversation.memory.messages == []
     assert read_traces(conversation)[0]["status"] == "stopped"
 
 

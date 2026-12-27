@@ -109,7 +109,7 @@ async def test_the_user_goes_on_while_the_agent_is_thinking(
 ):
     normal_reply = stand_in.stream_reply
 
-    async def think_forever(messages):
+    async def think_forever(request):
         await asyncio.sleep(60)
         yield "Never."
 
@@ -187,8 +187,8 @@ async def asking_session(session, browser, stand_in, monkeypatch):
     """The agent says TWO_SENTENCES, each one second long."""
     normal_reply = stand_in.stream_reply
 
-    async def ask_back(messages):
-        stand_in.requests.append(messages)
+    async def ask_back(request):
+        stand_in.requests.append(request.messages)
         yield TWO_SENTENCES
 
     monkeypatch.setattr(stand_in, "stream_reply", ask_back)
