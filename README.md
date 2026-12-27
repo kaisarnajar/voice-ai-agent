@@ -104,6 +104,12 @@ To speak over the answer, use `--over`:
 python -m benchmarks.simulate --over benchmarks/wait.wav
 ```
 
+The server saves the times of every turn in `traces.jsonl`. This shows the usual wait (p50) and the slow ones (p95 and p99), and marks each step that is too slow. It costs nothing.
+
+```bash
+python -m benchmarks.analyze
+```
+
 ## Run the checks
 
 Server, from the main folder with `.venv` active:
