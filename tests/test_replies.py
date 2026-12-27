@@ -1,7 +1,7 @@
 import pytest
 
 from server.llm import AnswerCutOff
-from server.pipeline import APOLOGY
+from server.turn import APOLOGY
 
 
 @pytest.mark.asyncio

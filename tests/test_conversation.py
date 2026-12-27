@@ -1,88 +1,137 @@
-from datetime import datetime
-from zoneinfo import ZoneInfo
+import asyncio
+import json
 
 import pytest
 
-from server.conversation import ConversationMemory
-from server.prompts import VOICE_PROMPT
+from server.errors import ServiceError
 
-EVENING = datetime(2026, 12, 27, 23, 50, tzinfo=ZoneInfo("Asia/Kolkata"))
-TODAY = (
-    "Today is Sunday, 27 December 2026. The time zone of the user is IST (UTC+05:30)."
-)
-
-
-@pytest.fixture
-def memory():
-    return ConversationMemory(clock=lambda: EVENING)
+TIMES_UNTIL_SOUND = [
+    "end_noticed",
+    "first_words",
+    "first_sentence",
+    "first_audio",
+]
 
 
-def user(text):
-    return {"role": "user", "content": text}
+def read_traces(conversation):
+    lines = conversation.trace_file.read_text().splitlines()
+    return [json.loads(line) for line in lines]
 
 
-def agent(text):
-    return {"role": "assistant", "content": text}
+@pytest.mark.asyncio
+async def test_a_turn_gives_text_sound_and_times(ask, conversation, page):
+    trace = await ask()
+
+    assert page.events == [
+        ("question", "Hello?"),
+        ("sentence", "Answer to: Hello?"),
+        ("start_sound",),
+        ("play", b"Answer to: Hello?"),
+    ]
+    [saved] = read_traces(conversation)
+    assert saved["turn_id"] == 1
+    assert saved["status"] == "done"
+    assert set(saved["marks"]) == {*TIMES_UNTIL_SOUND, "llm_done", "tts_done"}
+    assert saved["marks"] == trace.marks
 
 
-def test_the_first_request_has_the_prompt_and_the_question(memory):
-    memory.start_turn()
-    request = memory.build_request("Hello?")
-    assert request.instructions == [VOICE_PROMPT, TODAY]
-    assert request.messages == [user("Hello?")]
+@pytest.mark.asyncio
+async def test_the_page_gets_the_times_with_the_first_sound(ask, page):
+    await ask()
+
+    times = [page.marks[name] for name in TIMES_UNTIL_SOUND]
+    assert times == sorted(times)
 
 
-def test_after_midnight_the_date_is_the_next_day():
-    times = [EVENING, EVENING.replace(day=28, hour=0)]
-    memory = ConversationMemory(clock=lambda: times.pop(0))
-    assert "Sunday, 27 December" in memory.build_request("One?").instructions[1]
-    assert "Monday, 28 December" in memory.build_request("Two?").instructions[1]
+@pytest.mark.asyncio
+async def test_the_agent_speaks_before_the_answer_is_complete(
+    ask, conversation, page, stand_in, monkeypatch
+):
+    async def stream_reply(request):
+        yield "One. "
+        # Go on only after the page has the sound of "One."
+        await asyncio.wait_for(page.has_sound.wait(), timeout=1)
+        yield "Two. Three"
+        yield "."
+
+    monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
+    await ask()
+
+    sounds = [event[1] for event in page.events if event[0] == "play"]
+    assert sounds == [b"One.", b"Two.", b"Three."]
+    assert page.events.count(("start_sound",)) == 1
+    assert conversation.memory.messages[-1]["content"] == "One. Two. Three."
 
 
-def test_the_real_clock_knows_its_time_zone():
-    assert "(UTC" in ConversationMemory().build_request("One?").instructions[1]
+@pytest.mark.asyncio
+async def test_the_agent_remembers_earlier_turns(ask, stand_in):
+    stand_in.question = "First"
+    await ask()
+    stand_in.question = "Second"
+    await ask()
 
-
-def test_the_prompt_stays_the_same_in_every_turn(memory):
-    for question in ["One?", "Two?", "Three?"]:
-        memory.start_turn()
-        assert memory.build_request(question).instructions == [VOICE_PROMPT, TODAY]
-        memory.remember(question, "Yes.")
-
-
-def test_earlier_turns_come_before_the_new_question(memory):
-    memory.start_turn()
-    memory.remember("One?", "Yes.")
-    memory.start_turn()
-    memory.remember("Two?", "No.")
-
-    memory.start_turn()
-    assert memory.build_request("Three?").messages == [
-        user("One?"),
-        agent("Yes."),
-        user("Two?"),
-        agent("No."),
-        user("Three?"),
+    assert stand_in.requests[0] == [{"role": "user", "content": "First"}]
+    assert stand_in.requests[1] == [
+        {"role": "user", "content": "First"},
+        {"role": "assistant", "content": "Answer to: First"},
+        {"role": "user", "content": "Second"},
     ]
 
 
-def test_a_failed_turn_leaves_nothing_behind(memory):
-    memory.start_turn()
-    memory.build_request("One?")  # no answer follows
+@pytest.mark.asyncio
+async def test_a_failed_turn_is_saved_but_not_remembered(ask, conversation, stand_in):
+    stand_in.speak_error = ServiceError("Deepgram took too long.")
+    with pytest.raises(ServiceError, match="took too long"):
+        await ask()
 
-    memory.start_turn()
-    assert memory.build_request("Two?").messages == [user("Two?")]
+    assert conversation.memory.messages == []
+    assert not stand_in.is_speech_open
+    assert read_traces(conversation)[0]["status"] == "error"
+
+    stand_in.speak_error = None
+    await ask()
+    assert len(conversation.memory.messages) == 2
+    assert read_traces(conversation)[1]["turn_id"] == 2
 
 
-def test_an_interruption_replaces_the_whole_answer(memory):
-    memory.start_turn()
-    memory.remember("One?", "Yes.")
-    memory.start_turn()
-    memory.remember("Two?", "A long answer.")
-    memory.remember("Two?", "A long…")
-    assert memory.messages == [
-        user("One?"),
-        agent("Yes."),
-        user("Two?"),
-        agent("A long…"),
-    ]
+@pytest.mark.asyncio
+async def test_when_the_language_model_fails_the_voice_stops_too(
+    ask, conversation, page, stand_in, monkeypatch
+):
+    async def stream_reply(request):
+        yield "One. "
+        await page.has_sound.wait()
+        raise ServiceError("The AI model stopped.")
+
+    monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
+    with pytest.raises(ServiceError, match="The AI model stopped"):
+        await ask()
+    assert not stand_in.is_speech_open
+    assert conversation.memory.messages == []
+
+
+@pytest.mark.asyncio
+async def test_a_stopped_turn_closes_everything(
+    ask, conversation, page, stand_in, monkeypatch
+):
+    async def stream_reply(request):
+        yield "One. "
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
+    turn = asyncio.create_task(ask())
+    await page.has_sound.wait()
+    turn.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await turn
+
+    assert not stand_in.is_speech_open
+    assert conversation.memory.messages == []
+    assert read_traces(conversation)[0]["status"] == "stopped"
+
+
+@pytest.mark.asyncio
+async def test_no_sound_from_deepgram_is_explained(ask, stand_in):
+    stand_in.is_silent = True
+    with pytest.raises(ServiceError, match="sent no sound"):
+        await ask()

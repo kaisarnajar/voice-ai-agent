@@ -1,0 +1,2 @@
+[lint]
+logger-objects = ["server.log.logger"]

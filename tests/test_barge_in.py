@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 
 from server.flux import FluxEvent, TurnChange
-from server.history import INTERRUPTED
+from server.spoken_answer import INTERRUPTED
 from server.state import State
 
 QUESTION = "What about Mars?"
@@ -98,7 +98,7 @@ async def test_one_real_word_counts_when_the_user_has_finished(
 
 @pytest.mark.asyncio
 async def test_real_words_count_without_a_pause(speaking_session, browser):
-    assert not speaking_session.is_paused  # for example, after a long noise
+    assert not speaking_session.talk_over.is_paused  # for example, after a long noise
     await say(speaking_session, QUESTION)
     assert "stop_playback" in get_types(browser)
 
@@ -295,7 +295,7 @@ async def test_the_user_may_repeat_the_agents_words_after_the_answer(
 ):
     set_heard_seconds(asking_session, 2.0, monkeypatch)
     await asking_session.finish_playback(1)
-    asking_session.reply_ended_at = -math.inf  # long ago
+    asking_session.talk_over.reply_ended_at = -math.inf  # long ago
     await say_everything(asking_session, "Hear more.")
     await browser.wait_for("turn_done")
     assert stand_in.requests[1][-1]["content"] == "Hear more."

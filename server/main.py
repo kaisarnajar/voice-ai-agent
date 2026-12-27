@@ -1,10 +1,10 @@
 import asyncio
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from server.config import load_settings
+from server.log import logger
 from server.messages import (
     PROTOCOL_VERSION,
     MessageError,
@@ -15,9 +15,6 @@ from server.services import create_services
 from server.session import ReceivedAudio, Session
 
 STATS_INTERVAL = 1.0  # seconds
-
-# With Uvicorn's logger, our lines appear in the same terminal.
-logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
@@ -75,7 +72,7 @@ async def handle_message(ws: WebSocket, session: Session, message: dict) -> None
         if audio is not None:
             check_audio_frame(audio)
             session.add_audio(audio)
-            await session.pause_for_user(audio)
+            await session.talk_over.add_audio(audio)
         else:
             await handle_text_message(ws, session, text)
     except MessageError as error:
@@ -84,21 +81,16 @@ async def handle_message(ws: WebSocket, session: Session, message: dict) -> None
 
 async def handle_text_message(ws: WebSocket, session: Session, text: str) -> None:
     message = read_text_message(text)
-
-    if message["type"] == "hello":
-        await ws.send_json({"type": "ready", "version": PROTOCOL_VERSION})
-
-    if message["type"] == "ping":
-        await ws.send_json({"type": "pong", "t": message["t"]})
-
-    if message["type"] == "start":
-        session.start()
-
-    if message["type"] == "playback_done":
-        await session.finish_playback(message["reply_id"])
-
-    if message["type"] == "playback_stopped":
-        session.receive_heard_seconds(message["reply_id"], message["heard_seconds"])
-
-    if message["type"] == "stop":
-        await session.stop(message["heard_seconds"])
+    match message["type"]:
+        case "hello":
+            await ws.send_json({"type": "ready", "version": PROTOCOL_VERSION})
+        case "ping":
+            await ws.send_json({"type": "pong", "t": message["t"]})
+        case "start":
+            session.start()
+        case "playback_done":
+            await session.finish_playback(message["reply_id"])
+        case "playback_stopped":
+            session.receive_heard_seconds(message["reply_id"], message["heard_seconds"])
+        case "stop":
+            await session.stop(message["heard_seconds"])

@@ -34,7 +34,7 @@ async def hear(session, text, change=TurnChange.UPDATED):
 
 async def talk_over(session, frames):
     for frame in frames:
-        await session.pause_for_user(frame)
+        await session.talk_over.add_audio(frame)
 
 
 @pytest.fixture
@@ -128,8 +128,7 @@ async def test_one_real_word_does_not_hold_the_agent_forever(speaking_session, b
 async def test_after_a_clear_echo_a_voice_alone_does_not_pause(
     speaking_session, browser
 ):
-    speaking_session.agent_text = "The moon orbits the Earth."
-    speaking_session.find_agent_text = lambda: speaking_session.agent_text
+    speaking_session.talk_over.find_agent_text = lambda: "The moon orbits the Earth."
     await talk_over(speaking_session, cut_speech(600))
     await hear(speaking_session, "The moon orbits")
     assert browser.messages == [PAUSE, RESUME]
@@ -142,7 +141,7 @@ async def test_after_a_clear_echo_a_voice_alone_does_not_pause(
 async def test_a_new_answer_does_not_start_paused(speaking_session, browser):
     await talk_over(speaking_session, cut_speech(600))
     speaking_session.start_turn("Hello?")
-    assert not speaking_session.is_paused
+    assert not speaking_session.talk_over.is_paused
     await speaking_session.close()
 
 

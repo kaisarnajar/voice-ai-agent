@@ -1,14 +1,12 @@
 import asyncio
-import logging
 from collections.abc import Sequence
 
 from server.llm import ToolCall, ToolResult
+from server.log import logger
 from server.tools.registry import TemporaryToolError, Tool, ToolError, ToolRegistry
 
 # Add a type here when a tool needs it.
 PYTHON_TYPES = {"string": str}
-
-logger = logging.getLogger("uvicorn.error")
 
 
 class ToolRunner:

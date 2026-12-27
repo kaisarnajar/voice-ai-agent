@@ -1,71 +1,21 @@
 import asyncio
-import math
 from dataclasses import replace
-from pathlib import Path
 
-from server.conversation import ConversationMemory, make_message
-from server.errors import ServiceError, find_first_error
-from server.history import keep_heard
+from server.errors import ServiceError
 from server.llm import AnswerCutOff, LLMRequest, ToolRequest, ToolRound
+from server.memory import make_message
 from server.page import Page
 from server.prompts import ANSWER_NOW
 from server.sentences import SentenceSplitter
 from server.services import Services
-from server.tools.registry import ToolRegistry
+from server.spoken_answer import SpokenAnswer
 from server.tools.runner import ToolRunner
-from server.trace import TRACE_FILE, Trace
+from server.trace import Trace
 from server.tts import SpeechStream
 
 APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
 NO_MORE_SENTENCES = None
 MOST_TOOL_ROUNDS = 3  # for one question
-
-
-class Conversation:
-    def __init__(
-        self,
-        services: Services,
-        tools: ToolRegistry,
-        trace_file: Path = TRACE_FILE,
-    ):
-        self.services = services
-        self.tool_runner = ToolRunner(tools)
-        self.trace_file = trace_file
-        self.memory = ConversationMemory(tools.get_all())
-        self.turn: Turn | None = None  # the newest one
-
-    async def run_turn(
-        self, reply_id: int, question: str, silence_ms: float | None, page: Page
-    ) -> Trace:
-        trace = Trace(turn_id=reply_id)
-        if silence_ms is not None:
-            trace.include_silence(silence_ms)
-        turn = Turn(reply_id, question, self.services, self.tool_runner, page, trace)
-        self.turn = turn
-        self.memory.start_turn()
-        status = "error"
-        try:
-            await turn.run(self.memory.build_request(question))
-            # Remembered only now, so a failed turn leaves nothing behind.
-            self.memory.remember(
-                question, " ".join(turn.get_final_sentences()), turn.tool_rounds
-            )
-            status = "done"
-            return trace
-        except asyncio.CancelledError:
-            status = "stopped"  # the user interrupted, or left
-            raise
-        except ExceptionGroup as group:
-            raise find_first_error(group) from None
-        finally:
-            trace.save(status, self.trace_file)
-
-    def interrupt(self, reply_id: int, heard_seconds: float) -> None:
-        turn = self.turn
-        if turn is None or turn.reply_id != reply_id:  # that turn has not begun yet
-            return
-        answer = turn.get_heard_answer(heard_seconds)
-        self.memory.remember(turn.question, answer, turn.tool_rounds)
 
 
 class Turn:
@@ -85,39 +35,8 @@ class Turn:
         self.page = page
         self.trace = trace
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
-        self.answer: list[str] = []
+        self.answer = SpokenAnswer()
         self.tool_rounds: list[ToolRound] = []
-        self.final_start = 0  # where the sentences after the last tool begin
-        self.sentence_ends: list[float] = []
-
-    def is_asking(self, heard_seconds: float) -> bool:
-        """Has the voice reached the last sentence, and is it a question?"""
-        if not self.answer or len(self.sentence_ends) < len(self.answer):
-            return False
-        last_sentence_start = ([0.0] + self.sentence_ends)[-2]
-        return self.answer[-1].endswith("?") and heard_seconds > last_sentence_start
-
-    def get_text_between(self, start: float, end: float) -> str:
-        """Every sentence that is spoken in this part of the sound."""
-        sentences = []
-        sentence_start = 0.0
-        # A sentence that is still being made has no end yet.
-        sentence_ends = [*self.sentence_ends, math.inf]
-        for sentence, sentence_end in zip(self.answer, sentence_ends, strict=False):
-            if sentence_start <= end and sentence_end >= start:
-                sentences.append(sentence)
-            sentence_start = sentence_end
-        return " ".join(sentences)
-
-    def get_final_sentences(self) -> list[str]:
-        return self.answer[self.final_start :]
-
-    def get_heard_answer(self, heard_seconds: float) -> str:
-        """Without the sentences before a tool, because their round has them."""
-        earlier_ends = self.sentence_ends[: self.final_start]
-        start = earlier_ends[-1] if earlier_ends else 0.0
-        ends = [end - start for end in self.sentence_ends[self.final_start :]]
-        return keep_heard(self.get_final_sentences(), ends, heard_seconds - start)
 
     async def run(self, request: LLMRequest) -> None:
         await self.page.show_question(self.question)
@@ -129,12 +48,13 @@ class Turn:
 
     async def write(self, request: LLMRequest) -> None:
         while tool_request := await self.write_sentences(request):
-            tool_round = await self.run_tools(tool_request)
+            results = await self.tool_runner.run_all(tool_request.tool_calls)
+            tool_round = ToolRound(tool_request, results)
             self.tool_rounds.append(tool_round)
-            self.final_start = len(self.answer)
+            self.answer.start_final_part()
             request = self.add_tool_round(request, tool_round)
 
-        if not self.get_final_sentences():
+        if not self.answer.get_final_sentences():
             self.trace.mark_first("first_words")  # the model may have sent nothing
             await self.hand_over(APOLOGY)
         self.trace.mark("llm_done")
@@ -167,20 +87,16 @@ class Turn:
             await self.hand_over(last_sentence)
         return tool_request if request.can_use_tools else None
 
-    async def run_tools(self, tool_request: ToolRequest) -> ToolRound:
-        results = await self.tool_runner.run_all(tool_request.tool_calls)
-        return ToolRound(tool_request, results)
-
     async def hand_over(self, sentence: str) -> None:
         self.trace.mark_first("first_sentence")
-        self.answer.append(sentence)
+        self.answer.sentences.append(sentence)
         await self.page.show_sentence(sentence)
         await self.sentences.put(sentence)
 
     async def speak(self) -> None:
         # We connect while the first sentence is still being written.
         async with self.services.text_to_speech.open_stream() as stream:
-            self.sentence_ends = stream.sentence_ends  # the stream fills this list
+            self.answer.sentence_ends = stream.sentence_ends  # the stream fills it
             first_sentence = await self.sentences.get()
             await stream.speak(first_sentence)
             async with asyncio.TaskGroup() as tasks:

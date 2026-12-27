@@ -1,5 +1,4 @@
 import json
-import logging
 from collections.abc import AsyncIterator
 
 import anthropic
@@ -14,13 +13,12 @@ from server.llm import (
     ToolResult,
     ToolRound,
 )
+from server.log import logger
 from server.tools.registry import Tool
 
 TIMEOUT = 10.0  # seconds
 MAX_TOKENS = 1024  # for the answer and the thinking before it
 STOPPED_EARLY = "The AI model stopped in the middle of its answer."
-
-logger = logging.getLogger("uvicorn.error")
 
 
 def create_client(api_key: str) -> anthropic.AsyncAnthropic:

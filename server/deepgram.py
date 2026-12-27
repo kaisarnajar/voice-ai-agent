@@ -1,6 +1,5 @@
 import asyncio
 import json
-import logging
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from urllib.parse import urlencode
@@ -9,6 +8,7 @@ import websockets
 from websockets.asyncio.client import ClientConnection
 
 from server.errors import ServiceError
+from server.log import logger
 
 DEEPGRAM_SOCKET_URL = "wss://api.deepgram.com"
 TIMEOUT = 10.0  # seconds
@@ -18,8 +18,6 @@ TOO_SLOW = "Deepgram took too long."
 NOT_REACHED = "We could not reach Deepgram."
 WRONG_KEY = "Deepgram refused the key. Check DEEPGRAM_API_KEY."
 CONNECTION_LOST = "We lost the connection to Deepgram."
-
-logger = logging.getLogger("uvicorn.error")
 
 
 class DeepgramSocket:

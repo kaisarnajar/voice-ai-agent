@@ -1,4 +1,3 @@
-import logging
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -7,10 +6,9 @@ from enum import Enum
 from server.audio import MIC_RATE, Rechunker, ms_to_bytes
 from server.deepgram import CONNECTION_LOST, DeepgramClient, DeepgramSocket
 from server.errors import ServiceError
+from server.log import logger
 
 CHUNK_BYTES = ms_to_bytes(80, MIC_RATE)  # the size Deepgram recommends
-
-logger = logging.getLogger("uvicorn.error")
 
 
 class TurnChange(Enum):

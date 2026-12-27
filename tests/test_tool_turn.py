@@ -2,9 +2,9 @@ import asyncio
 
 import pytest
 
-from server.history import INTERRUPTED
 from server.llm import ToolCall, ToolRequest, ToolResult, ToolRound
 from server.prompts import ANSWER_NOW
+from server.spoken_answer import INTERRUPTED
 
 QUESTION = {"role": "user", "content": "Hello?"}
 WEATHER_CALL = ToolCall("call_1", "get_weather", {"city": "Pune"})
@@ -72,7 +72,7 @@ async def test_text_before_a_tool_is_spoken_but_remembered_once(
     reply_with(["Let me check.", asks_for_weather], ["It is clear."])
     await ask()
 
-    assert conversation.turn.answer == ["Let me check.", "It is clear."]
+    assert conversation.turn.answer.sentences == ["Let me check.", "It is clear."]
     assert conversation.memory.messages == [
         QUESTION,
         ToolRound(asks_for_weather, [WEATHER]),

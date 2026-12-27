@@ -1,36 +1,22 @@
 import asyncio
-import logging
 import math
-import time
 from dataclasses import dataclass
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from server.audio import FRAME_MS
-from server.echo import remove_echo
+from server.conversation import Conversation
 from server.errors import OUR_MISTAKE, ServiceError
 from server.flux import FluxEvent, TurnChange
 from server.listener import Listener
-from server.overlap import (
-    Overlap,
-    classify_overlap,
-    is_only_stop,
-    split_into_words,
-)
+from server.log import logger
 from server.page import Page
-from server.pipeline import Conversation
 from server.services import Services
 from server.state import Action, Event, State, get_next
+from server.talk_over import TalkOver
 from server.tools.toolbox import create_tools
-from server.vad import SilenceStopwatch, SpeechChange, SpeechWatcher
+from server.vad import SilenceStopwatch
 
-LONGEST_PAUSE_MS = 3000
 LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
-LATE_ECHO_SECONDS = 0.5  # Flux may notice the last words after they have ended
-SPEECH_NOTICED_AFTER = 1.5  # seconds, at most
-CLEAR_ECHO_WORDS = 3
-
-logger = logging.getLogger("uvicorn.error")
 
 
 @dataclass
@@ -55,16 +41,7 @@ class Session:
             on_problem=self.show_hearing_problem,
         )
         self.stopwatch = SilenceStopwatch()
-        self.speech_over_agent = SpeechWatcher()
-        self.is_paused = False
-        self.paused_ms = 0
-        self.overlap = Overlap.IGNORE  # what the user says over the agent
-        self.is_over_question = False
-        self.has_started_over_agent = False  # the user, with the newest sentence
-        self.speech_noticed_at = 0.0  # seconds of the reply that were played
-        self.agent_text = ""  # what the microphone may hear from the agent
-        self.reply_ended_at = -math.inf
-        self.hears_echo = False  # then a voice alone does not pause the agent
+        self.talk_over = TalkOver(self.page, self.conversation)
         self.state = State.LISTENING
         self.reply_id = 0  # the newest reply
         self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
@@ -72,7 +49,7 @@ class Session:
         self.turn_tasks: set[asyncio.Task] = set()
 
     def start(self) -> None:
-        self.hears_echo = False
+        self.talk_over.start_call()
         self.listener.start()
 
     def add_audio(self, frame: bytes) -> None:
@@ -80,42 +57,14 @@ class Session:
         self.listener.add(frame)
         self.stopwatch.add(frame)
 
-    async def pause_for_user(self, frame: bytes) -> None:
-        if not self.page.is_agent_speaking or self.hears_echo:
-            return
-        change = self.speech_over_agent.add(frame)
-        if change is SpeechChange.STARTED:
-            await self.pause_agent()
-        if change is SpeechChange.ENDED:
-            await self.resume_if_quiet()
-
-        self.paused_ms += FRAME_MS
-        if self.paused_ms > LONGEST_PAUSE_MS:
-            await self.resume_agent()
-
-    async def resume_if_quiet(self) -> None:
-        is_quiet = not self.speech_over_agent.is_speech
-        if is_quiet and self.overlap is not Overlap.UNDECIDED:
-            await self.resume_agent()
-
-    async def pause_agent(self) -> None:
-        self.is_paused = True
-        self.paused_ms = 0
-        await self.page.pause()
-
-    async def resume_agent(self) -> None:
-        if self.is_paused:
-            self.is_paused = False
-            await self.page.resume()
-
     async def follow_speech(self, event: FluxEvent) -> None:
         if event.change is TurnChange.STARTED:
-            self.has_started_over_agent = self.state is State.AGENT_TURN
-            self.speech_noticed_at = self.page.playback_clock.read()
+            self.talk_over.start_speech(self.state is State.AGENT_TURN)
         if self.state is not State.USER_SPEAKING:
-            self.agent_text = self.find_agent_text()
-        if self.state is State.AGENT_TURN:
-            await self.follow_speech_over_agent(event)
+            self.talk_over.update_agent_text()
+        is_agents_turn = self.state is State.AGENT_TURN
+        if is_agents_turn and await self.talk_over.is_interruption(event):
+            await self.handle(Event.INTERRUPTED)
         if event.change is TurnChange.STARTED:
             await self.handle(Event.SPEECH_STARTED)
         if self.state is State.USER_SPEAKING:
@@ -123,51 +72,11 @@ class Session:
         if event.change is TurnChange.ENDED:
             await self.finish_speech(event.text)
 
-    async def follow_speech_over_agent(self, event: FluxEvent) -> None:
-        if event.change is TurnChange.STARTED:
-            self.is_over_question = self.is_agent_asking()
-        is_final = event.change is TurnChange.ENDED
-        user_text = remove_echo(event.text, self.agent_text)
-        if not user_text and len(split_into_words(event.text)) >= CLEAR_ECHO_WORDS:
-            self.hears_echo = True
-            await self.resume_agent()
-        self.overlap = classify_overlap(user_text, is_final, self.is_over_question)
-        if self.overlap is Overlap.INTERRUPT:
-            await self.handle(Event.INTERRUPTED)
-        else:
-            await self.resume_if_quiet()
-
-    def find_agent_text(self) -> str:
-        is_late_echo_possible = (
-            self.state is State.LISTENING
-            and time.perf_counter() - self.reply_ended_at < LATE_ECHO_SECONDS
-        )
-        turn = self.conversation.turn
-        if turn is None or not (self.page.is_agent_speaking or is_late_echo_possible):
-            return ""
-        speech_start = self.speech_noticed_at - SPEECH_NOTICED_AFTER
-        return turn.get_text_between(speech_start, self.page.playback_clock.read())
-
-    def is_agent_asking(self) -> bool:
-        turn = self.conversation.turn
-        if turn is None or not self.page.is_agent_speaking:
-            return False
-        return turn.is_asking(self.page.playback_clock.read())
-
     async def finish_speech(self, question: str) -> None:
-        if self.needs_answer(question):
+        if self.talk_over.needs_answer(question):
             await self.handle(Event.SPEECH_ENDED, question)
         else:
             await self.handle(Event.NOTHING_TO_ANSWER)
-
-    def needs_answer(self, text: str) -> bool:
-        user_text = remove_echo(text, self.agent_text)
-        if not user_text or is_only_stop(user_text):
-            return False
-        if self.has_started_over_agent:
-            overlap = classify_overlap(user_text, True, self.is_over_question)
-            return overlap is Overlap.INTERRUPT
-        return True
 
     async def drop_question(self) -> None:
         await self.handle(Event.HEARING_LOST)
@@ -178,7 +87,7 @@ class Session:
     async def finish_playback(self, reply_id: int) -> None:
         if reply_id != self.reply_id:
             return
-        self.reply_ended_at = time.perf_counter()
+        self.talk_over.end_reply()
         if self.listener.is_in_turn:
             await self.handle(Event.PLAYBACK_DONE_WHILE_USER_SPEAKS)
         else:
@@ -186,16 +95,17 @@ class Session:
 
     async def handle(self, event: Event, question: str = "") -> None:
         self.state, action = get_next(self.state, event)
-        if action is Action.FOLLOW_USER:
-            await self.page.show_state("user_speaking")
-        if action is Action.INTERRUPT_AGENT:
-            await self.interrupt()
-            await self.page.show_state("user_speaking")
-        if action is Action.START_TURN:
-            self.start_turn(question)
-            await self.page.show_state("thinking")
-        if action is Action.LISTEN_AGAIN:
-            await self.listen_again()
+        match action:
+            case Action.FOLLOW_USER:
+                await self.page.show_state("user_speaking")
+            case Action.INTERRUPT_AGENT:
+                await self.interrupt()
+                await self.page.show_state("user_speaking")
+            case Action.START_TURN:
+                self.start_turn(question)
+                await self.page.show_state("thinking")
+            case Action.LISTEN_AGAIN:
+                await self.listen_again()
 
     async def listen_again(self) -> None:
         self.stopwatch.reset()
@@ -214,10 +124,7 @@ class Session:
 
     def start_turn(self, question: str) -> None:
         self.reply_id += 1
-        self.speech_over_agent.reset()
-        self.is_paused = False
-        self.overlap = Overlap.IGNORE
-        self.is_over_question = False
+        self.talk_over.start_reply()
         silence_ms = self.stopwatch.read_ms()
         task = asyncio.create_task(self.run_turn(self.reply_id, question, silence_ms))
         self.turn_tasks.add(task)
@@ -233,7 +140,7 @@ class Session:
         heard_seconds = 0.0
         if self.page.is_agent_speaking:
             heard_seconds = await self.ask_heard_seconds()
-        if self.is_over_question:
+        if self.talk_over.is_over_question:
             heard_seconds = math.inf  # an answer makes no sense without its question
         self.conversation.interrupt(self.reply_id, heard_seconds)
 
@@ -274,7 +181,7 @@ class Session:
         except ServiceError as error:
             logger.warning("Turn failed: %s", error)
             await self.show_turn_problem(str(error))
-        except Exception:  # a mistake in our own code, so the user gets no details
+        except Exception:  # our own mistake, so the user gets no details
             logger.exception("Turn failed")
             await self.show_turn_problem(OUR_MISTAKE)
 

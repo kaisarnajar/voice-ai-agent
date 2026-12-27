@@ -1,51 +1,57 @@
-from collections.abc import Callable, Sequence
-from datetime import datetime
+import asyncio
+from pathlib import Path
 
-from server.llm import LLMRequest, ToolRound
-from server.prompts import VOICE_PROMPT
-from server.tools.registry import Tool
+from server.errors import find_first_error
+from server.memory import ConversationMemory
+from server.page import Page
+from server.services import Services
+from server.tools.registry import ToolRegistry
+from server.tools.runner import ToolRunner
+from server.trace import TRACE_FILE, Trace
+from server.turn import Turn
 
 
-def read_local_time() -> datetime:
-    return datetime.now().astimezone()  # with the time zone of this computer
-
-
-class ConversationMemory:
+class Conversation:
     def __init__(
         self,
-        tools: Sequence[Tool] = (),
-        clock: Callable[[], datetime] = read_local_time,
+        services: Services,
+        tools: ToolRegistry,
+        trace_file: Path = TRACE_FILE,
     ):
-        self.tools = list(tools)
-        self.clock = clock
-        self.messages: list[dict | ToolRound] = []
-        self.earlier_messages: list[dict | ToolRound] = []  # before the newest turn
+        self.services = services
+        self.tool_runner = ToolRunner(tools)
+        self.trace_file = trace_file
+        self.memory = ConversationMemory(tools.get_all())
+        self.turn: Turn | None = None  # the newest one
 
-    def start_turn(self) -> None:
-        self.earlier_messages = self.messages
+    async def run_turn(
+        self, reply_id: int, question: str, silence_ms: float | None, page: Page
+    ) -> Trace:
+        trace = Trace(turn_id=reply_id)
+        if silence_ms is not None:
+            trace.include_silence(silence_ms)
+        turn = Turn(reply_id, question, self.services, self.tool_runner, page, trace)
+        self.turn = turn
+        self.memory.start_turn()
+        status = "error"
+        try:
+            await turn.run(self.memory.build_request(question))
+            # Remembered only now, so a failed turn leaves nothing behind.
+            answer = " ".join(turn.answer.get_final_sentences())
+            self.memory.remember(question, answer, turn.tool_rounds)
+            status = "done"
+            return trace
+        except asyncio.CancelledError:
+            status = "stopped"  # the user interrupted, or left
+            raise
+        except ExceptionGroup as group:
+            raise find_first_error(group) from None
+        finally:
+            trace.save(status, self.trace_file)
 
-    def build_request(self, question: str) -> LLMRequest:
-        instructions = [VOICE_PROMPT, describe_today(self.clock())]
-        messages = [*self.earlier_messages, make_message("user", question)]
-        return LLMRequest(instructions, messages, self.tools)
-
-    def remember(
-        self, question: str, answer: str, tool_rounds: Sequence[ToolRound] = ()
-    ) -> None:
-        """An interruption can call this again, with a shorter answer."""
-        self.messages = [
-            *self.earlier_messages,
-            make_message("user", question),
-            *(tool_round.without_original() for tool_round in tool_rounds),
-            make_message("assistant", answer),
-        ]
-
-
-def describe_today(now: datetime) -> str:
-    return now.strftime(
-        "Today is %A, %d %B %Y. The time zone of the user is %Z (UTC%:z)."
-    )
-
-
-def make_message(role: str, text: str) -> dict:
-    return {"role": role, "content": text}
+    def interrupt(self, reply_id: int, heard_seconds: float) -> None:
+        turn = self.turn
+        if turn is None or turn.reply_id != reply_id:  # that turn has not begun yet
+            return
+        answer = turn.answer.get_heard_text(heard_seconds)
+        self.memory.remember(turn.question, answer, turn.tool_rounds)

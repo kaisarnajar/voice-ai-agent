@@ -1,0 +1,75 @@
+import math
+from collections.abc import Sequence
+
+INTERRUPTED = "[the user interrupted here]"
+
+
+class SpokenAnswer:
+    """The sentences of one answer, and where each one ends in the sound."""
+
+    def __init__(self):
+        self.sentences: list[str] = []
+        self.sentence_ends: list[float] = []  # in seconds
+        self.final_start = 0  # where the sentences after the last tool begin
+
+    def start_final_part(self) -> None:
+        self.final_start = len(self.sentences)
+
+    def get_final_sentences(self) -> list[str]:
+        return self.sentences[self.final_start :]
+
+    def get_heard_text(self, heard_seconds: float) -> str:
+        """Without the sentences before a tool, because their round has them."""
+        earlier_ends = self.sentence_ends[: self.final_start]
+        start = earlier_ends[-1] if earlier_ends else 0.0
+        ends = [end - start for end in self.sentence_ends[self.final_start :]]
+        return keep_heard(self.get_final_sentences(), ends, heard_seconds - start)
+
+    def get_text_between(self, start: float, end: float) -> str:
+        """Every sentence that is spoken in this part of the sound."""
+        sentences = []
+        sentence_start = 0.0
+        # A sentence that is still being made has no end yet.
+        sentence_ends = [*self.sentence_ends, math.inf]
+        for sentence, sentence_end in zip(self.sentences, sentence_ends, strict=False):
+            if sentence_start <= end and sentence_end >= start:
+                sentences.append(sentence)
+            sentence_start = sentence_end
+        return " ".join(sentences)
+
+    def is_asking(self, heard_seconds: float) -> bool:
+        """Has the voice reached the last sentence, and is it a question?"""
+        if not self.sentences or len(self.sentence_ends) < len(self.sentences):
+            return False
+        last_sentence_start = ([0.0] + self.sentence_ends)[-2]
+        return self.sentences[-1].endswith("?") and heard_seconds > last_sentence_start
+
+
+def keep_heard(
+    sentences: Sequence[str], sentence_ends: Sequence[float], heard_seconds: float
+) -> str:
+    heard_sentences = []
+    start = 0.0
+    # A sentence without an end was still being made, so it is left out.
+    for sentence, end in zip(sentences, sentence_ends, strict=False):
+        if heard_seconds >= end:
+            heard_sentences.append(sentence)
+        elif heard_seconds > start:
+            heard_share = (heard_seconds - start) / (end - start)
+            heard_sentences.append(cut_sentence(sentence, heard_share))
+        start = end
+
+    heard_text = " ".join(heard_sentences).strip()
+    if sentences and heard_text == " ".join(sentences):
+        return heard_text
+    return f"{heard_text} {INTERRUPTED}".strip()
+
+
+def cut_sentence(sentence: str, heard_share: float) -> str:
+    words = sentence.split()
+    heard_words = words[: round(len(words) * heard_share)]
+    if len(heard_words) == len(words):
+        return sentence
+    if not heard_words:
+        return ""
+    return " ".join(heard_words) + "…"

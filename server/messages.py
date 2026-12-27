@@ -25,20 +25,22 @@ def read_text_message(text: str) -> dict:
     if not isinstance(message, dict):
         raise MessageError("Message must be a JSON object")
 
-    message_type = message.get("type")
-    if message_type == "hello":
-        check_hello(message)
-    elif message_type == "ping":
-        check_ping(message)
-    elif message_type == "playback_done":
-        check_reply_id(message)
-    elif message_type == "playback_stopped":
-        check_reply_id(message)
-        check_heard_seconds(message)
-    elif message_type == "stop":
-        check_heard_seconds(message)
-    elif message_type != "start":
-        raise MessageError("Unknown message type")
+    match message.get("type"):
+        case "hello":
+            check_hello(message)
+        case "ping":
+            check_number(message, "t")
+        case "playback_done":
+            check_reply_id(message)
+        case "playback_stopped":
+            check_reply_id(message)
+            check_number(message, "heard_seconds")
+        case "stop":
+            check_number(message, "heard_seconds")
+        case "start":
+            pass
+        case _:
+            raise MessageError("Unknown message type")
 
     return message
 
@@ -49,14 +51,9 @@ def check_hello(message: dict) -> None:
             raise MessageError(f"hello needs {name} = {accepted}")
 
 
-def check_ping(message: dict) -> None:
-    if not is_number(message.get("t")):
-        raise MessageError("ping needs a number in 't'")
-
-
-def check_heard_seconds(message: dict) -> None:
-    if not is_number(message.get("heard_seconds")):
-        raise MessageError(f"{message['type']} needs a number in 'heard_seconds'")
+def check_number(message: dict, name: str) -> None:
+    if not is_number(message.get(name)):
+        raise MessageError(f"{message['type']} needs a number in '{name}'")
 
 
 def is_number(value: object) -> bool:

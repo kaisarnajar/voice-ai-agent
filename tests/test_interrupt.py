@@ -5,10 +5,10 @@ import pytest_asyncio
 from fastapi.testclient import TestClient
 from voice import QUESTION
 
-from server.history import INTERRUPTED
 from server.main import app
 from server.playback_clock import PlaybackClock
 from server.session import Session
+from server.spoken_answer import INTERRUPTED
 from server.state import State
 
 USER = {"role": "user", "content": "Hello?"}

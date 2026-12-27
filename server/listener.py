@@ -1,13 +1,11 @@
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
 
 from server.errors import OUR_MISTAKE, ServiceError, find_first_error
 from server.flux import FluxEvent, FluxSpeechToText, FluxStream, TurnChange
+from server.log import logger
 
 END_TURN = None
-
-logger = logging.getLogger("uvicorn.error")
 
 
 class Listener:
@@ -59,7 +57,7 @@ class Listener:
     async def run(self, frames: asyncio.Queue[bytes | None]) -> None:
         try:
             await self.keep_listening(frames)
-        except Exception:  # a mistake in our own code, so the user gets no details
+        except Exception:  # our own mistake, so the user gets no details
             logger.exception("Flux stopped")
             await self.on_break()
             await self.on_problem(OUR_MISTAKE)

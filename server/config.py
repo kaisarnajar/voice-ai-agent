@@ -7,8 +7,7 @@ from dotenv import load_dotenv
 
 @dataclass(frozen=True)
 class Settings:
-    # repr=False: never show the keys when the settings are printed.
-    deepgram_api_key: str = field(repr=False)
+    deepgram_api_key: str = field(repr=False)  # never printed with the settings
     anthropic_api_key: str = field(repr=False)
     flux_model: str
     llm_model: str

@@ -4,9 +4,9 @@ from itertools import count
 
 import pytest
 
+from server.conversation import Conversation
 from server.flux import FluxEvent, TurnChange
 from server.main import app
-from server.pipeline import Conversation
 from server.services import Services
 from server.session import Session
 from server.tools.toolbox import create_tools

@@ -144,7 +144,7 @@ async def test_a_listening_sound_as_the_answer_ends_gets_no_reply(
 async def test_a_yes_as_the_question_ends_is_answered(
     overlapping_session, browser, stand_in
 ):
-    overlapping_session.is_over_question = True
+    overlapping_session.talk_over.is_over_question = True
     stand_in.question = "Yes."
     talk(overlapping_session, [SILENCE])
     await browser.wait_for("turn_done")
