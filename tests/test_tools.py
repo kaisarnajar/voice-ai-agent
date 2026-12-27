@@ -2,7 +2,7 @@ import httpx2
 import pytest
 
 from server.tools.registry import Tool, ToolError, ToolRegistry
-from server.tools.weather import create_weather_tool
+from server.tools.weather import WeatherService, create_weather_tool
 
 PUNE = {"name": "Pune", "country": "India", "latitude": 18.5, "longitude": 73.9}
 
@@ -18,7 +18,7 @@ def make_tool(name):
 async def ask_weather(city, answer):
     transport = httpx2.MockTransport(answer)
     async with httpx2.AsyncClient(transport=transport) as client:
-        return await create_weather_tool(client).run(city=city)
+        return await create_weather_tool(WeatherService(client)).run(city=city)
 
 
 def answer_with(places, weather_code=2):
@@ -47,7 +47,7 @@ def test_two_tools_cannot_have_the_same_name():
 @pytest.mark.asyncio
 async def test_the_weather_tool_only_reads_and_needs_a_city():
     async with httpx2.AsyncClient() as client:
-        tool = create_weather_tool(client)
+        tool = create_weather_tool(WeatherService(client))
     assert tool.only_reads
     assert not tool.needs_confirmation
     assert tool.make_input_schema()["required"] == ["city"]

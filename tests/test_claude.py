@@ -7,7 +7,14 @@ import pytest
 
 from server.claude import ClaudeLanguageModel
 from server.errors import ServiceError
-from server.llm import AnswerCutOff, LLMRequest, ToolCall
+from server.llm import (
+    AnswerCutOff,
+    LLMRequest,
+    ToolCall,
+    ToolRequest,
+    ToolResult,
+    ToolRound,
+)
 from server.tools.registry import Tool
 
 INSTRUCTIONS = ["Be friendly.", "Today is Monday."]
@@ -227,52 +234,102 @@ async def test_a_failed_connection_is_explained(problem, error):
 
 
 @pytest.mark.asyncio
-async def test_a_tool_call_in_parts_is_joined():
-    tool_call = make_tool_call("call_1", "find_order", '{"order', '_id": "12', '34"}')
+@pytest.mark.parametrize(
+    ("parts", "inputs"),
+    [
+        (['{"order', '_id": "12', '34"}'], {"order_id": "1234"}),
+        ([], {}),
+        (['{"order_id": oops}'], None),
+    ],
+)
+async def test_the_inputs_of_a_tool_call_are_joined(parts, inputs):
+    tool_call = make_tool_call("call_1", "find_order", *parts)
     recorded = stream(make_start(), tool_call, make_end("tool_use"))
-    assert await ask(lambda request: recorded) == [
-        ToolCall("call_1", "find_order", {"order_id": "1234"})
-    ]
+    [tool_request] = await ask(lambda request: recorded)
+    assert tool_request.tool_calls == [ToolCall("call_1", "find_order", inputs)]
 
 
 @pytest.mark.asyncio
-async def test_text_comes_before_two_tool_calls():
+@pytest.mark.parametrize(
+    ("second_input", "inputs"),
+    [('{"city": "Delhi"}', {"city": "Delhi"}), ('{"city": oops}', None)],
+)
+async def test_the_text_comes_before_all_tool_calls(second_input, inputs):
     recorded = stream(
         make_start(),
         make_text("Let me check."),
         make_tool_call("call_1", "get_weather", '{"city": "Pune"}', index=1),
-        make_tool_call("call_2", "get_weather", '{"city": "Delhi"}', index=2),
+        make_tool_call("call_2", "get_weather", second_input, index=2),
         make_end("tool_use"),
     )
-    assert await ask(lambda request: recorded) == [
-        "Let me check.",
+    text, tool_request = await ask(lambda request: recorded)
+    assert text == tool_request.text == "Let me check."
+    assert tool_request.tool_calls == [
         ToolCall("call_1", "get_weather", {"city": "Pune"}),
-        ToolCall("call_2", "get_weather", {"city": "Delhi"}),
+        ToolCall("call_2", "get_weather", inputs),
     ]
 
 
-@pytest.mark.asyncio
-async def test_a_tool_call_without_inputs():
-    recorded = stream(
-        make_start(), make_tool_call("call_1", "say_time"), make_end("tool_use")
-    )
-    assert await ask(lambda request: recorded) == [ToolCall("call_1", "say_time", {})]
+async def read_sent_messages(messages):
+    requests = []
+
+    def pretend_anthropic(request):
+        requests.append(request)
+        return stream(make_start(), make_text("Sunny."), make_end())
+
+    await ask(pretend_anthropic, messages)
+    return json.loads(requests[0].content)["messages"]
 
 
 @pytest.mark.asyncio
-async def test_broken_inputs_do_not_end_the_turn():
-    recorded = stream(
-        make_start(),
-        make_text("Let me check."),
-        make_tool_call("call_1", "get_weather", '{"city": "Pune"}', index=1),
-        make_tool_call("call_2", "find_order", '{"order_id": oops}', index=2),
-        make_end("tool_use"),
+async def test_the_message_of_claude_goes_back_unchanged():
+    thinking = make_block(
+        0,
+        {"type": "thinking", "thinking": "", "signature": ""},
+        [{"type": "signature_delta", "signature": "secret"}],
     )
-    assert await ask(lambda request: recorded) == [
-        "Let me check.",
-        ToolCall("call_1", "get_weather", {"city": "Pune"}),
-        ToolCall("call_2", "find_order", None),
+    tool_call = make_tool_call("call_1", "get_weather", '{"city": "Pune"}', index=2)
+    text = make_text("Let me check.", index=1)
+    recorded = stream(make_start(), thinking, text, tool_call, make_end("tool_use"))
+    tool_request = (await ask(lambda request: recorded))[-1]
+
+    tool_round = ToolRound(tool_request, [ToolResult("call_1", {"sky": "clear"})])
+    question, answer, results = await read_sent_messages([*QUESTION, tool_round])
+    assert question == QUESTION[0]
+    assert answer["role"] == "assistant"
+    assert answer["content"] == [
+        {"type": "thinking", "thinking": "", "signature": "secret"},
+        {"type": "text", "text": "Let me check."},
+        {
+            "type": "tool_use",
+            "id": "call_1",
+            "name": "get_weather",
+            "input": {"city": "Pune"},
+        },
     ]
+    assert results == {
+        "role": "user",
+        "content": [
+            {
+                "type": "tool_result",
+                "tool_use_id": "call_1",
+                "content": '{"sky": "clear"}',
+                "is_error": False,
+            }
+        ],
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_remembered_tool_round_is_built_again():
+    calls = [ToolCall("call_1", "find_order", None)]
+    problem = ToolResult("call_1", {"error": "Not found"}, is_error=True)
+    tool_round = ToolRound(ToolRequest("", calls), [problem])
+    _, answer, results = await read_sent_messages([*QUESTION, tool_round])
+    assert answer["content"] == [
+        {"type": "tool_use", "id": "call_1", "name": "find_order", "input": {}}
+    ]
+    assert results["content"][0]["is_error"]
 
 
 @pytest.mark.asyncio

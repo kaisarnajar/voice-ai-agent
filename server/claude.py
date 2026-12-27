@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import AsyncIterator
 
@@ -5,7 +6,14 @@ import anthropic
 from anthropic.types import Message
 
 from server.errors import ServiceError
-from server.llm import AnswerCutOff, LLMRequest, ToolCall
+from server.llm import (
+    AnswerCutOff,
+    LLMRequest,
+    ToolCall,
+    ToolRequest,
+    ToolResult,
+    ToolRound,
+)
 from server.tools.registry import Tool
 
 TIMEOUT = 10.0  # seconds
@@ -25,14 +33,16 @@ class ClaudeLanguageModel:
         self.model = model
         self.client = client
 
-    async def stream_reply(self, request: LLMRequest) -> AsyncIterator[str | ToolCall]:
+    async def stream_reply(
+        self, request: LLMRequest
+    ) -> AsyncIterator[str | ToolRequest]:
         system = [{"type": "text", "text": text} for text in request.instructions]
         try:
             async with self.client.messages.stream(
                 model=self.model,
                 max_tokens=MAX_TOKENS,
                 system=system,
-                messages=request.messages,
+                messages=make_messages(request.messages),
                 tools=[describe_tool(tool) for tool in request.tools],
                 output_config={"effort": "low"},  # think little, answer fast
             ) as stream:
@@ -43,13 +53,13 @@ class ClaudeLanguageModel:
         except anthropic.APIError as error:
             raise explain_error(error) from None
         except ValueError:  # the inputs of the newest tool call are not valid JSON
-            for tool_call in find_broken_tool_calls(stream.current_message_snapshot):
-                yield tool_call
+            yield make_broken_tool_request(stream.current_message_snapshot)
             return
 
         check_ending(message.stop_reason)
-        for tool_call in find_tool_calls(message):
-            yield tool_call
+        tool_request = make_tool_request(message)
+        if tool_request.tool_calls:
+            yield tool_request
 
 
 def describe_tool(tool: Tool) -> dict:
@@ -60,20 +70,66 @@ def describe_tool(tool: Tool) -> dict:
     }
 
 
-def find_tool_calls(message: Message) -> list[ToolCall]:
+def make_messages(messages: list[dict | ToolRound]) -> list[dict]:
+    claude_messages = []
+    for message in messages:
+        if isinstance(message, ToolRound):
+            claude_messages += make_tool_messages(message)
+        else:
+            claude_messages.append(message)
+    return claude_messages
+
+
+def make_tool_messages(tool_round: ToolRound) -> list[dict]:
+    request = tool_round.request
+    results = [make_tool_result(result) for result in tool_round.results]
     return [
+        {"role": "assistant", "content": request.original or make_content(request)},
+        {"role": "user", "content": results},
+    ]
+
+
+def make_content(request: ToolRequest) -> list[dict]:
+    content = []
+    if request.text:
+        content.append({"type": "text", "text": request.text})
+    for call in request.tool_calls:
+        content.append(
+            {
+                "type": "tool_use",
+                "id": call.call_id,
+                "name": call.tool_name,
+                "input": call.inputs or {},
+            }
+        )
+    return content
+
+
+def make_tool_result(result: ToolResult) -> dict:
+    return {
+        "type": "tool_result",
+        "tool_use_id": result.call_id,
+        "content": json.dumps(result.content, ensure_ascii=False),
+        "is_error": result.is_error,
+    }
+
+
+def make_tool_request(message: Message) -> ToolRequest:
+    texts = [block.text for block in message.content if block.type == "text"]
+    tool_calls = [
         ToolCall(block.id, block.name, block.input)
         for block in message.content
         if block.type == "tool_use"
     ]
+    return ToolRequest(" ".join(texts), tool_calls, original=message.content)
 
 
-def find_broken_tool_calls(message: Message) -> list[ToolCall]:
-    tool_calls = find_tool_calls(message)
-    if not tool_calls:
+def make_broken_tool_request(message: Message) -> ToolRequest:
+    tool_request = make_tool_request(message)
+    if not tool_request.tool_calls:
         raise ServiceError(STOPPED_EARLY)
-    tool_calls[-1].inputs = None
-    return tool_calls
+    tool_request.tool_calls[-1].inputs = None
+    return tool_request
 
 
 def check_ending(stop_reason: str | None) -> None:

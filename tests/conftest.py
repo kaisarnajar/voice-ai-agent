@@ -9,6 +9,7 @@ from server.main import app
 from server.pipeline import Conversation
 from server.services import Services
 from server.session import Session
+from server.tools.toolbox import create_tools
 
 SILENCE_MS = 700
 
@@ -92,6 +93,11 @@ class StandIn:
             self.is_speech_open = False
 
 
+class StandInWeather:
+    async def get_weather(self, city):
+        return {"city": city, "sky": "clear sky"}
+
+
 class StandInPage:
     def __init__(self):
         self.events = []
@@ -143,7 +149,7 @@ def stand_in():
 
 @pytest.fixture
 def services(stand_in):
-    return Services(StandInFlux(stand_in), stand_in, stand_in)
+    return Services(StandInFlux(stand_in), stand_in, stand_in, StandInWeather())
 
 
 @pytest.fixture
@@ -163,7 +169,9 @@ def session(browser, services):
 
 @pytest.fixture
 def conversation(services, tmp_path):
-    return Conversation(services, tmp_path / "traces.jsonl")
+    return Conversation(
+        services, create_tools(services.weather), tmp_path / "traces.jsonl"
+    )
 
 
 @pytest.fixture

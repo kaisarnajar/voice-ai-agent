@@ -1,10 +1,13 @@
 from dataclasses import dataclass
 
+import httpx2
+
 from server.claude import ClaudeLanguageModel, create_client
 from server.config import Settings
 from server.deepgram import DeepgramClient
 from server.flux import FluxSpeechToText
 from server.llm import LanguageModel
+from server.tools.weather import WeatherService
 from server.tts import DeepgramTextToSpeech
 
 
@@ -13,6 +16,7 @@ class Services:
     speech_to_text: FluxSpeechToText
     language_model: LanguageModel
     text_to_speech: DeepgramTextToSpeech
+    weather: WeatherService
 
 
 def create_services(settings: Settings) -> Services:
@@ -27,6 +31,7 @@ def create_services(settings: Settings) -> Services:
         ),
         create_language_model(settings),
         DeepgramTextToSpeech(settings.tts_model, deepgram),
+        WeatherService(httpx2.AsyncClient()),
     )
 
 

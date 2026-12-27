@@ -77,7 +77,7 @@ class WeatherService:
         return response.json()
 
 
-def create_weather_tool(client: httpx2.AsyncClient) -> Tool:
+def create_weather_tool(weather: WeatherService) -> Tool:
     return Tool(
         name="get_weather",
         description=(
@@ -90,5 +90,5 @@ def create_weather_tool(client: httpx2.AsyncClient) -> Tool:
                 "description": "Only the city name, in English, for example Pune",
             }
         },
-        run=WeatherService(client).get_weather,
+        run=weather.get_weather,
     )

@@ -1,24 +1,24 @@
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
-from typing import Protocol
+from dataclasses import dataclass, field, replace
+from typing import Any, Protocol
 
 from server.tools.registry import Tool
 
 
 @dataclass
-class LLMRequest:
-    instructions: list[str]
-    messages: list[dict]
-    tools: list[Tool] = field(default_factory=list)
-
-
-@dataclass
 class ToolCall:
-    """The model asks us to run a tool."""
-
     call_id: str
     tool_name: str
     inputs: dict | None  # None: we could not read them
+
+
+@dataclass
+class ToolRequest:
+    """The model asks us to run tools before it goes on."""
+
+    text: str  # what the model said before it asked
+    tool_calls: list[ToolCall]
+    original: Any = None  # the model wants it back unchanged during this turn
 
 
 @dataclass
@@ -28,10 +28,28 @@ class ToolResult:
     is_error: bool = False
 
 
+@dataclass
+class ToolRound:
+    """A request and its results stay together, because no model accepts only one."""
+
+    request: ToolRequest
+    results: list[ToolResult]
+
+    def without_original(self) -> "ToolRound":
+        return ToolRound(replace(self.request, original=None), self.results)
+
+
+@dataclass
+class LLMRequest:
+    instructions: list[str]
+    messages: list[dict | ToolRound]
+    tools: list[Tool] = field(default_factory=list)
+
+
 class LanguageModel(Protocol):
     """What every language model must be able to do."""
 
-    def stream_reply(self, request: LLMRequest) -> AsyncIterator[str | ToolCall]: ...
+    def stream_reply(self, request: LLMRequest) -> AsyncIterator[str | ToolRequest]: ...
 
 
 class AnswerCutOff(Exception):

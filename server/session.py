@@ -21,6 +21,7 @@ from server.page import Page
 from server.pipeline import Conversation
 from server.services import Services
 from server.state import Action, Event, State, get_next
+from server.tools.toolbox import create_tools
 from server.vad import SilenceStopwatch, SpeechChange, SpeechWatcher
 
 LONGEST_PAUSE_MS = 3000
@@ -45,7 +46,7 @@ class ReceivedAudio:
 class Session:
     def __init__(self, ws: WebSocket, services: Services):
         self.page = Page(ws)
-        self.conversation = Conversation(services)
+        self.conversation = Conversation(services, create_tools(services.weather))
         self.received = ReceivedAudio()
         self.listener = Listener(
             services.speech_to_text,
