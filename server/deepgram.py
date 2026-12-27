@@ -1,6 +1,6 @@
 import asyncio
 import json
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from urllib.parse import urlencode
 
@@ -32,12 +32,17 @@ class DeepgramSocket:
         except websockets.ConnectionClosed:
             raise ServiceError(CONNECTION_LOST) from None
 
-    async def listen(self) -> AsyncIterator[bytes | dict]:
+    async def listen(
+        self, may_be_quiet: Callable[[], bool] = lambda: False
+    ) -> AsyncIterator[bytes | dict]:
         while True:
+            was_quiet = may_be_quiet()
             try:
                 async with asyncio.timeout(TIMEOUT):
                     data = await self.ws.recv()
             except TimeoutError:
+                if was_quiet:
+                    continue
                 raise ServiceError(TOO_SLOW) from None
             except websockets.ConnectionClosedOK:
                 return

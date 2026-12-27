@@ -12,6 +12,7 @@ class SpeechStream:
     def __init__(self, socket: DeepgramSocket):
         self.socket = socket
         self.sentences_sent = 0
+        self.is_finished = False
         self.sentence_ends: list[float] = []  # in seconds of sound
 
     async def speak(self, sentence: str) -> None:
@@ -20,11 +21,16 @@ class SpeechStream:
         await self.socket.send({"type": "Flush"})  # do not wait for more text
 
     async def finish(self) -> None:
+        self.is_finished = True
         await self.socket.send({"type": "Close"})
+
+    def has_nothing_to_say(self) -> bool:
+        """For example, while a tool looks something up."""
+        return not self.is_finished and len(self.sentence_ends) >= self.sentences_sent
 
     async def listen(self) -> AsyncIterator[bytes]:
         sound_bytes = 0
-        async for data in self.socket.listen():
+        async for data in self.socket.listen(self.has_nothing_to_say):
             if isinstance(data, bytes):
                 sound_bytes += len(data)
                 yield data

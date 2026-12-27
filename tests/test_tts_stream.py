@@ -113,8 +113,29 @@ async def test_a_silent_deepgram_does_not_block_us_forever(monkeypatch):
         await ws.wait_closed()
 
     async with open_voice(say_nothing, monkeypatch) as stream:
+        await stream.speak("Hello.")
         with pytest.raises(ServiceError, match="took too long"):
-            await anext(stream.listen())
+            async with asyncio.timeout(1):
+                await anext(stream.listen())
+
+
+@pytest.mark.asyncio
+async def test_a_long_lookup_between_two_sentences_is_no_problem(monkeypatch):
+    monkeypatch.setattr("server.deepgram.TIMEOUT", 0.05)
+
+    async with open_voice(speak_like_deepgram, monkeypatch) as stream:
+
+        async def speak_twice():
+            await stream.speak("Let me look.")
+            await asyncio.sleep(0.2)
+            await stream.speak("Here it is.")
+            await stream.finish()
+
+        speaking = asyncio.create_task(speak_twice())
+        async with asyncio.timeout(1):
+            sounds = [sound async for sound in stream.listen()]
+        await speaking
+    assert sounds[-1] == b"Here it is. 2"
 
 
 @pytest.mark.asyncio

@@ -100,6 +100,15 @@ class StandInWeather:
         return {"city": city, "sky": "clear sky"}
 
 
+class StandInWeb:
+    async def search(self, question):
+        source = {"title": "Tea News", "url": "https://tea.example/news"}
+        return {"answer": "Tea is popular.", "sources": [source]}
+
+    async def read_page(self, url, question):
+        return {"answer": "Tea is green.", "url": url}
+
+
 class StandInPage:
     def __init__(self):
         self.events = []
@@ -151,7 +160,9 @@ def stand_in():
 
 @pytest.fixture
 def services(stand_in):
-    return Services(StandInFlux(stand_in), stand_in, stand_in, StandInWeather())
+    return Services(
+        StandInFlux(stand_in), stand_in, stand_in, StandInWeather(), StandInWeb()
+    )
 
 
 @pytest.fixture

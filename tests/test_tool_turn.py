@@ -150,7 +150,7 @@ async def test_the_language_model_knows_the_tools(ask, stand_in, monkeypatch):
 
     monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
     await ask()
-    assert tool_names == ["get_weather", "get_order_status"]
+    assert tool_names[:2] == ["get_weather", "get_order_status"]
 
 
 @pytest.fixture
