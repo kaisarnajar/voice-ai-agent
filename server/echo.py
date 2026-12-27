@@ -1,8 +1,37 @@
 from difflib import SequenceMatcher
 
-from server.overlap import split_into_words
+from server.overlap import is_only_stop, split_into_words
 
 ECHO_SIMILARITY = 0.82  # from 0 to 1, chosen with recorded echoes
+FEWEST_ECHO_WORDS = 3  # in front of the user's own words
+
+
+def remove_echo(heard_text: str, agent_text: str) -> str:
+    """The microphone may hear the agent first, and then the user."""
+    heard_words = split_into_words(heard_text.lower())
+    agent_words = split_into_words(agent_text.lower())
+    for end in reversed(find_shared_ends(heard_words, agent_words)):
+        first_part = " ".join(heard_words[:end])
+        if end >= FEWEST_ECHO_WORDS and is_echo(first_part, agent_text):
+            last_part = " ".join(heard_words[end:])
+            is_more_echo = is_echo(last_part, agent_text) or is_odd_word(last_part)
+            return "" if is_more_echo else last_part
+
+    if is_echo(heard_text, agent_text):
+        return ""
+    return heard_text
+
+
+def find_shared_ends(heard_words: list[str], agent_words: list[str]) -> list[int]:
+    """Where does each group of words end that the agent said too?"""
+    matcher = SequenceMatcher(None, heard_words, agent_words, autojunk=False)
+    groups = matcher.get_matching_blocks()
+    return [group.a + group.size for group in groups if group.size >= 2]
+
+
+def is_odd_word(text: str) -> bool:
+    # Flux often mishears the last word of an echo, so it is not the user.
+    return len(text.split()) == 1 and not is_only_stop(text)
 
 
 def is_echo(heard_text: str, agent_text: str) -> bool:

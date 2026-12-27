@@ -1,4 +1,5 @@
 import asyncio
+import math
 from pathlib import Path
 
 from server.errors import ServiceError, find_first_error
@@ -86,6 +87,18 @@ class Turn:
             return False
         last_sentence_start = ([0.0] + self.sentence_ends)[-2]
         return self.answer[-1].endswith("?") and heard_seconds > last_sentence_start
+
+    def get_text_between(self, start: float, end: float) -> str:
+        """Every sentence that is spoken in this part of the sound."""
+        sentences = []
+        sentence_start = 0.0
+        # A sentence that is still being made has no end yet.
+        sentence_ends = [*self.sentence_ends, math.inf]
+        for sentence, sentence_end in zip(self.answer, sentence_ends, strict=False):
+            if sentence_start <= end and sentence_end >= start:
+                sentences.append(sentence)
+            sentence_start = sentence_end
+        return " ".join(sentences)
 
     async def run(self, earlier_messages: list[dict]) -> None:
         await self.page.show_question(self.question)

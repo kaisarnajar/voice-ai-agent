@@ -1,6 +1,6 @@
 import pytest
 
-from server.echo import is_echo
+from server.echo import is_echo, remove_echo
 
 MOON = (
     "The moon is Earth's only natural satellite, and it orbits our planet about "
@@ -67,3 +67,24 @@ def test_without_words_there_is_no_echo(heard_text, agent_text):
 
 def test_more_words_than_the_agent_said_are_not_an_echo():
     assert not is_echo("Hello there, I have a question about Mars", "Hello there.")
+
+
+@pytest.mark.parametrize(
+    ("heard_text", "user_text"),
+    [
+        (MOON, ""),
+        ("The mood is", ""),
+        ("Its gravity pulls on the oceans and creates the times", ""),
+        ("Its gravity pulls on the oceans. What about Mars?", "what about mars"),
+        ("Its gravity pulls on the oceans. Stop.", "stop"),
+        (f"{MOON} What about Mars?", "what about mars"),
+        ("What about Mars?", "What about Mars?"),
+        ("", ""),
+    ],
+)
+def test_only_the_users_words_are_left(heard_text, user_text):
+    assert remove_echo(heard_text, MOON) == user_text
+
+
+def test_without_the_agents_voice_nothing_is_taken_out():
+    assert remove_echo("What about Mars?", "") == "What about Mars?"

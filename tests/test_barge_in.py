@@ -1,4 +1,5 @@
 import asyncio
+import math
 
 import pytest
 import pytest_asyncio
@@ -241,3 +242,60 @@ async def test_a_yes_from_before_the_question_is_not_an_answer(
     await say(asking_session, "Yes.", TurnChange.ENDED)
     assert asking_session.state is State.AGENT_TURN
     assert len(stand_in.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_agent_does_not_interrupt_itself(
+    asking_session, browser, stand_in, monkeypatch
+):
+    set_heard_seconds(asking_session, 1.9, monkeypatch)
+    await say_everything(asking_session, "Mars", "Mars is", "Mars is read.")
+    await say_everything(asking_session, "Do you", "Do you want to hear")
+    assert asking_session.state is State.AGENT_TURN
+    assert browser.messages == []
+    assert len(stand_in.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_users_words_after_an_echo_stop_the_agent(
+    asking_session, browser, stand_in, monkeypatch
+):
+    set_heard_seconds(asking_session, 0.9, monkeypatch)
+    await say(asking_session, "Mars is red.", TurnChange.STARTED)
+    assert asking_session.state is State.AGENT_TURN
+
+    await say(asking_session, "Mars is red. What about Venus?")
+    assert asking_session.state is State.USER_SPEAKING
+    await say(asking_session, "Mars is red. What about Venus?", TurnChange.ENDED)
+    await browser.wait_for("turn_done")
+    assert len(stand_in.requests) == 2
+
+
+@pytest.mark.asyncio
+async def test_words_the_agent_has_not_said_yet_are_not_an_echo(
+    asking_session, browser, monkeypatch
+):
+    set_heard_seconds(asking_session, 0.5, monkeypatch)
+    await say(asking_session, "Do you want to hear", TurnChange.STARTED)
+    assert asking_session.state is State.USER_SPEAKING
+
+
+@pytest.mark.asyncio
+async def test_a_late_echo_is_not_a_new_question(asking_session, stand_in, monkeypatch):
+    set_heard_seconds(asking_session, 2.0, monkeypatch)
+    await asking_session.finish_playback(1)
+    await say_everything(asking_session, "to hear more?")
+    assert asking_session.state is State.LISTENING
+    assert len(stand_in.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_user_may_repeat_the_agents_words_after_the_answer(
+    asking_session, browser, stand_in, monkeypatch
+):
+    set_heard_seconds(asking_session, 2.0, monkeypatch)
+    await asking_session.finish_playback(1)
+    asking_session.reply_ended_at = -math.inf  # long ago
+    await say_everything(asking_session, "Hear more.")
+    await browser.wait_for("turn_done")
+    assert stand_in.requests[1][-1]["content"] == "Hear more."

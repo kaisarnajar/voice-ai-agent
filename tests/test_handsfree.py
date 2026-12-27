@@ -177,10 +177,11 @@ async def test_stop_in_the_middle_of_a_question(listening_session, browser, stan
     assert len(stand_in.requests) == 1
 
 
-def test_after_the_answer_the_next_question_works():
+def test_after_the_answer_the_next_question_works(stand_in):
     with TestClient(app).websocket_connect("/ws") as ws:
         ws.send_json({"type": "start"})
-        for reply_id in (1, 2):
+        for reply_id, question in [(1, "Hello?"), (2, "How are you?")]:
+            stand_in.question = question
             for frame in QUESTION:
                 ws.send_bytes(frame)
             wait_for_turn_done(ws)
