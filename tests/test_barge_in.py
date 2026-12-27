@@ -10,6 +10,7 @@ from server.state import State
 
 QUESTION = "What about Mars?"
 TWO_SENTENCES = "Mars is red. Do you want to hear more?"
+EARLY_CHANGES = [TurnChange.PROBABLY_ENDED, TurnChange.RESUMED]
 
 
 def get_types(browser):
@@ -299,3 +300,40 @@ async def test_the_user_may_repeat_the_agents_words_after_the_answer(
     await say_everything(asking_session, "Hear more.")
     await browser.wait_for("turn_done")
     assert stand_in.requests[1][-1]["content"] == "Hear more."
+
+
+@pytest.mark.asyncio
+async def test_only_the_real_end_starts_the_answer(session, browser, stand_in):
+    await say(session, "Hello", TurnChange.STARTED)
+    await say(session, "Hello.", TurnChange.PROBABLY_ENDED)
+    await say(session, "Hello, how", TurnChange.RESUMED)
+    await say(session, "Hello, how are you?", TurnChange.PROBABLY_ENDED)
+    assert session.state is State.USER_SPEAKING
+    assert not session.turn_tasks
+
+    await say(session, "Hello, how are you?", TurnChange.ENDED)
+    await browser.wait_for("turn_done")
+    assert len(stand_in.requests) == 1
+    await session.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", EARLY_CHANGES)
+async def test_nothing_happens_when_nobody_has_the_turn(session, browser, change):
+    await say(session, "Hello.", change)
+    assert session.state is State.LISTENING
+    assert browser.messages == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", [TurnChange.UPDATED, *EARLY_CHANGES])
+async def test_over_the_agent_they_count_like_an_update(
+    speaking_session,
+    change,
+):
+    await say(speaking_session, "Okay", TurnChange.STARTED)
+    await say(speaking_session, "Okay.", change)
+    assert speaking_session.state is State.AGENT_TURN
+
+    await say(speaking_session, "Okay, what about Mars?", change)
+    assert speaking_session.state is State.USER_SPEAKING

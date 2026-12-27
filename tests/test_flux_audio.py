@@ -29,7 +29,7 @@ def add_frames(session, count):
 async def test_one_connection_hears_every_state(session, monkeypatch):
     flux = PretendFlux()
     async with connect_to(flux.answer, monkeypatch) as deepgram:
-        session.listener.flux = FluxSpeechToText("test-model", 0.7, deepgram)
+        session.listener.flux = FluxSpeechToText("test-model", 0.7, 0.4, deepgram)
         session.start()
         for state in State:
             session.state = state
@@ -44,7 +44,7 @@ async def test_one_connection_hears_every_state(session, monkeypatch):
 async def test_stop_closes_it_and_start_opens_a_new_one(session, monkeypatch):
     flux = PretendFlux()
     async with connect_to(flux.answer, monkeypatch) as deepgram:
-        session.listener.flux = FluxSpeechToText("test-model", 0.7, deepgram)
+        session.listener.flux = FluxSpeechToText("test-model", 0.7, 0.4, deepgram)
         session.start()
         await wait_until(lambda: len(flux.connections) == 1)
         await session.stop(heard_seconds=0)

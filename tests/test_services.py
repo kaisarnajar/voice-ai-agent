@@ -13,6 +13,8 @@ def test_all_services_are_created():
     )
     services = create_services(settings)
     assert isinstance(services.speech_to_text, FluxSpeechToText)
+    assert services.speech_to_text.end_of_turn_threshold == 0.7
+    assert services.speech_to_text.eager_end_of_turn_threshold == 0.4
     assert services.speech_to_text.key_terms == ["Silero"]
     assert isinstance(services.language_model, ClaudeLanguageModel)
     assert isinstance(services.text_to_speech, DeepgramTextToSpeech)

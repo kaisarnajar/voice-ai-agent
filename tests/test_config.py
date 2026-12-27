@@ -7,14 +7,20 @@ def test_defaults_are_used_when_values_are_missing_or_empty():
     settings = load_settings({"LLM_MODEL": ""})
     assert settings.llm_model == "claude-haiku-5-5"
     assert settings.end_of_turn_threshold == 0.7
+    assert settings.eager_end_of_turn_threshold == 0.4
 
 
 def test_our_values_replace_the_defaults():
     settings = load_settings(
-        {"LLM_MODEL": "other/model", "END_OF_TURN_THRESHOLD": "0.8"}
+        {
+            "LLM_MODEL": "other/model",
+            "END_OF_TURN_THRESHOLD": "0.8",
+            "EAGER_END_OF_TURN_THRESHOLD": "0.5",
+        }
     )
     assert settings.llm_model == "other/model"
     assert settings.end_of_turn_threshold == 0.8
+    assert settings.eager_end_of_turn_threshold == 0.5
 
 
 @pytest.mark.parametrize(

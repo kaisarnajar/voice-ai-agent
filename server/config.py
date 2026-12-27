@@ -26,6 +26,7 @@ class Settings:
     tts_model: str
     tts_host: str
     end_of_turn_threshold: float
+    eager_end_of_turn_threshold: float
     key_terms: list[str]
     allowed_pages: list[str]
     has_local_tools: bool
@@ -53,6 +54,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
         tts_host=env.get("TTS_HOST") or DEFAULT_HOST,
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),
+        eager_end_of_turn_threshold=read_number(
+            env, "EAGER_END_OF_TURN_THRESHOLD", default=0.4
+        ),
         key_terms=read_list(env, "KEY_TERMS"),
         allowed_pages=read_list(env, "ALLOWED_PAGES") or DEFAULT_PAGES,
         has_local_tools=env.get("LOCAL_TOOLS") == "on",

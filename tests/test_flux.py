@@ -18,7 +18,7 @@ def make_turn_info(event, text):
 @asynccontextmanager
 async def open_flux(pretend_flux, monkeypatch):
     async with connect_to(pretend_flux, monkeypatch) as deepgram:
-        flux = FluxSpeechToText("test-model", 0.7, deepgram)
+        flux = FluxSpeechToText("test-model", 0.7, 0.4, deepgram)
         async with flux.open_stream() as stream:
             yield stream
 
@@ -48,8 +48,26 @@ async def test_a_question_with_a_pause_is_one_turn(monkeypatch):
     [path] = paths
     assert path == (
         "/v2/listen?model=test-model&encoding=linear16&sample_rate=16000"
-        "&eot_threshold=0.7"
+        "&eot_threshold=0.7&eager_eot_threshold=0.4"
     )
+
+
+@pytest.mark.asyncio
+async def test_a_probable_end_and_a_resumed_turn_are_read(monkeypatch, caplog):
+    async def pretend_flux(ws):
+        message = json.loads(make_turn_info("EagerEndOfTurn", "I want"))
+        words = [{"word": "I", "confidence": 0.9}, {"word": "want", "confidence": 0.8}]
+        await ws.send(json.dumps(message | {"words": words}))
+        await ws.send(make_turn_info("TurnResumed", "I want to"))
+        await ws.wait_closed()
+
+    async with open_flux(pretend_flux, monkeypatch) as stream:
+        events = stream.listen()
+        assert [await anext(events) for _ in range(2)] == [
+            FluxEvent(TurnChange.PROBABLY_ENDED, "I want", [0.9, 0.8]),
+            FluxEvent(TurnChange.RESUMED, "I want to"),
+        ]
+    assert caplog.text == ""
 
 
 @pytest.mark.asyncio
@@ -90,7 +108,7 @@ async def test_key_terms_are_sent_one_by_one(monkeypatch):
 
     async with connect_to(pretend_flux, monkeypatch) as deepgram:
         key_terms = ["Claude Haiku", "Müller & Co"]
-        flux = FluxSpeechToText("test-model", 0.7, deepgram, key_terms)
+        flux = FluxSpeechToText("test-model", 0.7, 0.4, deepgram, key_terms)
         async with flux.open_stream():
             pass
 

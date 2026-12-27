@@ -40,6 +40,7 @@ def create_services(settings: Settings) -> Services:
         speech_to_text=FluxSpeechToText(
             settings.flux_model,
             settings.end_of_turn_threshold,
+            settings.eager_end_of_turn_threshold,
             deepgram,
             settings.key_terms,
         ),

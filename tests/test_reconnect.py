@@ -41,7 +41,7 @@ async def start_session(session, monkeypatch, connections):
         await waiting.pop(0)(ws)
 
     async with connect_to(pretend_flux, monkeypatch) as deepgram:
-        session.listener.flux = FluxSpeechToText("test-model", 0.7, deepgram)
+        session.listener.flux = FluxSpeechToText("test-model", 0.7, 0.4, deepgram)
         session.start()
         yield waiting
         await session.close()

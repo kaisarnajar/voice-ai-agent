@@ -14,6 +14,8 @@ CHUNK_BYTES = ms_to_bytes(80, MIC_RATE)  # the size Deepgram recommends
 class TurnChange(Enum):
     STARTED = "StartOfTurn"
     UPDATED = "Update"
+    PROBABLY_ENDED = "EagerEndOfTurn"
+    RESUMED = "TurnResumed"  # it had not ended after all
     ENDED = "EndOfTurn"
 
 
@@ -76,11 +78,13 @@ class FluxSpeechToText:
         self,
         model: str,
         end_of_turn_threshold: float,
+        eager_end_of_turn_threshold: float,
         deepgram: DeepgramClient,
         key_terms: Sequence[str] = (),
     ):
         self.model = model
         self.end_of_turn_threshold = end_of_turn_threshold
+        self.eager_end_of_turn_threshold = eager_end_of_turn_threshold
         self.deepgram = deepgram
         self.key_terms = key_terms
 
@@ -91,6 +95,7 @@ class FluxSpeechToText:
             "encoding": "linear16",  # Deepgram's name for 16-bit PCM
             "sample_rate": MIC_RATE,
             "eot_threshold": self.end_of_turn_threshold,
+            "eager_eot_threshold": self.eager_end_of_turn_threshold,
             "keyterm": self.key_terms,
         }
         async with self.deepgram.open_socket("/v2/listen", params) as socket:
