@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx2
 
@@ -19,6 +19,7 @@ class Services:
     text_to_speech: DeepgramTextToSpeech
     weather: WeatherService
     workspace: Workspace | None = None  # None: no tools for this computer
+    commands: list[str] = field(default_factory=list)
 
 
 def create_services(settings: Settings) -> Services:
@@ -35,6 +36,7 @@ def create_services(settings: Settings) -> Services:
         DeepgramTextToSpeech(settings.tts_model, deepgram),
         WeatherService(httpx2.AsyncClient()),
         Workspace(settings.workspace_folder) if settings.has_local_tools else None,
+        settings.allowed_commands,
     )
 
 

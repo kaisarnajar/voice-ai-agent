@@ -1,4 +1,5 @@
 from server.services import Services
+from server.tools.commands import create_command_tool
 from server.tools.files import create_reading_tools, create_writing_tools
 from server.tools.orders import OrderBook, create_order_status_tool
 from server.tools.registry import ToolRegistry
@@ -14,4 +15,7 @@ def create_tools(services: Services) -> ToolRegistry:
     if services.workspace:
         tools += create_reading_tools(services.workspace)
         tools += create_writing_tools(services.workspace)
+        if services.commands:
+            folder = services.workspace.folder
+            tools.append(create_command_tool(services.commands, folder))
     return ToolRegistry(tools)

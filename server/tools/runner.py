@@ -91,6 +91,9 @@ def check_inputs(tool: Tool, inputs: dict | None) -> None:
             raise ToolError(f"The input {name} is missing.")
         if not isinstance(inputs[name], PYTHON_TYPES[schema["type"]]):
             raise ToolError(f"The input {name} must be a {schema['type']}.")
+        if "enum" in schema and inputs[name] not in schema["enum"]:
+            choices = ", ".join(schema["enum"])
+            raise ToolError(f"The input {name} must be one of: {choices}.")
 
     for name in inputs:
         if name not in tool.inputs:

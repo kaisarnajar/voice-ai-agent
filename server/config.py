@@ -6,6 +6,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 DEFAULT_PAGES = ["http://localhost:3000", "http://127.0.0.1:3000"]
+DEFAULT_COMMANDS = [
+    "git status",
+    "git log -5 --oneline",
+    "git diff --stat",
+    "df -h",
+    "uptime",
+]
 
 
 @dataclass(frozen=True)
@@ -20,6 +27,7 @@ class Settings:
     allowed_pages: list[str]
     has_local_tools: bool
     workspace_folder: Path
+    allowed_commands: list[str]
 
     def require_keys(self) -> None:
         if not self.deepgram_api_key:
@@ -44,6 +52,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         key_terms=read_list(env, "KEY_TERMS"),
         allowed_pages=read_list(env, "ALLOWED_PAGES") or DEFAULT_PAGES,
         has_local_tools=env.get("LOCAL_TOOLS") == "on",
+        allowed_commands=read_list(env, "ALLOWED_COMMANDS") or DEFAULT_COMMANDS,
         workspace_folder=Path(env.get("WORKSPACE_FOLDER") or "workspace").expanduser(),
     )
 
