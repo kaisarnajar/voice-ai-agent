@@ -25,6 +25,8 @@ from server.tts import SpeechStream
 APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
 NO_MORE_SENTENCES = None
 MOST_TOOL_ROUNDS = 3  # for one question
+FIRST_LINE_AFTER = 2.0  # seconds, so a quick lookup needs no line
+NEXT_LINE_AFTER = 8.0  # seconds after the last sentence
 
 
 class Turn:
@@ -46,6 +48,7 @@ class Turn:
         self.page = page
         self.trace = trace
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
+        self.has_new_sentence = asyncio.Event()
         self.answer = SpokenAnswer()
         self.tool_rounds: list[ToolRound] = []
 
@@ -54,8 +57,10 @@ class Turn:
 
         # If one task fails, the other one stops too.
         async with asyncio.TaskGroup() as tasks:
-            tasks.create_task(self.write(request))
             tasks.create_task(self.speak())
+            silence_filler = tasks.create_task(self.fill_silence())
+            await self.write(request)
+            silence_filler.cancel()
 
     async def announce(self, text: str) -> None:
         await self.page.show_question("")
@@ -70,11 +75,11 @@ class Turn:
             request = await self.run_confirmed(request, confirmed_call)
 
         while tool_request := await self.write_sentences(request):
-            await self.fill_silence(tool_request.tool_calls)
+            self.answer.start_final_part()
+            await self.introduce_lookup(tool_request.tool_calls)
             results = await self.tool_runner.run_all(tool_request.tool_calls)
             tool_round = ToolRound(tool_request, results)
             self.tool_rounds.append(tool_round)
-            self.answer.start_final_part()
             if self.tool_runner.question:
                 await self.hand_over(self.tool_runner.question)
                 break
@@ -86,11 +91,27 @@ class Turn:
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
 
-    async def fill_silence(self, tool_calls: Sequence[ToolCall]) -> None:
+    async def introduce_lookup(self, tool_calls: Sequence[ToolCall]) -> None:
         has_said_something = bool(self.answer.sentences)
         if self.tool_runner.has_slow_tool(tool_calls) and not has_said_something:
-            self.trace.mark_first("first_words")
-            await self.hand_over(self.fillers.get_next())
+            await self.say_filler(next(self.fillers.lookup))
+
+    async def fill_silence(self) -> None:
+        seconds = FIRST_LINE_AFTER
+        while True:
+            try:
+                await asyncio.wait_for(self.has_new_sentence.wait(), seconds)
+            except TimeoutError:
+                await self.say_waiting_line()
+            self.has_new_sentence.clear()
+            seconds = NEXT_LINE_AFTER
+
+    async def say_waiting_line(self) -> None:
+        if self.answer.get_final_sentences():
+            return  # the answer has begun
+        has_said_something = bool(self.answer.sentences)
+        lines = self.fillers.progress if has_said_something else self.fillers.waiting
+        await self.say_filler(next(lines))
 
     async def run_confirmed(self, request: LLMRequest, call: ToolCall) -> LLMRequest:
         call = replace(call, call_id=f"{call.call_id}_confirmed")
@@ -129,10 +150,21 @@ class Turn:
         return tool_request if request.can_use_tools else None
 
     async def hand_over(self, sentence: str) -> None:
-        self.trace.mark_first("first_sentence")
         self.answer.sentences.append(sentence)
+        await self.send(sentence)
+
+    async def say_filler(self, line: str) -> None:
+        self.trace.mark_first("first_words")
+        self.answer.sentences.append(line)
+        self.answer.start_final_part()  # the line is not a part of the answer
+        await self.send(line)
+
+    async def send(self, sentence: str) -> None:
+        self.trace.mark_first("first_sentence")
+        self.has_new_sentence.set()
+        # Before any waiting, so an answer and a filler keep their order.
+        self.sentences.put_nowait(sentence)
         await self.page.show_sentence(sentence)
-        await self.sentences.put(sentence)
 
     async def speak(self) -> None:
         # We connect while the first sentence is still being written.

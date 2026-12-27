@@ -10,7 +10,7 @@ class SpokenAnswer:
     def __init__(self):
         self.sentences: list[str] = []
         self.sentence_ends: list[float] = []  # in seconds
-        self.final_start = 0  # where the sentences after the last tool begin
+        self.final_start = 0  # where the answer after the last tool or filler begins
 
     def start_final_part(self) -> None:
         self.final_start = len(self.sentences)
@@ -19,7 +19,7 @@ class SpokenAnswer:
         return self.sentences[self.final_start :]
 
     def get_heard_text(self, heard_seconds: float) -> str:
-        """Without the sentences before a tool, because their round has them."""
+        """Without the fillers, and what was said before a tool."""
         earlier_ends = self.sentence_ends[: self.final_start]
         start = earlier_ends[-1] if earlier_ends else 0.0
         ends = [end - start for end in self.sentence_ends[self.final_start :]]
