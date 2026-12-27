@@ -1,11 +1,9 @@
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 
-from server.audio import BYTES_PER_SAMPLE, TTS_RATE
+from server.audio import TTS_BYTES_PER_SECOND, TTS_RATE
 from server.deepgram import CONNECTION_LOST, DeepgramClient, DeepgramSocket
 from server.errors import ServiceError
-
-BYTES_PER_SECOND = TTS_RATE * BYTES_PER_SAMPLE
 
 
 class SpeechStream:
@@ -35,7 +33,7 @@ class SpeechStream:
                 sound_bytes += len(data)
                 yield data
             elif data["type"] == "Flushed":  # one sentence is complete
-                self.sentence_ends.append(sound_bytes / BYTES_PER_SECOND)
+                self.sentence_ends.append(sound_bytes / TTS_BYTES_PER_SECOND)
 
         if len(self.sentence_ends) < self.sentences_sent:
             raise ServiceError(CONNECTION_LOST)

@@ -55,6 +55,7 @@ def create_web_tools(web: Web) -> list[Tool]:
             inputs={"question": question},
             run=visitor.search,
             time_limit=20.0,
+            is_slow=True,
         ),
         Tool(
             name="read_web_page",
@@ -71,5 +72,6 @@ def create_web_tools(web: Web) -> list[Tool]:
             },
             run=visitor.read_page,
             time_limit=20.0,
+            is_slow=True,
         ),
     ]

@@ -9,10 +9,15 @@ from typing import Any, TypeVar
 
 import websockets
 
-from server.audio import BYTES_PER_SAMPLE, FRAME_BYTES, FRAME_MS, MIC_RATE
+from server.audio import (
+    BYTES_PER_SAMPLE,
+    FRAME_BYTES,
+    FRAME_MS,
+    MIC_RATE,
+    TTS_BYTES_PER_SECOND,
+)
 from server.page import REPLY_ID_BYTES
 from server.playback_clock import PlaybackClock
-from server.tts import BYTES_PER_SECOND
 
 QUESTION_FILE = Path(__file__).parent / "question.wav"
 Result = TypeVar("Result")
@@ -116,16 +121,15 @@ class Player:
         self.clock = PlaybackClock()
         self.has_started = asyncio.Event()
         self.reply_id = 0
-        self.sound_seconds = 0.0
         self.end_task: asyncio.Task | None = None
 
     def add(self, data: bytes) -> None:
-        self.sound_seconds += (len(data) - REPLY_ID_BYTES) / BYTES_PER_SECOND
+        sound_bytes = len(data) - REPLY_ID_BYTES
+        self.clock.add_sound(sound_bytes / TTS_BYTES_PER_SECOND)
 
     async def follow(self, message: dict) -> None:
         if message["type"] == "audio_start":
             self.reply_id = message["reply_id"]
-            self.sound_seconds = 0.0
             self.clock.start()
             self.has_started.set()
         if message["type"] == "pause":
@@ -139,7 +143,7 @@ class Player:
             self.end_task = asyncio.create_task(self.wait_for_end())
 
     async def wait_for_end(self) -> None:
-        while self.clock.read() < self.sound_seconds:
+        while self.clock.read() < self.clock.sound_seconds:
             await asyncio.sleep(FRAME_MS / 1000)
         await self.send("playback_done")
 

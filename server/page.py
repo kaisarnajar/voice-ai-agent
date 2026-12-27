@@ -1,6 +1,6 @@
 from fastapi import WebSocket, WebSocketDisconnect
 
-from server.audio import TTS_RATE
+from server.audio import TTS_BYTES_PER_SECOND, TTS_RATE
 from server.playback_clock import PlaybackClock
 
 REPLY_ID_BYTES = 4  # in front of each piece of sound
@@ -46,6 +46,7 @@ class Page:
     async def play(self, reply_id: int, piece: bytes) -> None:
         header = reply_id.to_bytes(REPLY_ID_BYTES, "big")
         await self.ws.send_bytes(header + piece)
+        self.playback_clock.add_sound(len(piece) / TTS_BYTES_PER_SECOND)
 
     async def pause(self) -> None:
         self.playback_clock.pause()

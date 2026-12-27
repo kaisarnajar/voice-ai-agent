@@ -1,6 +1,7 @@
 MIC_RATE = 16_000  # samples per second
 TTS_RATE = 24_000  # samples per second
 BYTES_PER_SAMPLE = 2  # 16-bit PCM
+TTS_BYTES_PER_SECOND = TTS_RATE * BYTES_PER_SAMPLE
 
 
 def ms_to_samples(ms: int, rate: int) -> int:

@@ -7,12 +7,20 @@ class PlaybackClock:
 
     def __init__(self, clock: Callable[[], float] = time.perf_counter):
         self.clock = clock
-        self.played_seconds = 0.0  # before the last pause
+        self.sound_seconds = 0.0  # what the browser has received
+        self.played_seconds = 0.0  # until running_since
         self.running_since: float | None = None
 
     def start(self) -> None:
+        self.sound_seconds = 0.0
         self.played_seconds = 0.0
         self.running_since = self.clock()
+
+    def add_sound(self, seconds: float) -> None:
+        self.played_seconds = self.read()
+        if self.running_since is not None:
+            self.running_since = self.clock()
+        self.sound_seconds += seconds
 
     def pause(self) -> None:
         self.played_seconds = self.read()
@@ -25,4 +33,6 @@ class PlaybackClock:
     def read(self) -> float:
         if self.running_since is None:
             return self.played_seconds
-        return self.played_seconds + self.clock() - self.running_since
+        seconds = self.played_seconds + self.clock() - self.running_since
+        # Without new sound, for example during a lookup, the browser waits.
+        return min(seconds, self.sound_seconds)

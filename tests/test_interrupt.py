@@ -192,6 +192,7 @@ def test_the_estimate_leaves_out_the_pauses():
     assert clock.read() == 0
 
     clock.start()
+    clock.add_sound(60)
     now += 2
     assert clock.read() == 2
     clock.pause()
@@ -204,6 +205,37 @@ def test_the_estimate_leaves_out_the_pauses():
 
     clock.start()  # the next reply
     assert clock.read() == 0
+
+
+def test_the_estimate_waits_while_there_is_no_new_sound():
+    now = 100.0
+    clock = PlaybackClock(lambda: now)
+    clock.start()
+    clock.add_sound(1)
+    now += 6  # one second of voice, and then a slow lookup
+    assert clock.read() == 1
+
+    clock.add_sound(3)
+    assert clock.read() == 1
+    now += 2
+    assert clock.read() == 3
+    now += 2
+    assert clock.read() == 4
+
+
+def test_new_sound_does_not_end_a_pause():
+    now = 100.0
+    clock = PlaybackClock(lambda: now)
+    clock.start()
+    clock.add_sound(5)
+    now += 2
+    clock.pause()
+    clock.add_sound(5)
+    now += 3
+    assert clock.read() == 2
+    clock.resume()
+    now += 1
+    assert clock.read() == 3
 
 
 def test_a_real_connection_waits_for_the_report(monkeypatch):

@@ -36,6 +36,10 @@ class ToolRunner:
         tool = self.registry.find(tool_call.tool_name)
         return tool is None or tool.only_reads
 
+    def has_slow_tool(self, tool_calls: Sequence[ToolCall]) -> bool:
+        tools = [self.registry.find(tool_call.tool_name) for tool_call in tool_calls]
+        return any(tool is not None and tool.is_slow for tool in tools)
+
     async def run(self, tool_call: ToolCall, has_yes: bool = False) -> ToolResult:
         """Every problem becomes a result, so the call always goes on."""
         try:

@@ -1,7 +1,9 @@
 import asyncio
+from collections.abc import Sequence
 from dataclasses import replace
 
 from server.errors import ServiceError
+from server.fillers import Fillers
 from server.llm import (
     AnswerCutOff,
     LLMRequest,
@@ -32,6 +34,7 @@ class Turn:
         question: str,
         services: Services,
         tool_runner: ToolRunner,
+        fillers: Fillers,
         page: Page,
         trace: Trace,
     ):
@@ -39,6 +42,7 @@ class Turn:
         self.question = question
         self.services = services
         self.tool_runner = tool_runner
+        self.fillers = fillers
         self.page = page
         self.trace = trace
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
@@ -66,6 +70,7 @@ class Turn:
             request = await self.run_confirmed(request, confirmed_call)
 
         while tool_request := await self.write_sentences(request):
+            await self.fill_silence(tool_request.tool_calls)
             results = await self.tool_runner.run_all(tool_request.tool_calls)
             tool_round = ToolRound(tool_request, results)
             self.tool_rounds.append(tool_round)
@@ -80,6 +85,12 @@ class Turn:
             await self.hand_over(APOLOGY)
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
+
+    async def fill_silence(self, tool_calls: Sequence[ToolCall]) -> None:
+        has_said_something = bool(self.answer.sentences)
+        if self.tool_runner.has_slow_tool(tool_calls) and not has_said_something:
+            self.trace.mark_first("first_words")
+            await self.hand_over(self.fillers.get_next())
 
     async def run_confirmed(self, request: LLMRequest, call: ToolCall) -> LLMRequest:
         call = replace(call, call_id=f"{call.call_id}_confirmed")

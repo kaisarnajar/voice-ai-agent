@@ -3,6 +3,7 @@ from collections.abc import Awaitable
 from pathlib import Path
 
 from server.errors import find_first_error
+from server.fillers import Fillers
 from server.memory import ConversationMemory
 from server.page import Page
 from server.services import Services
@@ -23,6 +24,7 @@ class Conversation:
     ):
         self.services = services
         self.tool_runner = ToolRunner(tools)
+        self.fillers = Fillers()
         self.trace_file = trace_file
         self.memory = ConversationMemory(tools.get_all())
         self.turn: Turn | None = None  # the newest one
@@ -47,7 +49,13 @@ class Conversation:
         self, reply_id: int, question: str, page: Page, trace: Trace
     ) -> Turn:
         self.turn = Turn(
-            reply_id, question, self.services, self.tool_runner, page, trace
+            reply_id,
+            question,
+            self.services,
+            self.tool_runner,
+            self.fillers,
+            page,
+            trace,
         )
         self.memory.start_turn()
         return self.turn
