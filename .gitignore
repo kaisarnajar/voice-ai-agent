@@ -8,6 +8,7 @@ __pycache__/
 .ruff_cache/
 traces.jsonl
 calls/
+/workspace/
 docs/
 node_modules/
 .next/

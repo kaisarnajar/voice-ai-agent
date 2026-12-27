@@ -1,8 +1,11 @@
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from dotenv import load_dotenv
+
+DEFAULT_PAGES = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
 
 @dataclass(frozen=True)
@@ -14,6 +17,9 @@ class Settings:
     tts_model: str
     end_of_turn_threshold: float
     key_terms: list[str]
+    allowed_pages: list[str]
+    has_local_tools: bool
+    workspace_folder: Path
 
     def require_keys(self) -> None:
         if not self.deepgram_api_key:
@@ -36,6 +42,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),
         key_terms=read_list(env, "KEY_TERMS"),
+        allowed_pages=read_list(env, "ALLOWED_PAGES") or DEFAULT_PAGES,
+        has_local_tools=env.get("LOCAL_TOOLS") == "on",
+        workspace_folder=Path(env.get("WORKSPACE_FOLDER") or "workspace").expanduser(),
     )
 
 

@@ -1,6 +1,7 @@
 import logging
 
 import pytest
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
 from server.audio import FRAME_BYTES
@@ -64,3 +65,17 @@ def test_server_counts_only_correct_frames(caplog):
         assert ws.receive_json()["type"] == "error"
 
     assert "Audio received: 50 frames, 32000 bytes" in caplog.text
+
+
+def test_only_our_own_page_may_connect():
+    ours = {"Origin": "http://localhost:3000"}
+    with client.websocket_connect("/ws", headers=ours) as ws:
+        ws.send_json(HELLO)
+        assert ws.receive_json()["type"] == "ready"
+
+    other = {"Origin": "https://example.com"}
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect("/ws", headers=other),
+    ):
+        pass

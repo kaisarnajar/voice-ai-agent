@@ -8,6 +8,7 @@ from server.deepgram import DeepgramClient
 from server.flux import FluxSpeechToText
 from server.llm import LanguageModel
 from server.tools.weather import WeatherService
+from server.tools.workspace import Workspace
 from server.tts import DeepgramTextToSpeech
 
 
@@ -17,6 +18,7 @@ class Services:
     language_model: LanguageModel
     text_to_speech: DeepgramTextToSpeech
     weather: WeatherService
+    workspace: Workspace | None = None  # None: no tools for this computer
 
 
 def create_services(settings: Settings) -> Services:
@@ -32,6 +34,7 @@ def create_services(settings: Settings) -> Services:
         create_language_model(settings),
         DeepgramTextToSpeech(settings.tts_model, deepgram),
         WeatherService(httpx2.AsyncClient()),
+        Workspace(settings.workspace_folder) if settings.has_local_tools else None,
     )
 
 

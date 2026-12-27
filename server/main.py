@@ -19,7 +19,9 @@ STATS_INTERVAL = 1.0  # seconds
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.services = create_services(load_settings())
+    settings = load_settings()
+    app.state.allowed_pages = settings.allowed_pages
+    app.state.services = create_services(settings)
     yield
 
 
@@ -33,6 +35,13 @@ def health() -> dict[str, str]:
 
 @app.websocket("/ws")
 async def voice_connection(ws: WebSocket) -> None:
+    # Otherwise, any website that the user visits could talk to this server.
+    page = ws.headers.get("origin")
+    if page is not None and page not in app.state.allowed_pages:
+        logger.warning("Refused a connection from %s", page)
+        await ws.close()
+        return
+
     await ws.accept()
     session = Session(ws, app.state.services)
     received = session.received

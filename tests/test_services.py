@@ -18,6 +18,19 @@ def test_all_services_are_created():
     assert isinstance(services.text_to_speech, DeepgramTextToSpeech)
 
 
+def test_the_workspace_exists_only_with_local_tools(tmp_path):
+    env = {
+        "DEEPGRAM_API_KEY": "dg",
+        "ANTHROPIC_API_KEY": "an",
+        "WORKSPACE_FOLDER": str(tmp_path / "agent"),
+    }
+    assert create_services(load_settings(env)).workspace is None
+    assert not (tmp_path / "agent").exists()
+
+    services = create_services(load_settings({**env, "LOCAL_TOOLS": "on"}))
+    assert services.workspace.folder == tmp_path / "agent"
+
+
 def test_the_services_need_keys():
     with pytest.raises(RuntimeError, match="Add DEEPGRAM_API_KEY"):
         create_services(load_settings({}))

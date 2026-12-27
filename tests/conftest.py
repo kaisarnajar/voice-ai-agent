@@ -10,8 +10,10 @@ from server.main import app
 from server.services import Services
 from server.session import Session
 from server.tools.toolbox import create_tools
+from server.tools.workspace import Workspace
 
 SILENCE_MS = 700
+PAGE_ADDRESS = "http://localhost:3000"
 
 
 class StandInFlux:
@@ -153,6 +155,11 @@ def services(stand_in):
 
 
 @pytest.fixture
+def workspace(tmp_path):
+    return Workspace(tmp_path / "workspace")
+
+
+@pytest.fixture
 def page():
     return StandInPage()
 
@@ -169,9 +176,7 @@ def session(browser, services):
 
 @pytest.fixture
 def conversation(services, tmp_path):
-    return Conversation(
-        services, create_tools(services.weather), tmp_path / "traces.jsonl"
-    )
+    return Conversation(services, create_tools(services), tmp_path / "traces.jsonl")
 
 
 @pytest.fixture
@@ -190,4 +195,5 @@ def ask(conversation, page, stand_in):
 def safe_server(services, monkeypatch, tmp_path):
     """No test may call the real services or write to our own traces.jsonl."""
     monkeypatch.setattr(app.state, "services", services, raising=False)
+    monkeypatch.setattr(app.state, "allowed_pages", [PAGE_ADDRESS], raising=False)
     monkeypatch.chdir(tmp_path)

@@ -32,7 +32,7 @@ class ReceivedAudio:
 class Session:
     def __init__(self, ws: WebSocket, services: Services):
         self.page = Page(ws)
-        self.conversation = Conversation(services, create_tools(services.weather))
+        self.conversation = Conversation(services, create_tools(services))
         self.received = ReceivedAudio()
         self.listener = Listener(
             services.speech_to_text,

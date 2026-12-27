@@ -31,6 +31,12 @@ def test_the_key_terms_are_read(text, key_terms):
     assert load_settings(env).key_terms == key_terms
 
 
+def test_the_local_tools_are_off_until_we_turn_them_on():
+    assert not load_settings({}).has_local_tools
+    assert not load_settings({"LOCAL_TOOLS": "off"}).has_local_tools
+    assert load_settings({"LOCAL_TOOLS": "on"}).has_local_tools
+
+
 def test_a_bad_number_is_explained():
     with pytest.raises(ValueError, match="END_OF_TURN_THRESHOLD must be a number"):
         load_settings({"END_OF_TURN_THRESHOLD": "high"})

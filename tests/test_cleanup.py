@@ -80,6 +80,7 @@ async def test_closing_without_a_question_works(services):
 class LeavingSocket(StandInSocket):
     def __init__(self):
         super().__init__()
+        self.headers = {}
         self.messages = [{"text": '{"type": "start"}'}]
         self.messages += [{"bytes": frame} for frame in QUESTION]
 
