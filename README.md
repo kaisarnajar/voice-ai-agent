@@ -59,6 +59,12 @@ This plays a recorded question to the running server and prints how long the ans
 python -m benchmarks.simulate
 ```
 
+To speak over the answer, add a second recording:
+
+```bash
+python -m benchmarks.simulate --over benchmarks/wait.wav
+```
+
 ## Run the checks
 
 Server, from the main folder with `.venv` active:
