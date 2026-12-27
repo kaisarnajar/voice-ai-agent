@@ -98,19 +98,57 @@ async def test_an_empty_turn_goes_back_to_listening(
     await browser.wait_for("turn_done")
 
 
-@pytest.mark.asyncio
-async def test_a_question_right_after_an_unfinished_sound_is_heard(
-    listening_session, browser, stand_in
-):
+@pytest_asyncio.fixture
+async def overlapping_session(listening_session, browser, stand_in):
+    """The user starts to speak, and then the answer ends."""
+    stand_in.question = "Hello."
     talk(listening_session)
     await browser.wait_for("turn_done")
-    talk(listening_session, START_TALKING)  # Flux still waits for the end of this
+    talk(listening_session, START_TALKING)
     await asyncio.sleep(0.01)
     await finish_answer(listening_session, browser)
+    return listening_session
 
-    talk(listening_session)
+
+@pytest.mark.asyncio
+async def test_a_question_that_starts_as_the_answer_ends_is_kept(
+    overlapping_session, browser, stand_in
+):
+    assert overlapping_session.state is State.USER_SPEAKING
+    assert get_states(browser) == ["user_speaking"]
+
+    stand_in.question = "What about Mars?"
+    talk(overlapping_session, [SILENCE])
     await browser.wait_for("turn_done")
     assert len(stand_in.requests) == 2
+    assert stand_in.requests[1][-1]["content"] == "What about Mars?"
+
+
+@pytest.mark.asyncio
+async def test_a_listening_sound_as_the_answer_ends_gets_no_reply(
+    overlapping_session, browser, stand_in
+):
+    stand_in.question = "Mm-hmm."
+    talk(overlapping_session, [SILENCE])
+    await asyncio.sleep(0.01)
+    assert get_states(browser) == ["user_speaking", "listening"]
+    assert len(stand_in.requests) == 1
+
+    stand_in.question = "Okay."  # now nobody else is speaking
+    talk(overlapping_session)
+    await browser.wait_for("turn_done")
+    assert len(stand_in.requests) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_yes_as_the_question_ends_is_answered(
+    overlapping_session, browser, stand_in
+):
+    overlapping_session.is_over_question = True
+    stand_in.question = "Yes."
+    talk(overlapping_session, [SILENCE])
+    await browser.wait_for("turn_done")
+    assert stand_in.requests[1][-1]["content"] == "Yes."
 
 
 @pytest.mark.asyncio

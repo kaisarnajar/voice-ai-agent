@@ -49,6 +49,7 @@ class Session:
         self.paused_ms = 0
         self.overlap = Overlap.IGNORE  # what the user says over the agent
         self.is_over_question = False
+        self.has_started_over_agent = False  # the user, with the newest sentence
         self.state = State.LISTENING
         self.reply_id = 0  # the newest reply
         self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
@@ -92,6 +93,8 @@ class Session:
             await self.page.resume()
 
     async def follow_speech(self, event: FluxEvent) -> None:
+        if event.change is TurnChange.STARTED:
+            self.has_started_over_agent = self.state is State.AGENT_TURN
         if self.state is State.AGENT_TURN:
             await self.follow_speech_over_agent(event)
         if event.change is TurnChange.STARTED:
@@ -118,10 +121,18 @@ class Session:
         return turn.is_asking(self.page.playback_clock.read())
 
     async def finish_speech(self, question: str) -> None:
-        if not question or is_only_stop(question):
-            await self.handle(Event.NOTHING_TO_ANSWER)
-        else:
+        if self.needs_answer(question):
             await self.handle(Event.SPEECH_ENDED, question)
+        else:
+            await self.handle(Event.NOTHING_TO_ANSWER)
+
+    def needs_answer(self, text: str) -> bool:
+        if not text or is_only_stop(text):
+            return False
+        if self.has_started_over_agent:
+            overlap = classify_overlap(text, True, self.is_over_question)
+            return overlap is Overlap.INTERRUPT
+        return True
 
     async def drop_question(self) -> None:
         await self.handle(Event.HEARING_LOST)
@@ -130,7 +141,11 @@ class Session:
         await self.page.show_problem(f"{message} Press Stop, and then Start.")
 
     async def finish_playback(self, reply_id: int) -> None:
-        if reply_id == self.reply_id:
+        if reply_id != self.reply_id:
+            return
+        if self.listener.is_in_turn:
+            await self.handle(Event.PLAYBACK_DONE_WHILE_USER_SPEAKS)
+        else:
             await self.handle(Event.PLAYBACK_DONE)
 
     async def handle(self, event: Event, question: str = "") -> None:

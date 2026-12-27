@@ -18,6 +18,10 @@ EXPECTED = {
         Action.INTERRUPT_AGENT,
     ),
     (State.AGENT_TURN, Event.PLAYBACK_DONE): (State.LISTENING, Action.LISTEN_AGAIN),
+    (State.AGENT_TURN, Event.PLAYBACK_DONE_WHILE_USER_SPEAKS): (
+        State.USER_SPEAKING,
+        Action.FOLLOW_USER,
+    ),
     (State.AGENT_TURN, Event.TURN_FAILED): (State.LISTENING, Action.LISTEN_AGAIN),
 }
 
