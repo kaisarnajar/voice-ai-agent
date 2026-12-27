@@ -5,6 +5,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from server.deepgram import DEFAULT_HOST
+
 DEFAULT_PAGES = ["http://localhost:3000", "http://127.0.0.1:3000"]
 DEFAULT_COMMANDS = [
     "git status",
@@ -22,6 +24,7 @@ class Settings:
     flux_model: str
     llm_model: str
     tts_model: str
+    tts_host: str
     end_of_turn_threshold: float
     key_terms: list[str]
     allowed_pages: list[str]
@@ -48,6 +51,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         flux_model=env.get("FLUX_MODEL") or "flux-general-en-v1.5",
         llm_model=env.get("LLM_MODEL") or "claude-haiku-5-5",
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
+        tts_host=env.get("TTS_HOST") or DEFAULT_HOST,
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),
         key_terms=read_list(env, "KEY_TERMS"),
         allowed_pages=read_list(env, "ALLOWED_PAGES") or DEFAULT_PAGES,

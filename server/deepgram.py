@@ -10,7 +10,7 @@ from websockets.asyncio.client import ClientConnection
 from server.errors import ServiceError
 from server.log import logger
 
-DEEPGRAM_SOCKET_URL = "wss://api.deepgram.com"
+DEFAULT_HOST = "api.deepgram.com"
 TIMEOUT = 10.0  # seconds
 CLOSE_TIMEOUT = 1.0  # seconds
 
@@ -67,8 +67,9 @@ def check_message(message: dict) -> None:
 
 
 class DeepgramClient:
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str, host: str = DEFAULT_HOST):
         self.api_key = api_key
+        self.url = f"wss://{host}"
 
     @asynccontextmanager
     async def open_socket(
@@ -84,7 +85,7 @@ class DeepgramClient:
         query = urlencode(params, doseq=True)  # a list repeats its name for each item
         try:
             return await websockets.connect(
-                f"{DEEPGRAM_SOCKET_URL}{path}?{query}",
+                f"{self.url}{path}?{query}",
                 additional_headers={"Authorization": f"Token {self.api_key}"},
                 open_timeout=TIMEOUT,
                 close_timeout=CLOSE_TIMEOUT,

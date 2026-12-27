@@ -34,7 +34,8 @@ def create_services(settings: Settings) -> Services:
     workspace = None
     if settings.has_local_tools:
         workspace = Workspace(settings.workspace_folder)
-    text_to_speech = DeepgramTextToSpeech(settings.tts_model, deepgram)
+    voice_deepgram = DeepgramClient(settings.deepgram_api_key, settings.tts_host)
+    text_to_speech = DeepgramTextToSpeech(settings.tts_model, voice_deepgram)
     return Services(
         speech_to_text=FluxSpeechToText(
             settings.flux_model,

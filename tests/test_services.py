@@ -18,6 +18,16 @@ def test_all_services_are_created():
     assert isinstance(services.text_to_speech, DeepgramTextToSpeech)
 
 
+def test_only_the_voice_uses_the_other_deepgram_server():
+    env = {"DEEPGRAM_API_KEY": "dg", "ANTHROPIC_API_KEY": "an"}
+    services = create_services(load_settings({**env, "TTS_HOST": "closer.test"}))
+    assert services.text_to_speech.deepgram.url == "wss://closer.test"
+    assert services.speech_to_text.deepgram.url == "wss://api.deepgram.com"
+
+    services = create_services(load_settings(env))
+    assert services.text_to_speech.deepgram.url == "wss://api.deepgram.com"
+
+
 def test_the_workspace_exists_only_with_local_tools(tmp_path):
     env = {
         "DEEPGRAM_API_KEY": "dg",
