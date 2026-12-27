@@ -1,6 +1,6 @@
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 from server.audio import MIC_RATE, Rechunker, ms_to_bytes
@@ -24,6 +24,22 @@ KNOWN_CHANGES = [change.value for change in TurnChange]
 class FluxEvent:
     change: TurnChange
     text: str  # everything the user has said in this turn
+    word_confidence: list[float | None] = field(default_factory=list)  # from 0 to 1
+
+
+def read_word_confidence(message: dict) -> list[float | None]:
+    words = message.get("words")
+    if not isinstance(words, list):
+        return []
+    return [read_confidence(word) for word in words]
+
+
+def read_confidence(word: dict) -> float | None:
+    try:
+        confidence = float(word["confidence"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    return round(confidence, 2) if 0 <= confidence <= 1 else None
 
 
 class FluxStream:
@@ -43,7 +59,11 @@ class FluxStream:
             if message["type"] in ("Connected", "Warning"):
                 continue
             if message["type"] == "TurnInfo" and message["event"] in KNOWN_CHANGES:
-                yield FluxEvent(TurnChange(message["event"]), message["transcript"])
+                yield FluxEvent(
+                    TurnChange(message["event"]),
+                    message["transcript"],
+                    read_word_confidence(message),
+                )
             else:
                 logger.warning("Unknown message from Flux: %s", message)
 

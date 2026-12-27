@@ -1,4 +1,5 @@
 import json
+import math
 from contextlib import asynccontextmanager
 
 import pytest
@@ -49,6 +50,35 @@ async def test_a_question_with_a_pause_is_one_turn(monkeypatch):
         "/v2/listen?model=test-model&encoding=linear16&sample_rate=16000"
         "&eot_threshold=0.7"
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("words", "expected"),
+    [
+        (
+            [
+                {"word": "Cancel", "confidence": 0.9951, "start": 0.0, "end": 0.4},
+                {"word": "it.", "confidence": 0.6733, "start": 0.4, "end": 0.7},
+            ],
+            [1.0, 0.67],
+        ),
+        ([{"word": "Hi"}, {"confidence": 0.5}], [None, 0.5]),
+        ([{"confidence": value} for value in (None, "high", 7, math.nan)], [None] * 4),
+        (["Hi", None], [None, None]),
+        (None, []),
+        (5, []),
+    ],
+)
+async def test_the_confidence_of_each_word(monkeypatch, words, expected):
+    async def pretend_flux(ws):
+        message = json.loads(make_turn_info("EndOfTurn", "Cancel it."))
+        await ws.send(json.dumps(message | {"words": words}))
+        await ws.wait_closed()
+
+    async with open_flux(pretend_flux, monkeypatch) as stream:
+        event = await anext(stream.listen())
+    assert event == FluxEvent(TurnChange.ENDED, "Cancel it.", expected)
 
 
 @pytest.mark.asyncio

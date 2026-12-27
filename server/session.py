@@ -51,6 +51,7 @@ class Session:
         self.stopwatch = SilenceStopwatch()
         self.talk_over = TalkOver(self.page, self.conversation)
         self.state = State.LISTENING
+        self.word_confidence: list[float | None] = []  # of the newest question
         self.reply_id = 0  # the newest reply
         self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
         # An interrupted turn stays here until it has really stopped.
@@ -78,6 +79,7 @@ class Session:
         if self.state is State.USER_SPEAKING:
             await self.page.show_live_text(event.text)
         if event.change is TurnChange.ENDED:
+            self.word_confidence = event.word_confidence
             await self.finish_speech(event.text)
 
     async def finish_speech(self, question: str) -> None:
@@ -153,6 +155,8 @@ class Session:
         self.reply_id += 1
         trace = Trace(turn_id=self.reply_id)
         self.talk_over.start_reply(trace)
+        if question:
+            trace.word_confidence = self.word_confidence
         silence_ms = self.stopwatch.read_ms()
         if question and silence_ms is not None:
             trace.include_silence(silence_ms)

@@ -25,6 +25,7 @@ class Trace:
         self.started_at = clock()
         self.marks: dict[str, int] = {}
         self.talk_overs: list[TalkOverNote] = []
+        self.word_confidence: list[float | None] = []  # of the question
 
     def include_silence(self, silence_ms: float) -> None:
         # The user's wait begins when they stop talking.

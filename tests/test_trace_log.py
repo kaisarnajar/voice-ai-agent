@@ -7,6 +7,7 @@ from traces import read_traces
 from voice import QUESTION
 
 from server.errors import ServiceError
+from server.flux import FluxEvent, TurnChange
 from server.trace import Trace
 from server.trace_log import TraceLog
 
@@ -91,6 +92,22 @@ async def test_a_reminder_has_a_trace_too(session, browser):
     [trace] = read_traces()
     assert trace["status"] == "done"
     assert "end_noticed" not in trace["marks"]
+
+
+@pytest.mark.asyncio
+async def test_only_a_question_has_word_confidence(session, browser):
+    await session.follow_speech(FluxEvent(TurnChange.STARTED, "Set", [0.4]))
+    await session.follow_speech(FluxEvent(TurnChange.ENDED, "Get tea.", [0.71, 0.98]))
+    await browser.wait_for("turn_done")
+    await session.finish_playback(1)
+    browser.messages.clear()
+    await session.announce("Time is up: tea.")
+    await browser.wait_for("turn_done")
+    await session.close()
+
+    traces = read_traces()
+    assert [trace["word_confidence"] for trace in traces] == [[0.71, 0.98], []]
+    assert "Get" not in str(traces)
 
 
 @pytest.mark.asyncio

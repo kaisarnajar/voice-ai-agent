@@ -55,6 +55,7 @@ class TraceLog:
                 "time": datetime.now().astimezone().isoformat(timespec="seconds"),
                 "status": status,
                 "marks": trace.marks,
+                "word_confidence": trace.word_confidence,
                 "heard_seconds": heard_seconds,
                 "talk_overs": [asdict(note) for note in trace.talk_overs],
                 "false_interruptions": len(false_interruptions),
