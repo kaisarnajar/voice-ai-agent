@@ -9,6 +9,7 @@ from server.flux import FluxEvent, TurnChange
 from server.main import app
 from server.services import Services
 from server.session import Session
+from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 from server.tools.workspace import Workspace
 
@@ -187,7 +188,9 @@ def session(browser, services):
 
 @pytest.fixture
 def conversation(services, tmp_path):
-    return Conversation(services, create_tools(services), tmp_path / "traces.jsonl")
+    return Conversation(
+        services, create_tools(services, Timers(None)), tmp_path / "traces.jsonl"
+    )
 
 
 @pytest.fixture

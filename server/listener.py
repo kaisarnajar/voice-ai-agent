@@ -30,7 +30,6 @@ class Listener:
 
     def start(self) -> None:
         self.stop()
-        self.is_in_turn = False
         self.frames = asyncio.Queue()
         self.current_task = asyncio.create_task(self.run(self.frames))
         self.tasks.add(self.current_task)
@@ -48,6 +47,7 @@ class Listener:
         if self.current_task:
             self.current_task.cancel()
             self.current_task = None
+        self.is_in_turn = False
 
     async def close(self) -> None:
         self.stop()

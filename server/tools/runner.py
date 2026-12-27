@@ -7,7 +7,7 @@ from server.tools.registry import TemporaryToolError, Tool, ToolError, ToolRegis
 from server.yes import is_clear_yes
 
 # Add a type here when a tool needs it.
-PYTHON_TYPES = {"string": str}
+PYTHON_TYPES = {"string": str, "integer": int}
 
 
 class ToolRunner:
@@ -89,7 +89,7 @@ def check_inputs(tool: Tool, inputs: dict | None) -> None:
     for name, schema in tool.inputs.items():
         if name not in inputs:
             raise ToolError(f"The input {name} is missing.")
-        if not isinstance(inputs[name], PYTHON_TYPES[schema["type"]]):
+        if type(inputs[name]) is not PYTHON_TYPES[schema["type"]]:
             raise ToolError(f"The input {name} must be a {schema['type']}.")
         if "enum" in schema and inputs[name] not in schema["enum"]:
             choices = ", ".join(schema["enum"])

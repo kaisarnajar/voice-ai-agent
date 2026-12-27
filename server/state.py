@@ -16,17 +16,20 @@ class Event(Enum):
     PLAYBACK_DONE = auto()
     PLAYBACK_DONE_WHILE_USER_SPEAKS = auto()
     TURN_FAILED = auto()
+    ANNOUNCEMENT = auto()
 
 
 class Action(Enum):
     FOLLOW_USER = auto()
     START_TURN = auto()
+    ANNOUNCE = auto()
     INTERRUPT_AGENT = auto()
     LISTEN_AGAIN = auto()
 
 
 RULES = {
     (State.LISTENING, Event.SPEECH_STARTED): (State.USER_SPEAKING, Action.FOLLOW_USER),
+    (State.LISTENING, Event.ANNOUNCEMENT): (State.AGENT_TURN, Action.ANNOUNCE),
     (State.USER_SPEAKING, Event.SPEECH_ENDED): (State.AGENT_TURN, Action.START_TURN),
     (State.USER_SPEAKING, Event.NOTHING_TO_ANSWER): (
         State.LISTENING,

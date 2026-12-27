@@ -13,6 +13,7 @@ from server.page import Page
 from server.services import Services
 from server.state import Action, Event, State, get_next
 from server.talk_over import TalkOver
+from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 from server.vad import SilenceStopwatch
 
@@ -32,7 +33,10 @@ class ReceivedAudio:
 class Session:
     def __init__(self, ws: WebSocket, services: Services):
         self.page = Page(ws)
-        self.conversation = Conversation(services, create_tools(services))
+        self.timers = Timers(on_end=self.announce)
+        tools = create_tools(services, self.timers)
+        self.conversation = Conversation(services, tools)
+        self.announcements: list[str] = []  # they wait until nobody talks
         self.received = ReceivedAudio()
         self.listener = Listener(
             services.speech_to_text,
@@ -93,7 +97,15 @@ class Session:
         else:
             await self.handle(Event.PLAYBACK_DONE)
 
-    async def handle(self, event: Event, question: str = "") -> None:
+    async def announce(self, text: str) -> None:
+        self.announcements.append(text)
+        await self.make_next_announcement()
+
+    async def make_next_announcement(self) -> None:
+        if self.announcements and self.state is State.LISTENING:
+            await self.handle(Event.ANNOUNCEMENT, self.announcements.pop(0))
+
+    async def handle(self, event: Event, text: str = "") -> None:
         self.state, action = get_next(self.state, event)
         match action:
             case Action.FOLLOW_USER:
@@ -102,7 +114,10 @@ class Session:
                 await self.interrupt()
                 await self.page.show_state("user_speaking")
             case Action.START_TURN:
-                self.start_turn(question)
+                self.start_turn(question=text)
+                await self.page.show_state("thinking")
+            case Action.ANNOUNCE:
+                self.start_turn(announcement=text)
                 await self.page.show_state("thinking")
             case Action.LISTEN_AGAIN:
                 await self.listen_again()
@@ -112,6 +127,7 @@ class Session:
         # What Flux heard during the agent's turn is not a new question.
         self.listener.forget_turn()
         await self.page.show_state("listening")
+        await self.make_next_announcement()
 
     async def stop(self, heard_seconds: float) -> None:
         self.listener.stop()
@@ -121,12 +137,15 @@ class Session:
         self.stopwatch.reset()
         self.state = State.LISTENING
         await self.page.show_state("listening")
+        await self.make_next_announcement()
 
-    def start_turn(self, question: str) -> None:
+    def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
         self.talk_over.start_reply()
         silence_ms = self.stopwatch.read_ms()
-        task = asyncio.create_task(self.run_turn(self.reply_id, question, silence_ms))
+        task = asyncio.create_task(
+            self.run_turn(self.reply_id, question, silence_ms, announcement)
+        )
         self.turn_tasks.add(task)
         task.add_done_callback(self.turn_tasks.discard)
 
@@ -162,6 +181,7 @@ class Session:
             self.heard_seconds.set_result(heard_seconds)
 
     async def close(self) -> None:
+        self.timers.close()
         self.listener.stop()
         self.stop_turn()
         await self.listener.close()
@@ -169,12 +189,17 @@ class Session:
             await asyncio.wait(self.turn_tasks)
 
     async def run_turn(
-        self, reply_id: int, question: str, silence_ms: float | None
+        self, reply_id: int, question: str, silence_ms: float | None, announcement: str
     ) -> None:
         try:
-            trace = await self.conversation.run_turn(
-                reply_id, question, silence_ms, self.page
-            )
+            if announcement:
+                trace = await self.conversation.announce(
+                    reply_id, announcement, self.page
+                )
+            else:
+                trace = await self.conversation.run_turn(
+                    reply_id, question, silence_ms, self.page
+                )
             await self.page.finish(reply_id, trace.marks)
         except WebSocketDisconnect:
             pass  # the browser left while we were sending

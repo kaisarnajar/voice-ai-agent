@@ -22,9 +22,11 @@ export function Turns({ turns, liveText }: TurnsProps) {
     <ol ref={list} className="turn-list">
       {turns.map((turn) => (
         <li key={turn.id} className="turn">
-          <Bubble speaker="You">{turn.question}</Bubble>
+          {turn.question && <Bubble speaker="You">{turn.question}</Bubble>}
           {turn.answer && <Bubble speaker="Agent">{turn.answer}</Bubble>}
-          {turn.marks && <TimingChart marks={turn.marks} slowest={slowest} />}
+          {turn.question && turn.marks && (
+            <TimingChart marks={turn.marks} slowest={slowest} />
+          )}
         </li>
       ))}
       {liveText && (

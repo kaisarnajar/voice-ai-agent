@@ -31,7 +31,11 @@ export function chooseMessage(now: Situation) {
     return { title: "Let me think…", text: "The answer is on its way." };
   }
   if (now.turnState === "speaking") {
-    return { title: "Speaking.", text: "Press Stop to end the answer." };
+    const canStop = now.microphoneState === "on";
+    return {
+      title: "Speaking.",
+      text: canStop ? "Press Stop to end the answer." : "",
+    };
   }
   if (now.turnError) return { title: "Sorry.", text: now.turnError };
 

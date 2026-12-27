@@ -4,6 +4,7 @@ from server.llm import ToolCall
 from server.tools.files import create_reading_tools, create_writing_tools
 from server.tools.registry import ToolError, ToolRegistry
 from server.tools.runner import ToolRunner
+from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 from server.tools.workspace import MOST_LETTERS, MOST_MATCHES
 
@@ -92,9 +93,9 @@ async def test_the_model_can_use_the_files(workspace, folder):
 
 
 def test_without_a_workspace_there_are_no_file_tools(services, workspace):
-    assert create_tools(services).find("read_file") is None
+    assert create_tools(services, Timers(None)).find("read_file") is None
     services.workspace = workspace
-    assert create_tools(services).find("read_file")
+    assert create_tools(services, Timers(None)).find("read_file")
 
 
 def test_a_new_file_is_saved(workspace):

@@ -53,6 +53,13 @@ class Turn:
             tasks.create_task(self.write(request))
             tasks.create_task(self.speak())
 
+    async def announce(self, text: str) -> None:
+        await self.page.show_question("")
+        self.trace.mark("first_words")
+        await self.hand_over(text)
+        await self.sentences.put(NO_MORE_SENTENCES)
+        await self.speak()
+
     async def write(self, request: LLMRequest) -> None:
         confirmed_call = self.tool_runner.take_confirmed_call(self.question)
         if confirmed_call:
