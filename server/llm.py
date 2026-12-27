@@ -18,7 +18,14 @@ class ToolCall:
 
     call_id: str
     tool_name: str
-    inputs: dict
+    inputs: dict | None  # None: we could not read them
+
+
+@dataclass
+class ToolResult:
+    call_id: str
+    content: dict
+    is_error: bool = False
 
 
 class LanguageModel(Protocol):

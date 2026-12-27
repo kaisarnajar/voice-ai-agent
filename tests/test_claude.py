@@ -260,11 +260,19 @@ async def test_a_tool_call_without_inputs():
 
 
 @pytest.mark.asyncio
-async def test_broken_inputs_are_explained():
-    tool_call = make_tool_call("call_1", "find_order", '{"order_id": oops}')
-    recorded = stream(make_start(), tool_call, make_end("tool_use"))
-    with pytest.raises(ServiceError, match="cannot read"):
-        await ask(lambda request: recorded)
+async def test_broken_inputs_do_not_end_the_turn():
+    recorded = stream(
+        make_start(),
+        make_text("Let me check."),
+        make_tool_call("call_1", "get_weather", '{"city": "Pune"}', index=1),
+        make_tool_call("call_2", "find_order", '{"order_id": oops}', index=2),
+        make_end("tool_use"),
+    )
+    assert await ask(lambda request: recorded) == [
+        "Let me check.",
+        ToolCall("call_1", "get_weather", {"city": "Pune"}),
+        ToolCall("call_2", "find_order", None),
+    ]
 
 
 @pytest.mark.asyncio

@@ -11,7 +11,6 @@ from server.tools.registry import Tool
 TIMEOUT = 10.0  # seconds
 MAX_TOKENS = 1024  # for the answer and the thinking before it
 STOPPED_EARLY = "The AI model stopped in the middle of its answer."
-BROKEN_TOOL_CALL = "The AI model sent a tool request that we cannot read."
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -43,8 +42,10 @@ class ClaudeLanguageModel:
                 message = await stream.get_final_message()
         except anthropic.APIError as error:
             raise explain_error(error) from None
-        except ValueError:  # the inputs of a tool call are not valid JSON
-            raise ServiceError(BROKEN_TOOL_CALL) from None
+        except ValueError:  # the inputs of the newest tool call are not valid JSON
+            for tool_call in find_broken_tool_calls(stream.current_message_snapshot):
+                yield tool_call
+            return
 
         check_ending(message.stop_reason)
         for tool_call in find_tool_calls(message):
@@ -65,6 +66,14 @@ def find_tool_calls(message: Message) -> list[ToolCall]:
         for block in message.content
         if block.type == "tool_use"
     ]
+
+
+def find_broken_tool_calls(message: Message) -> list[ToolCall]:
+    tool_calls = find_tool_calls(message)
+    if not tool_calls:
+        raise ServiceError(STOPPED_EARLY)
+    tool_calls[-1].inputs = None
+    return tool_calls
 
 
 def check_ending(stop_reason: str | None) -> None:
