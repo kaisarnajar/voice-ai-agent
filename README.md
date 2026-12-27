@@ -8,6 +8,8 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 
 - Ask a question, and hear the agent answer. It notices by itself when you start and stop talking. It remembers the conversation.
 - Read everything you both said, and see how long each step of an answer took.
+- Talk over the agent, and it stops to listen.
+- Ask it to look things up and to do things for you. See [What it can do](#what-it-can-do).
 - The page connects to the voice server and shows the connection status.
 - Start and Stop turn the microphone on and off, with clear messages when something goes wrong.
 - Your voice travels to the server in small pieces, 50 times per second.
@@ -17,7 +19,8 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 ## What comes next
 
 - **Faster answers:** notice sooner that you have finished talking
-- **Interrupting:** talk over the agent, and it stops to listen
+- **Short lines during a slow lookup,** so you know that it is working
+- **More tools** through MCP servers
 
 ## Run it
 
@@ -50,6 +53,36 @@ npm run dev
 ```
 
 **4.** Open http://localhost:3000, press **Start** and allow the microphone. Then just start talking.
+
+## What it can do
+
+| Ask about | For example |
+| --- | --- |
+| The weather | "Is it warmer in Pune or in London?" |
+| An order (sample data: 1234 and 5678) | "Where is order 1234?" |
+| The web | "What is in the news today?" |
+| The time, timers and reminders | "Remind me in ten minutes to call the doctor." |
+
+Timers and reminders work while the page is open. A web search costs a little extra on your Anthropic account.
+
+### Tools for your own computer
+
+These are **off** until you add this line to `.env` and restart the server. Use them only when the server runs on your own computer, and nobody else can reach it.
+
+```bash
+LOCAL_TOOLS=on
+```
+
+| Ask it to | For example | Asks for your yes |
+| --- | --- | --- |
+| List, find, read and search files | "What does my shopping list say?" | No |
+| Write and edit files | "Add butter to my shopping list." | Yes |
+| Run a command | "Show me the git status." | Yes |
+| Open an app or a web page (macOS) | "Open the calculator." | Yes |
+
+- The agent can use only **one folder**: `workspace/` in this project, or the folder in `WORKSPACE_FOLDER`. It never opens hidden files there, such as `.env`, and it cannot delete files.
+- It can run only the commands in `ALLOWED_COMMANDS`. `.env.example` explains both settings.
+- What the agent reads is sent to Anthropic, because the language model needs it for the answer.
 
 ## Measure the speed
 
