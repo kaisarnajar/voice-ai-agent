@@ -8,6 +8,7 @@ class StandInAudio {
   stops: number[] = [];
   volumeChanges: [volume: number, time: number][] = [];
   currentTime = 0;
+  outputLatency = 0.05;
   state = "running";
   resumes = 0;
   createAnalyser = () => ({
@@ -54,11 +55,20 @@ function startSpeaker() {
   Object.assign(globalThis, { AudioContext: function () { return audio; } });
   const speaker = new Speaker();
   const ends: string[] = [];
-  speaker.start(REPLY, VOICE_RATE, () => ends.push("end"));
+  const soundStarts: number[] = [];
+  speaker.start(REPLY, VOICE_RATE, {
+    onStart: (secondsFromNow) => soundStarts.push(secondsFromNow),
+    onEnd: () => ends.push("end"),
+  });
   speaker.add(REPLY, SOUND);
   speaker.add(REPLY, SOUND);
-  return { speaker, audio, pieces: audio.pieces, ends };
+  return { speaker, audio, pieces: audio.pieces, ends, soundStarts };
 }
+
+test("the start is reported once, with the delay of the headphones", () => {
+  const { soundStarts } = startSpeaker();
+  assert.deepEqual(soundStarts.map((start) => start.toFixed(2)), ["0.15"]);
+});
 
 test("the end is reported after the last sound, and only once", () => {
   const { speaker, pieces, ends } = startSpeaker();
@@ -153,7 +163,7 @@ test("a stop ends the pause", () => {
 test("a new answer ends the pause", () => {
   const { speaker, audio } = startSpeaker();
   speaker.pause();
-  speaker.start(REPLY + 1, VOICE_RATE, () => {});
+  speaker.start(REPLY + 1, VOICE_RATE, { onStart() {}, onEnd() {} });
   assert.equal(audio.state, "running");
 });
 

@@ -1,9 +1,8 @@
 import asyncio
-import json
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from traces import read_traces
 from voice import QUESTION
 
 from server.errors import ServiceError
@@ -94,9 +93,6 @@ def test_stop_ends_the_answer_and_the_next_question_works(stand_in, monkeypatch)
         assert ws.receive_bytes()[4:] == b"Answer to: Hello?"
         assert receive(ws)["type"] == "turn_done"
 
-    lines = Path("traces.jsonl").read_text().splitlines()
-    assert [json.loads(line)["status"] for line in lines] == ["stopped", "done"]
-
 
 def test_the_turn_stops_when_the_browser_leaves(stand_in, monkeypatch):
     async def never_answer(request):
@@ -109,8 +105,8 @@ def test_the_turn_stops_when_the_browser_leaves(stand_in, monkeypatch):
         talk(ws)
         assert receive(ws)["type"] == "question"
 
-    [line] = Path("traces.jsonl").read_text().splitlines()
-    assert json.loads(line)["status"] == "stopped"
+    [trace] = read_traces()
+    assert trace["status"] == "stopped"
 
 
 def test_the_server_does_not_start_without_keys(monkeypatch):

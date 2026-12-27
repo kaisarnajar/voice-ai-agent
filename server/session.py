@@ -15,9 +15,12 @@ from server.state import Action, Event, State, get_next
 from server.talk_over import TalkOver
 from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
+from server.trace import Trace
+from server.trace_log import TraceLog
 from server.vad import SilenceStopwatch
 
 LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
+LONGEST_SOUND_DELAY = 5.0  # seconds, anything longer is a mistake
 
 
 @dataclass
@@ -36,6 +39,7 @@ class Session:
         self.timers = Timers(on_end=self.announce)
         tools = create_tools(services, self.timers)
         self.conversation = Conversation(services, tools)
+        self.trace_log = TraceLog()
         self.announcements: list[str] = []  # they wait until nobody talks
         self.received = ReceivedAudio()
         self.listener = Listener(
@@ -91,11 +95,16 @@ class Session:
     async def finish_playback(self, reply_id: int) -> None:
         if reply_id != self.reply_id:
             return
+        self.trace_log.end_turn(reply_id, "done")
         self.talk_over.end_reply()
         if self.listener.is_in_turn:
             await self.handle(Event.PLAYBACK_DONE_WHILE_USER_SPEAKS)
         else:
             await self.handle(Event.PLAYBACK_DONE)
+
+    def note_sound_start(self, reply_id: int, seconds_from_now: float) -> None:
+        if 0 <= seconds_from_now <= LONGEST_SOUND_DELAY:
+            self.trace_log.mark_browser_audio(reply_id, seconds_from_now)
 
     async def announce(self, text: str) -> None:
         self.announcements.append(text)
@@ -132,6 +141,7 @@ class Session:
     async def stop(self, heard_seconds: float) -> None:
         self.listener.stop()
         self.stop_turn()
+        self.trace_log.end_turn(self.reply_id, "stopped")
         if self.state is State.AGENT_TURN:
             self.conversation.interrupt(self.reply_id, heard_seconds)
         self.stopwatch.reset()
@@ -142,10 +152,12 @@ class Session:
     def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
         self.talk_over.start_reply()
+        trace = Trace(turn_id=self.reply_id)
         silence_ms = self.stopwatch.read_ms()
-        task = asyncio.create_task(
-            self.run_turn(self.reply_id, question, silence_ms, announcement)
-        )
+        if question and silence_ms is not None:
+            trace.include_silence(silence_ms)
+        self.trace_log.start_turn(trace)
+        task = asyncio.create_task(self.run_turn(question, announcement, trace))
         self.turn_tasks.add(task)
         task.add_done_callback(self.turn_tasks.discard)
 
@@ -156,6 +168,7 @@ class Session:
 
     async def interrupt(self) -> None:
         self.stop_turn()
+        self.trace_log.end_turn(self.reply_id, "interrupted")
         heard_seconds = 0.0
         if self.page.is_agent_speaking:
             heard_seconds = await self.ask_heard_seconds()
@@ -184,33 +197,30 @@ class Session:
         self.timers.close()
         self.listener.stop()
         self.stop_turn()
+        self.trace_log.end_turn(self.reply_id, "stopped")
         await self.listener.close()
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
         await self.conversation.tool_runner.close()
+        await self.trace_log.close()
 
-    async def run_turn(
-        self, reply_id: int, question: str, silence_ms: float | None, announcement: str
-    ) -> None:
+    async def run_turn(self, question: str, announcement: str, trace: Trace) -> None:
         try:
             if announcement:
-                trace = await self.conversation.announce(
-                    reply_id, announcement, self.page
-                )
+                await self.conversation.announce(announcement, self.page, trace)
             else:
-                trace = await self.conversation.run_turn(
-                    reply_id, question, silence_ms, self.page
-                )
-            await self.page.finish(reply_id, trace.marks)
+                await self.conversation.run_turn(question, self.page, trace)
+            await self.page.finish(trace.turn_id, trace.marks)
         except WebSocketDisconnect:
             pass  # the browser left while we were sending
         except ServiceError as error:
             logger.warning("Turn failed: %s", error)
-            await self.show_turn_problem(str(error))
+            await self.show_turn_problem(trace, str(error))
         except Exception:  # our own mistake, so the user gets no details
             logger.exception("Turn failed")
-            await self.show_turn_problem(OUR_MISTAKE)
+            await self.show_turn_problem(trace, OUR_MISTAKE)
 
-    async def show_turn_problem(self, message: str) -> None:
+    async def show_turn_problem(self, trace: Trace, message: str) -> None:
+        self.trace_log.end_turn(trace.turn_id, "failed")
         await self.page.show_problem(message)
         await self.handle(Event.TURN_FAILED)

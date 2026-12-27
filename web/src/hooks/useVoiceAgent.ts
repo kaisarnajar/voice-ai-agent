@@ -83,8 +83,15 @@ export function useVoiceAgent() {
   }
 
   function startPlayback(replyId: number, sampleRate: number) {
-    speaker.current?.start(replyId, sampleRate, () => {
-      connection.sendMessage({ type: "playback_done", reply_id: replyId });
+    speaker.current?.start(replyId, sampleRate, {
+      onStart: (secondsFromNow) =>
+        connection.sendMessage({
+          type: "sound_started",
+          reply_id: replyId,
+          seconds_from_now: secondsFromNow,
+        }),
+      onEnd: () =>
+        connection.sendMessage({ type: "playback_done", reply_id: replyId }),
     });
   }
 

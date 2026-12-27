@@ -1,5 +1,3 @@
-import json
-
 from server.trace import Trace
 
 
@@ -51,25 +49,6 @@ def test_mark_first_keeps_the_first_time():
     trace.mark_first("first_words")
 
     assert trace.marks == {"first_words": 1000}
-
-
-def test_each_turn_is_saved_as_one_line(tmp_path):
-    path = tmp_path / "traces.jsonl"
-    clock = FakeClock()
-
-    finished = Trace(turn_id=1, clock=clock)
-    clock.wait(0.25)
-    finished.mark("first_words")
-    finished.save("done", path)
-
-    failed = Trace(turn_id=2, clock=clock)
-    failed.save("error", path)
-
-    lines = path.read_text().splitlines()
-    assert [json.loads(line) for line in lines] == [
-        {"turn_id": 1, "status": "done", "marks": {"first_words": 250}},
-        {"turn_id": 2, "status": "error", "marks": {}},
-    ]
 
 
 def test_the_real_clock_works():

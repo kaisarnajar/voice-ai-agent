@@ -1,5 +1,4 @@
 import asyncio
-import json
 
 import pytest
 
@@ -13,13 +12,8 @@ TIMES_UNTIL_SOUND = [
 ]
 
 
-def read_traces(conversation):
-    lines = conversation.trace_file.read_text().splitlines()
-    return [json.loads(line) for line in lines]
-
-
 @pytest.mark.asyncio
-async def test_a_turn_gives_text_sound_and_times(ask, conversation, page):
+async def test_a_turn_gives_text_sound_and_times(ask, page):
     trace = await ask()
 
     assert page.events == [
@@ -28,11 +22,7 @@ async def test_a_turn_gives_text_sound_and_times(ask, conversation, page):
         ("start_sound",),
         ("play", b"Answer to: Hello?"),
     ]
-    [saved] = read_traces(conversation)
-    assert saved["turn_id"] == 1
-    assert saved["status"] == "done"
-    assert set(saved["marks"]) == {*TIMES_UNTIL_SOUND, "llm_done", "tts_done"}
-    assert saved["marks"] == trace.marks
+    assert set(trace.marks) == {*TIMES_UNTIL_SOUND, "llm_done", "tts_done"}
 
 
 @pytest.mark.asyncio
@@ -79,19 +69,17 @@ async def test_the_agent_remembers_earlier_turns(ask, stand_in):
 
 
 @pytest.mark.asyncio
-async def test_a_failed_turn_is_saved_but_not_remembered(ask, conversation, stand_in):
+async def test_a_failed_turn_is_not_remembered(ask, conversation, stand_in):
     stand_in.speak_error = ServiceError("Deepgram took too long.")
     with pytest.raises(ServiceError, match="took too long"):
         await ask()
 
     assert conversation.memory.messages == []
     assert not stand_in.is_speech_open
-    assert read_traces(conversation)[0]["status"] == "error"
 
     stand_in.speak_error = None
     await ask()
     assert len(conversation.memory.messages) == 2
-    assert read_traces(conversation)[1]["turn_id"] == 2
 
 
 @pytest.mark.asyncio
@@ -127,7 +115,6 @@ async def test_a_stopped_turn_closes_everything(
 
     assert not stand_in.is_speech_open
     assert conversation.memory.messages == []
-    assert read_traces(conversation)[0]["status"] == "stopped"
 
 
 @pytest.mark.asyncio

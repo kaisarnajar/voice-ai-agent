@@ -2,7 +2,7 @@ import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
 
-PROTOCOL_VERSION = 15  # raise this when the messages change
+PROTOCOL_VERSION = 16  # raise this when the messages change
 
 ACCEPTED_FORMAT = {
     "version": PROTOCOL_VERSION,
@@ -35,6 +35,9 @@ def read_text_message(text: str) -> dict:
         case "playback_stopped":
             check_reply_id(message)
             check_number(message, "heard_seconds")
+        case "sound_started":
+            check_reply_id(message)
+            check_number(message, "seconds_from_now")
         case "stop":
             check_number(message, "heard_seconds")
         case "start":

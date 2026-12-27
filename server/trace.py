@@ -1,9 +1,5 @@
-import json
 import time
 from collections.abc import Callable
-from pathlib import Path
-
-TRACE_FILE = Path("traces.jsonl")
 
 
 class Trace:
@@ -27,8 +23,3 @@ class Trace:
     def mark_first(self, name: str) -> None:
         if name not in self.marks:
             self.mark(name)
-
-    def save(self, status: str, path: Path = TRACE_FILE) -> None:
-        turn = {"turn_id": self.turn_id, "status": status, "marks": self.marks}
-        with path.open("a", encoding="utf-8") as file:
-            file.write(json.dumps(turn) + "\n")

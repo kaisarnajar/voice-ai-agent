@@ -5,6 +5,7 @@ from server.main import app
 
 client = TestClient(app)
 
+NO_SOUND_START = "sound_started needs a number in 'seconds_from_now'"
 NO_REPLY_ID = "playback_done needs a whole number in 'reply_id'"
 NO_HEARD_SECONDS = "stop needs a number in 'heard_seconds'"
 STOPPED_NO_REPLY_ID = "playback_stopped needs a whole number in 'reply_id'"
@@ -27,6 +28,7 @@ STOPPED_NO_HEARD_SECONDS = "playback_stopped needs a number in 'heard_seconds'"
         ('{"type": "playback_stopped", "heard_seconds": 1}', STOPPED_NO_REPLY_ID),
         ('{"type": "playback_stopped", "reply_id": 1}', STOPPED_NO_HEARD_SECONDS),
         ('{"type": "playback_done"}', NO_REPLY_ID),
+        ('{"type": "sound_started", "reply_id": 1}', NO_SOUND_START),
         ('{"type": "playback_done", "reply_id": "1"}', NO_REPLY_ID),
         ('{"type": "playback_done", "reply_id": true}', NO_REPLY_ID),
     ],

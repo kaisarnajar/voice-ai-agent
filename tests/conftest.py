@@ -12,6 +12,7 @@ from server.session import Session
 from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 from server.tools.workspace import Workspace
+from server.trace import Trace
 
 SILENCE_MS = 700
 PAGE_ADDRESS = "http://localhost:3000"
@@ -195,10 +196,8 @@ def session(browser, services):
 
 
 @pytest.fixture
-def conversation(services, tmp_path):
-    return Conversation(
-        services, create_tools(services, Timers(None)), tmp_path / "traces.jsonl"
-    )
+def conversation(services):
+    return Conversation(services, create_tools(services, Timers(None)))
 
 
 @pytest.fixture
@@ -206,9 +205,10 @@ def ask(conversation, page, stand_in):
     reply_ids = count(1)
 
     async def run():
-        return await conversation.run_turn(
-            next(reply_ids), stand_in.question, SILENCE_MS, page
-        )
+        trace = Trace(turn_id=next(reply_ids))
+        trace.include_silence(SILENCE_MS)
+        await conversation.run_turn(stand_in.question, page, trace)
+        return trace
 
     return run
 

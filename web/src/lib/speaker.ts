@@ -5,6 +5,11 @@ import { Schedule } from "./schedule.ts";
 export const VOICE_RATE = 24000; // samples per second
 const FADE_SECONDS = 0.03; // a sudden cut would make a click
 
+export type SpeakerEvents = {
+  onStart: (secondsFromNow: number) => void;
+  onEnd: () => void;
+};
+
 export class Speaker {
   private replyId: number | null = null; // null while nothing is playing
 
@@ -18,17 +23,19 @@ export class Speaker {
   private playing = new Set<AudioBufferSourceNode>();
   private sampleRate = VOICE_RATE;
   private isComplete = false;
-  private onEnd = () => {};
+  private hasSound = false;
+  private events: SpeakerEvents = { onStart() {}, onEnd() {} };
 
   constructor() {
     this.meter.input.connect(this.audio.destination);
   }
 
-  start(replyId: number, sampleRate: number, onEnd: () => void) {
+  start(replyId: number, sampleRate: number, events: SpeakerEvents) {
     this.stop();
     this.reader = new SampleReader();
     this.sampleRate = sampleRate;
-    this.onEnd = onEnd;
+    this.events = events;
+    this.hasSound = false;
     this.isComplete = false;
     this.replyId = replyId;
   }
@@ -49,7 +56,17 @@ export class Speaker {
       this.checkEnd();
     };
     this.playing.add(piece);
-    piece.start(this.schedule.add(this.audio.currentTime, clip.duration));
+    const startTime = this.schedule.add(this.audio.currentTime, clip.duration);
+    piece.start(startTime);
+    this.reportStart(startTime);
+  }
+
+  private reportStart(startTime: number) {
+    if (this.hasSound) return;
+    this.hasSound = true;
+    // Headphones can add a delay, and some browsers do not report it.
+    const deviceDelay = this.audio.outputLatency ?? 0;
+    this.events.onStart(startTime - this.audio.currentTime + deviceDelay);
   }
 
   finish(replyId: number) {
@@ -64,7 +81,7 @@ export class Speaker {
   private checkEnd() {
     if (!this.isComplete || this.playing.size > 0) return;
     this.replyId = null;
-    this.onEnd();
+    this.events.onEnd();
   }
 
   // Stopping the clock keeps every piece at its place.

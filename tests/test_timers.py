@@ -8,6 +8,7 @@ import pytest_asyncio
 from server.state import State
 from server.tools.registry import ToolError
 from server.tools.timers import MOST_TIMERS, Timers, find_seconds_until
+from server.trace import Trace
 
 EVENING = datetime(2026, 12, 27, 23, 50, tzinfo=ZoneInfo("Asia/Kolkata"))
 
@@ -118,7 +119,7 @@ async def test_two_announcements_wait_until_nobody_talks(session, browser):
 @pytest.mark.asyncio
 async def test_an_okay_to_a_reminder_is_no_yes_to_an_older_question(conversation, page):
     conversation.tool_runner.waiting_call = "an older action"
-    await conversation.announce(1, "Time is up: tea.", page)
+    await conversation.announce("Time is up: tea.", page, Trace(turn_id=1))
     assert conversation.tool_runner.take_confirmed_call("Okay.") is None
 
 
