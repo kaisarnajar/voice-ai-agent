@@ -1,6 +1,8 @@
 import asyncio
 import json
+import math
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -24,18 +26,38 @@ class TraceLog:
     def start_turn(self, trace: Trace) -> None:
         self.open_trace = trace
 
-    def end_turn(self, turn_id: int, status: str) -> None:
+    def take_trace(self, turn_id: int) -> Trace | None:
+        """After this, only the caller can save the line of this turn."""
         trace = self.open_trace
         if trace is None or trace.turn_id != turn_id:
-            return  # this turn has its line already
+            return None
         self.open_trace = None
+        return trace
+
+    def end_turn(
+        self, turn_id: int, status: str, heard_seconds: float | None = None
+    ) -> None:
+        trace = self.take_trace(turn_id)
+        if trace:
+            self.save(trace, status, heard_seconds)
+
+    def save(self, trace: Trace, status: str, heard_seconds: float | None) -> None:
+        if heard_seconds is not None:
+            is_possible = math.isfinite(heard_seconds)  # it may come from the browser
+            heard_seconds = round(heard_seconds, 2) if is_possible else None
+        false_interruptions = [
+            note for note in trace.talk_overs if note.is_false_interruption()
+        ]
         line = json.dumps(
             {
                 "call": self.call_id,
-                "turn": turn_id,
+                "turn": trace.turn_id,
                 "time": datetime.now().astimezone().isoformat(timespec="seconds"),
                 "status": status,
                 "marks": trace.marks,
+                "heard_seconds": heard_seconds,
+                "talk_overs": [asdict(note) for note in trace.talk_overs],
+                "false_interruptions": len(false_interruptions),
             }
         )
         self.writer.submit(self.write, line)

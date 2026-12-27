@@ -141,7 +141,7 @@ class Session:
     async def stop(self, heard_seconds: float) -> None:
         self.listener.stop()
         self.stop_turn()
-        self.trace_log.end_turn(self.reply_id, "stopped")
+        self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
         if self.state is State.AGENT_TURN:
             self.conversation.interrupt(self.reply_id, heard_seconds)
         self.stopwatch.reset()
@@ -151,8 +151,8 @@ class Session:
 
     def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
-        self.talk_over.start_reply()
         trace = Trace(turn_id=self.reply_id)
+        self.talk_over.start_reply(trace)
         silence_ms = self.stopwatch.read_ms()
         if question and silence_ms is not None:
             trace.include_silence(silence_ms)
@@ -168,13 +168,22 @@ class Session:
 
     async def interrupt(self) -> None:
         self.stop_turn()
-        self.trace_log.end_turn(self.reply_id, "interrupted")
-        heard_seconds = 0.0
-        if self.page.is_agent_speaking:
-            heard_seconds = await self.ask_heard_seconds()
+        trace = self.trace_log.take_trace(self.reply_id)
+        heard_seconds = self.estimate_heard_seconds()
+        try:
+            if self.page.is_agent_speaking:
+                heard_seconds = await self.ask_heard_seconds()
+        finally:  # a Stop or a closed page may end the wait
+            if trace:
+                self.trace_log.save(trace, "interrupted", heard_seconds)
         if self.talk_over.is_over_question:
             heard_seconds = math.inf  # an answer makes no sense without its question
         self.conversation.interrupt(self.reply_id, heard_seconds)
+
+    def estimate_heard_seconds(self) -> float:
+        if self.page.is_agent_speaking:
+            return self.page.playback_clock.read()
+        return 0.0
 
     async def ask_heard_seconds(self) -> float:
         estimate = self.page.playback_clock.read()
@@ -197,7 +206,8 @@ class Session:
         self.timers.close()
         self.listener.stop()
         self.stop_turn()
-        self.trace_log.end_turn(self.reply_id, "stopped")
+        heard_seconds = self.estimate_heard_seconds()
+        self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
         await self.listener.close()
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
