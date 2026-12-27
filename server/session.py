@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 from dataclasses import dataclass
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -47,6 +48,7 @@ class Session:
         self.is_paused = False
         self.paused_ms = 0
         self.overlap = Overlap.IGNORE  # what the user says over the agent
+        self.is_over_question = False
         self.state = State.LISTENING
         self.reply_id = 0  # the newest reply
         self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
@@ -100,12 +102,20 @@ class Session:
             await self.finish_speech(event.text)
 
     async def follow_speech_over_agent(self, event: FluxEvent) -> None:
+        if event.change is TurnChange.STARTED:
+            self.is_over_question = self.is_agent_asking()
         is_final = event.change is TurnChange.ENDED
-        self.overlap = classify_overlap(event.text, is_final)
+        self.overlap = classify_overlap(event.text, is_final, self.is_over_question)
         if self.overlap is Overlap.INTERRUPT:
             await self.handle(Event.INTERRUPTED)
         else:
             await self.resume_if_quiet()
+
+    def is_agent_asking(self) -> bool:
+        turn = self.conversation.turn
+        if turn is None or not self.page.is_agent_speaking:
+            return False
+        return turn.is_asking(self.page.playback_clock.read())
 
     async def finish_speech(self, question: str) -> None:
         if not question or is_only_stop(question):
@@ -156,6 +166,7 @@ class Session:
         self.speech_over_agent.reset()
         self.is_paused = False
         self.overlap = Overlap.IGNORE
+        self.is_over_question = False
         silence_ms = self.stopwatch.read_ms()
         task = asyncio.create_task(self.run_turn(self.reply_id, question, silence_ms))
         self.turn_tasks.add(task)
@@ -171,6 +182,8 @@ class Session:
         heard_seconds = 0.0
         if self.page.is_agent_speaking:
             heard_seconds = await self.ask_heard_seconds()
+        if self.is_over_question:
+            heard_seconds = math.inf  # an answer makes no sense without its question
         self.conversation.interrupt(self.reply_id, heard_seconds)
 
     async def ask_heard_seconds(self) -> float:

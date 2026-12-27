@@ -64,6 +64,23 @@ def test_speech_over_the_agent_is_classified(text, while_speaking, when_finished
     assert classify_overlap(text, is_final=True) == when_finished
 
 
+@pytest.mark.parametrize(
+    ("text", "while_speaking", "when_finished"),
+    [
+        ("Yes.", Overlap.UNDECIDED, Overlap.INTERRUPT),
+        ("Okay", Overlap.UNDECIDED, Overlap.INTERRUPT),
+        ("Yeah, sure.", Overlap.INTERRUPT, Overlap.INTERRUPT),
+        ("No.", Overlap.UNDECIDED, Overlap.INTERRUPT),
+        ("Mm-hmm.", Overlap.LISTENING_SOUND, Overlap.LISTENING_SOUND),
+        ("Oh, I see.", Overlap.LISTENING_SOUND, Overlap.LISTENING_SOUND),
+        ("", Overlap.IGNORE, Overlap.IGNORE),
+    ],
+)
+def test_a_yes_over_a_question_is_an_answer(text, while_speaking, when_finished):
+    assert classify_overlap(text, False, is_over_question=True) == while_speaking
+    assert classify_overlap(text, True, is_over_question=True) == when_finished
+
+
 def test_the_decision_follows_a_growing_sentence():
     texts = ["", "Okay", "Okay what", "Okay what about", "Okay what about Mars"]
     decisions = [classify_overlap(text, is_final=False) for text in texts]

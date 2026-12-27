@@ -8,6 +8,11 @@ LISTENING_SOUNDS = {
     "yes", "yup",
 }  # fmt: skip
 
+# After a question, these listening sounds are an answer.
+YES_WORDS = {
+    "alright", "ok", "okay", "right", "sure", "yeah", "yep", "yes", "yup",
+}  # fmt: skip
+
 LISTENING_PHRASES = r"\b(i see|got it)\b"
 STOP_PHRASES = (
     r"\b(stop talking|stop it|stop|wait|hold on|hang on|pause|be quiet|quiet|shut up"
@@ -25,11 +30,16 @@ class Overlap(Enum):
     INTERRUPT = auto()
 
 
-def classify_overlap(text: str, is_final: bool) -> Overlap:
-    if not split_into_words(text):
+def classify_overlap(
+    text: str, is_final: bool, is_over_question: bool = False
+) -> Overlap:
+    words = split_into_words(text.lower())
+    if not words:
         return Overlap.IGNORE
 
     real_words = find_real_words(text)
+    if is_over_question:
+        real_words += [word for word in words if word in YES_WORDS]
     if not real_words:
         return Overlap.LISTENING_SOUND
     if len(real_words) == 1 and not is_final:

@@ -8,6 +8,7 @@ from server.history import INTERRUPTED
 from server.state import State
 
 QUESTION = "What about Mars?"
+TWO_SENTENCES = "Mars is red. Do you want to hear more?"
 
 
 def get_types(browser):
@@ -27,14 +28,14 @@ async def say_everything(session, *texts):
 
 @pytest_asyncio.fixture
 async def asked_session(session, browser):
-    """The user has asked "Hello?", and the browser says that 0.4 s were heard."""
+    """The user has asked "Hello.", and the browser says that 0.4 s were heard."""
 
     async def answer_the_server():
         await browser.wait_for("stop_playback")
         session.receive_heard_seconds(1, 0.4)
 
     page = asyncio.create_task(answer_the_server())
-    await say_everything(session, "Hello?")
+    await say_everything(session, "Hello.")
     yield session
     page.cancel()
     await session.close()
@@ -56,7 +57,7 @@ async def test_a_new_question_stops_the_agent_and_is_answered(
 
     assert get_types(browser)[:2] == ["stop_playback", "state"]
     assert stand_in.requests[1] == [
-        {"role": "user", "content": "Hello?"},
+        {"role": "user", "content": "Hello."},
         {"role": "assistant", "content": f"Answer… {INTERRUPTED}"},
         {"role": "user", "content": QUESTION},
     ]
@@ -131,7 +132,7 @@ async def test_the_user_goes_on_while_the_agent_is_thinking(
 
 @pytest.mark.asyncio
 async def test_the_end_of_the_old_sound_does_not_end_the_new_question(session, browser):
-    await say_everything(session, "Hello?")
+    await say_everything(session, "Hello.")
     await browser.wait_for("turn_done")
     interruption = asyncio.create_task(say(session, QUESTION))
     await browser.wait_for("stop_playback")
@@ -165,7 +166,7 @@ async def test_after_a_stop_word_the_agent_still_knows_what_was_heard(
     await say_everything(speaking_session, "Go on.")
     await browser.wait_for("turn_done")
     assert stand_in.requests[1] == [
-        {"role": "user", "content": "Hello?"},
+        {"role": "user", "content": "Hello."},
         {"role": "assistant", "content": f"Answer… {INTERRUPTED}"},
         {"role": "user", "content": "Go on."},
     ]
@@ -178,3 +179,65 @@ async def test_a_question_after_a_stop_word_is_answered(
     await say_everything(speaking_session, "Stop, what about Mars?")
     await browser.wait_for("turn_done")
     assert stand_in.requests[1][-1]["content"] == "Stop, what about Mars?"
+
+
+@pytest_asyncio.fixture
+async def asking_session(session, browser, stand_in, monkeypatch):
+    """The agent says TWO_SENTENCES, each one second long."""
+    normal_reply = stand_in.stream_reply
+
+    async def ask_back(messages):
+        stand_in.requests.append(messages)
+        yield TWO_SENTENCES
+
+    monkeypatch.setattr(stand_in, "stream_reply", ask_back)
+    monkeypatch.setattr("server.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
+    await say_everything(session, "Hello.")
+    await browser.wait_for("turn_done")
+    monkeypatch.setattr(stand_in, "stream_reply", normal_reply)
+    browser.messages.clear()
+    yield session
+    await session.close()
+
+
+def set_heard_seconds(session, seconds, monkeypatch):
+    monkeypatch.setattr(session.page.playback_clock, "read", lambda: seconds)
+
+
+@pytest.mark.asyncio
+async def test_a_yes_over_a_question_is_answered(
+    asking_session, browser, stand_in, monkeypatch
+):
+    set_heard_seconds(asking_session, 1.5, monkeypatch)
+    await say_everything(asking_session, "Yes.")
+    await browser.wait_for("turn_done")
+    assert "stop_playback" in get_types(browser)
+    assert stand_in.requests[1] == [
+        {"role": "user", "content": "Hello."},
+        {"role": "assistant", "content": TWO_SENTENCES},
+        {"role": "user", "content": "Yes."},
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("text", "heard_seconds"), [("Yes.", 0.5), ("Mm-hmm.", 1.5)])
+async def test_other_listening_sounds_do_not_answer_the_question(
+    asking_session, browser, stand_in, monkeypatch, text, heard_seconds
+):
+    set_heard_seconds(asking_session, heard_seconds, monkeypatch)
+    await say_everything(asking_session, text)
+    assert asking_session.state is State.AGENT_TURN
+    assert browser.messages == []
+    assert len(stand_in.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_yes_from_before_the_question_is_not_an_answer(
+    asking_session, stand_in, monkeypatch
+):
+    set_heard_seconds(asking_session, 0.9, monkeypatch)
+    await say(asking_session, "Yes", TurnChange.STARTED)
+    set_heard_seconds(asking_session, 1.5, monkeypatch)
+    await say(asking_session, "Yes.", TurnChange.ENDED)
+    assert asking_session.state is State.AGENT_TURN
+    assert len(stand_in.requests) == 1

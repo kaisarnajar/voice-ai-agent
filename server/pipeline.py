@@ -80,6 +80,13 @@ class Turn:
         self.answer: list[str] = []
         self.sentence_ends: list[float] = []
 
+    def is_asking(self, heard_seconds: float) -> bool:
+        """Has the voice reached the last sentence, and is it a question?"""
+        if not self.answer or len(self.sentence_ends) < len(self.answer):
+            return False
+        last_sentence_start = ([0.0] + self.sentence_ends)[-2]
+        return self.answer[-1].endswith("?") and heard_seconds > last_sentence_start
+
     async def run(self, earlier_messages: list[dict]) -> None:
         await self.page.show_question(self.question)
 
