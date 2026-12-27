@@ -43,6 +43,11 @@ def test_the_local_tools_are_off_until_we_turn_them_on():
     assert load_settings({"LOCAL_TOOLS": "on"}).has_local_tools
 
 
+def test_the_early_drafts_can_be_turned_off():
+    settings = load_settings({"EAGER_END_OF_TURN_THRESHOLD": "off"})
+    assert settings.eager_end_of_turn_threshold is None
+
+
 def test_a_bad_number_is_explained():
     with pytest.raises(ValueError, match="END_OF_TURN_THRESHOLD must be a number"):
         load_settings({"END_OF_TURN_THRESHOLD": "high"})

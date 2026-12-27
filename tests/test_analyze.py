@@ -99,3 +99,10 @@ def test_no_turns_and_no_file_are_explained(analyze, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["analyze", "missing.jsonl"])
     with pytest.raises(SystemExit, match="We cannot read missing.jsonl"):
         main()
+
+
+def test_the_drafts_are_counted(analyze):
+    used = make_line(MARKS, used_draft=True, dropped_drafts=2)
+    report = analyze(used, make_line(MARKS, used_draft=False, dropped_drafts=1))
+    assert "Drafts:              1 used, 3 dropped" in report
+    assert "0 used, 0 dropped" in analyze(make_line(MARKS))

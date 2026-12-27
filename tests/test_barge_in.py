@@ -313,7 +313,7 @@ async def test_only_the_real_end_starts_the_answer(session, browser, stand_in):
 
     await say(session, "Hello, how are you?", TurnChange.ENDED)
     await browser.wait_for("turn_done")
-    assert len(stand_in.requests) == 1
+    assert stand_in.requests[-1][-1]["content"] == "Hello, how are you?"
     await session.close()
 
 

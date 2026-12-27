@@ -6,7 +6,7 @@ from server.fillers import Fillers
 from server.memory import ConversationMemory
 from server.page import Page
 from server.services import Services
-from server.speculation import Draft
+from server.speculation import Drafts
 from server.tools.registry import ToolRegistry
 from server.tools.runner import ToolRunner
 from server.trace import Trace
@@ -22,6 +22,7 @@ class Conversation:
         self.services = services
         self.tool_runner = ToolRunner(tools)
         self.fillers = Fillers()
+        self.drafts = Drafts(services.language_model)
         self.memory = ConversationMemory(tools.get_all())
         self.turn: Turn | None = None  # the newest one
 
@@ -29,9 +30,9 @@ class Conversation:
         turn = self.start_turn(question, page, trace)
         await self.finish_turn(turn.run(self.memory.build_request(question)))
 
-    def draft_answer(self, question: str) -> Draft:
-        request = self.memory.build_draft_request(question)
-        return Draft(self.services.language_model, request)
+    def draft_answer(self, question: str) -> None:
+        if not self.tool_runner.is_confirmation(question):  # it runs an action first
+            self.drafts.start(self.memory.build_draft_request(question))
 
     async def announce(self, text: str, page: Page, trace: Trace) -> None:
         """The agent speaks first, as in a greeting or when a timer ends."""
@@ -46,6 +47,7 @@ class Conversation:
             trace.turn_id,
             question,
             self.services,
+            self.drafts,
             self.tool_runner,
             self.fillers,
             page,

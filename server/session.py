@@ -41,6 +41,7 @@ class Session:
         self.timers = Timers(on_end=self.announce)
         tools = create_tools(services, self.timers)
         self.conversation = Conversation(services, tools)
+        self.drafts = self.conversation.drafts
         self.language_model = services.language_model
         self.warm_up_task: asyncio.Task | None = None
         self.trace_log = TraceLog()
@@ -99,9 +100,19 @@ class Session:
             await self.handle(Event.SPEECH_STARTED)
         if self.state is State.USER_SPEAKING:
             await self.page.show_live_text(event.text)
+        self.update_draft(event)
         if event.change is TurnChange.ENDED:
             self.word_confidence = event.word_confidence
             await self.finish_speech(event.text)
+
+    def update_draft(self, event: FluxEvent) -> None:
+        if event.change in (TurnChange.STARTED, TurnChange.RESUMED):
+            self.drafts.drop()
+        if event.change is not TurnChange.PROBABLY_ENDED:
+            return
+        is_users_turn = self.state is State.USER_SPEAKING
+        if is_users_turn and self.talk_over.needs_answer(event.text):
+            self.conversation.draft_answer(event.text)
 
     async def finish_speech(self, question: str) -> None:
         if self.talk_over.needs_answer(question):
@@ -156,6 +167,7 @@ class Session:
 
     async def listen_again(self) -> None:
         self.stopwatch.reset()
+        self.drafts.drop()
         # What Flux heard during the agent's turn is not a new question.
         self.listener.forget_turn()
         await self.page.show_state("listening")
@@ -187,6 +199,7 @@ class Session:
         task.add_done_callback(self.turn_tasks.discard)
 
     def stop_turn(self) -> None:
+        self.drafts.drop()
         for task in self.turn_tasks:
             if not task.cancelling():  # it may be closing its connections already
                 task.cancel()
@@ -239,6 +252,7 @@ class Session:
         await self.listener.close()
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
+        await self.drafts.close()
         await self.conversation.tool_runner.close()
         await self.trace_log.close()
 

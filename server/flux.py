@@ -78,7 +78,7 @@ class FluxSpeechToText:
         self,
         model: str,
         end_of_turn_threshold: float,
-        eager_end_of_turn_threshold: float,
+        eager_end_of_turn_threshold: float | None,
         deepgram: DeepgramClient,
         key_terms: Sequence[str] = (),
     ):
@@ -95,8 +95,9 @@ class FluxSpeechToText:
             "encoding": "linear16",  # Deepgram's name for 16-bit PCM
             "sample_rate": MIC_RATE,
             "eot_threshold": self.end_of_turn_threshold,
-            "eager_eot_threshold": self.eager_end_of_turn_threshold,
             "keyterm": self.key_terms,
         }
+        if self.eager_end_of_turn_threshold is not None:
+            params["eager_eot_threshold"] = self.eager_end_of_turn_threshold
         async with self.deepgram.open_socket("/v2/listen", params) as socket:
             yield FluxStream(socket)

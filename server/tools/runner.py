@@ -28,11 +28,13 @@ class ToolRunner:
 
     def take_confirmed_call(self, user_text: str) -> ToolCall | None:
         """The very next thing that the user says decides."""
-        call = self.waiting_call
+        call = self.waiting_call if self.is_confirmation(user_text) else None
         self.forget_waiting_call()
-        if call and is_clear_yes(user_text, action=call.tool_name):
-            return call
-        return None
+        return call
+
+    def is_confirmation(self, user_text: str) -> bool:
+        call = self.waiting_call
+        return call is not None and is_clear_yes(user_text, action=call.tool_name)
 
     def forget_waiting_call(self) -> None:
         self.waiting_call = None

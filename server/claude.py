@@ -1,5 +1,5 @@
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 import anthropic
 import httpx2
@@ -41,7 +41,7 @@ class ClaudeLanguageModel:
 
     async def stream_reply(
         self, request: LLMRequest
-    ) -> AsyncIterator[str | ToolRequest]:
+    ) -> AsyncGenerator[str | ToolRequest]:
         system = [{"type": "text", "text": text} for text in request.instructions]
         try:
             async with self.client.messages.stream(

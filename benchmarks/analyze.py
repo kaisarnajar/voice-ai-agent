@@ -53,7 +53,8 @@ def read_turns(lines: list[str]) -> tuple[list[dict], Counter]:
 
 
 def check_turn(turn: dict) -> None:
-    numbers = [turn.get("false_interruptions", 0), *turn["marks"].values()]
+    counts = [turn.get("false_interruptions", 0), turn.get("dropped_drafts", 0)]
+    numbers = [*counts, *turn["marks"].values()]
     are_numbers = all(type(number) is int for number in numbers)
     if not are_numbers or not isinstance(turn["status"], str):
         raise TypeError
@@ -86,11 +87,14 @@ def make_report(turns: list[dict], skipped: Counter) -> str:
     statuses = Counter(turn["status"] for turn in turns)
     counts = ", ".join(f"{count} {name}" for name, count in statuses.most_common())
     false_interruptions = sum(turn.get("false_interruptions", 0) for turn in turns)
+    used_drafts = sum(turn.get("used_draft", False) for turn in turns)
+    dropped_drafts = sum(turn.get("dropped_drafts", 0) for turn in turns)
     # Without this mark, the agent spoke first, or we do not know when the wait began.
     timed_turns = [turn for turn in turns if "end_noticed" in turn["marks"]]
     lines = [
         f"Turns:               {len(turns)} ({counts})",
         f"False interruptions: {false_interruptions}",
+        f"Drafts:              {used_drafts} used, {dropped_drafts} dropped",
         f"Skipped lines:       {skipped['old']} old, {skipped['broken']} broken",
         f"Not timed:           {len(turns) - len(timed_turns)} (start of wait unknown)",
     ]

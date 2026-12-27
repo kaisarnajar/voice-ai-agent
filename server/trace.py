@@ -26,6 +26,8 @@ class Trace:
         self.marks: dict[str, int] = {}
         self.talk_overs: list[TalkOverNote] = []
         self.word_confidence: list[float | None] = []  # of the question
+        self.used_draft = False
+        self.dropped_drafts = 0  # since the question before this one
 
     def include_silence(self, silence_ms: float) -> None:
         # The user's wait begins when they stop talking.

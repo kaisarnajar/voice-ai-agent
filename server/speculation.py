@@ -1,9 +1,11 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 
 from server.errors import OUR_MISTAKE, ServiceError
 from server.llm import AnswerCutOff, LanguageModel, LLMRequest, ToolRequest
 from server.log import logger
+from server.trace import Trace
 
 type Piece = str | ToolRequest
 
@@ -30,7 +32,7 @@ class Draft:
             logger.exception("The draft failed")
             self.pieces.put_nowait(ServiceError(OUR_MISTAKE))
 
-    async def read(self) -> AsyncIterator[Piece]:
+    async def read(self) -> AsyncGenerator[Piece]:
         """Only once: first what is already written, and then the rest live."""
         while (piece := await self.pieces.get()) is not NO_MORE_PIECES:
             if isinstance(piece, Exception):
@@ -41,3 +43,64 @@ class Draft:
         if not self.task.cancelling():  # it may be closing its connection already
             self.task.cancel()
         await asyncio.wait([self.task])
+
+
+class Drafts:
+    """Owns the drafts of a call, so that none of them stays open."""
+
+    def __init__(self, language_model: LanguageModel):
+        self.language_model = language_model
+        self.waiting: Draft | None = None  # until its turn is confirmed
+        self.dropped = 0  # since the last request
+        self.closing_tasks: set[asyncio.Task] = set()
+
+    def start(self, request: LLMRequest) -> None:
+        if self.waiting and self.waiting.request == request:
+            return
+        self.drop()
+        self.waiting = Draft(self.language_model, request)
+
+    def drop(self) -> None:
+        if self.waiting:
+            task = asyncio.create_task(self.waiting.drop())
+            self.closing_tasks.add(task)
+            task.add_done_callback(self.closing_tasks.discard)
+            self.waiting = None
+            self.dropped += 1
+
+    async def close(self) -> None:
+        self.drop()
+        if self.closing_tasks:
+            await asyncio.wait(self.closing_tasks)
+
+    async def stream_reply(
+        self, request: LLMRequest, trace: Trace
+    ) -> AsyncGenerator[Piece]:
+        """Goes on with the waiting draft, if it answers the same request."""
+        draft = self.take(request)
+        trace.dropped_drafts += self.dropped
+        self.dropped = 0
+        if draft:
+            try:
+                async with aclosing(draft.read()) as pieces:
+                    async for piece in pieces:
+                        trace.used_draft = True
+                        yield piece
+                return
+            except ServiceError:
+                if trace.used_draft:  # the user may have heard its first words
+                    raise
+                trace.dropped_drafts += 1
+            finally:
+                await draft.drop()
+
+        async with aclosing(self.language_model.stream_reply(request)) as pieces:
+            async for piece in pieces:
+                yield piece
+
+    def take(self, request: LLMRequest) -> Draft | None:
+        if self.waiting and self.waiting.request != request:
+            self.drop()
+        draft = self.waiting
+        self.waiting = None
+        return draft

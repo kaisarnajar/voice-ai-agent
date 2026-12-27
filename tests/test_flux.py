@@ -113,7 +113,21 @@ async def test_key_terms_are_sent_one_by_one(monkeypatch):
             pass
 
     [path] = paths
-    assert path.endswith("&keyterm=Claude+Haiku&keyterm=M%C3%BCller+%26+Co")
+    assert "&keyterm=Claude+Haiku&keyterm=M%C3%BCller+%26+Co" in path
+
+
+@pytest.mark.asyncio
+async def test_without_an_eager_threshold_flux_does_not_get_one(monkeypatch):
+    paths = []
+
+    async def pretend_flux(ws):
+        paths.append(ws.request.path)
+
+    async with connect_to(pretend_flux, monkeypatch) as deepgram:
+        flux = FluxSpeechToText("test-model", 0.7, None, deepgram)
+        async with flux.open_stream():
+            pass
+    assert paths[0].endswith("&eot_threshold=0.7")
 
 
 @pytest.mark.asyncio

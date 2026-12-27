@@ -59,6 +59,8 @@ class TraceLog:
                 "heard_seconds": heard_seconds,
                 "talk_overs": [asdict(note) for note in trace.talk_overs],
                 "false_interruptions": len(false_interruptions),
+                "used_draft": trace.used_draft,
+                "dropped_drafts": trace.dropped_drafts,
             }
         )
         self.writer.submit(self.write, line)

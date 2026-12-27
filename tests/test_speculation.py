@@ -118,7 +118,8 @@ async def test_a_draft_changes_nothing_in_the_conversation(conversation, reply_w
     reply_with(["Okay.", TOOL_REQUEST])
     waiting_call = ToolCall("call_0", "cancel_order", {})
     conversation.tool_runner.waiting_call = waiting_call
-    draft = conversation.draft_answer("Yes.")
+    conversation.draft_answer("Cancel another order.")
+    draft = conversation.drafts.waiting
     assert [piece async for piece in draft.read()] == ["Okay.", TOOL_REQUEST]
 
     assert conversation.tool_runner.waiting_call is waiting_call

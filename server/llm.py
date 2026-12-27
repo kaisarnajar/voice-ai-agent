@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
@@ -50,7 +50,9 @@ class LLMRequest:
 class LanguageModel(Protocol):
     """What every language model must be able to do."""
 
-    def stream_reply(self, request: LLMRequest) -> AsyncIterator[str | ToolRequest]: ...
+    def stream_reply(
+        self, request: LLMRequest
+    ) -> AsyncGenerator[str | ToolRequest]: ...
 
     async def warm_up(self) -> None: ...
 

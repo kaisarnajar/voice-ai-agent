@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Sequence
+from contextlib import aclosing
 from dataclasses import replace
 
 from server.audio import TTS_BYTES_PER_SECOND
@@ -18,6 +19,7 @@ from server.page import Page
 from server.prompts import ANSWER_NOW
 from server.sentences import SentenceSplitter
 from server.services import Services
+from server.speculation import Drafts
 from server.spoken_answer import SpokenAnswer, estimate_ends
 from server.tools.runner import ToolRunner
 from server.trace import Trace
@@ -37,6 +39,7 @@ class Turn:
         reply_id: int,
         question: str,
         services: Services,
+        drafts: Drafts,
         tool_runner: ToolRunner,
         fillers: Fillers,
         page: Page,
@@ -45,6 +48,7 @@ class Turn:
         self.reply_id = reply_id
         self.question = question
         self.services = services
+        self.drafts = drafts
         self.tool_runner = tool_runner
         self.fillers = fillers
         self.page = page
@@ -151,13 +155,14 @@ class Turn:
         splitter = SentenceSplitter()
         tool_request = None
         try:
-            async for piece in self.services.language_model.stream_reply(request):
-                if isinstance(piece, ToolRequest):
-                    tool_request = piece
-                    continue
-                self.trace.mark_first("first_words")
-                for sentence in splitter.add(piece):
-                    await self.hand_over(sentence)
+            async with aclosing(self.drafts.stream_reply(request, self.trace)) as reply:
+                async for piece in reply:
+                    if isinstance(piece, ToolRequest):
+                        tool_request = piece
+                        continue
+                    self.trace.mark_first("first_words")
+                    for sentence in splitter.add(piece):
+                        await self.hand_over(sentence)
             last_sentence = splitter.finish()
         except AnswerCutOff:
             last_sentence = ""  # it stops in the middle, so we leave it out
