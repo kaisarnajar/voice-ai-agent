@@ -2,7 +2,7 @@ import asyncio
 import json
 import time
 import wave
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
@@ -19,6 +19,7 @@ from server.audio import (
 from server.page import REPLY_ID_BYTES
 from server.playback_clock import PlaybackClock
 
+FRAMES_BETWEEN_TURNS = 25  # half a second, like a real person
 QUESTION_FILE = Path(__file__).parent / "question.wav"
 Result = TypeVar("Result")
 
@@ -80,18 +81,34 @@ async def stay_silent(ws) -> None:
         await speak(ws, bytes(FRAME_BYTES))
 
 
-async def ask(ws, sound: bytes) -> Reply:
-    await speak(ws, sound)
-    end_of_question = time.perf_counter()
-    # A real microphone keeps sending too, and the server waits for silence.
+async def talk(ws, sounds: Sequence[bytes]) -> list[Reply]:
+    """Says each thing only when the answer before it has ended."""
+    player = Player(ws)
+    replies = []
+    try:
+        for sound in sounds:
+            if replies:
+                await stay_silent_until(ws, player.end_task)
+                await speak(ws, bytes(FRAME_BYTES * FRAMES_BETWEEN_TURNS))
+            await speak(ws, sound)
+            end_of_question = time.perf_counter()
+            reply = read_reply(ws, player, end_of_question)
+            replies.append(await stay_silent_until(ws, reply))
+        return replies
+    finally:
+        player.close()
+
+
+async def stay_silent_until(ws, work: Awaitable[Result]) -> Result:
+    """A real microphone keeps sending too, and the server waits for silence."""
     silence = asyncio.create_task(stay_silent(ws))
     try:
-        return await read_reply(ws, end_of_question)
+        return await work
     finally:
         silence.cancel()
 
 
-async def read_reply(ws, end_of_question: float) -> Reply:
+async def read_reply(ws, player: "Player", end_of_question: float) -> Reply:
     question = ""
     answer = ""
     delay_ms = None
@@ -100,9 +117,11 @@ async def read_reply(ws, end_of_question: float) -> Reply:
         if isinstance(data, bytes):
             if delay_ms is None:
                 delay_ms = (time.perf_counter() - end_of_question) * 1000
+            player.add(data)
             continue
 
         message = json.loads(data)
+        await player.follow(message)
         if message["type"] == "question":
             question = message["text"]
         if message["type"] == "sentence":

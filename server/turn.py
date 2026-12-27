@@ -66,7 +66,6 @@ class Turn:
 
     async def announce(self, text: str) -> None:
         await self.page.show_question("")
-        self.trace.mark("first_words")
         await self.hand_over(text)
         await self.sentences.put(NO_MORE_SENTENCES)
         await self.speak()
@@ -87,7 +86,6 @@ class Turn:
             request = self.add_tool_round(request, tool_round)
 
         if not self.answer.get_final_sentences():
-            self.trace.mark_first("first_words")  # the model may have sent nothing
             await self.hand_over(APOLOGY)
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
@@ -165,12 +163,12 @@ class Turn:
         await self.send(sentence)
 
     async def say_filler(self, line: str) -> None:
-        self.trace.mark_first("first_words")
         self.answer.sentences.append(line)
         self.answer.start_final_part()  # the line is not a part of the answer
         await self.send(line)
 
     async def send(self, sentence: str) -> None:
+        self.trace.mark_first("first_words")  # our own sentences come at once
         self.trace.mark_first("first_sentence")
         self.has_new_sentence.set()
         # Before any waiting, so an answer and a filler keep their order.

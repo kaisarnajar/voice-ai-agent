@@ -130,3 +130,10 @@ async def test_after_a_failed_question_a_yes_does_nothing(
     stand_in.speak_error = None
     await say("Yes.")
     assert saved == []
+
+
+@pytest.mark.asyncio
+async def test_our_own_question_has_all_the_times(say, saved, page, reply_with):
+    reply_with([ToolRequest("", [SAVE_TEA])])
+    await say("Save tea.")
+    assert {"first_words", "first_sentence", "first_audio"} <= page.marks.keys()

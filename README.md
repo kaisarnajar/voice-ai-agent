@@ -92,7 +92,13 @@ This plays a recorded question to the running server and prints how long the ans
 python -m benchmarks.simulate
 ```
 
-To speak over the answer, add a second recording:
+To say something else after the answer, for example a yes, use `--then`:
+
+```bash
+python -m benchmarks.simulate benchmarks/cancel.wav --then benchmarks/yes.wav
+```
+
+To speak over the answer, use `--over`:
 
 ```bash
 python -m benchmarks.simulate --over benchmarks/wait.wav

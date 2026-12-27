@@ -10,18 +10,18 @@ from benchmarks.caller import (
     CallError,
     Interrupter,
     Overlap,
-    ask,
     call,
     read_sound,
     split_into_frames,
     stay_silent,
+    talk,
 )
 
 ANSWER = [
     json.dumps({"type": "stats", "frames": 5, "bytes": 3200}),
     json.dumps({"type": "question", "text": "Hello?"}),
     json.dumps({"type": "sentence", "text": "Hi."}),
-    json.dumps({"type": "audio_start", "sample_rate": 24000}),
+    json.dumps({"type": "audio_start", "reply_id": 1, "sample_rate": 24000}),
     bytes(4),
     json.dumps({"type": "sentence", "text": "How are you?"}),
     bytes(4),
@@ -72,7 +72,7 @@ def test_a_wrong_file_is_explained(tmp_path):
 async def test_it_speaks_in_real_time_and_returns_the_reply():
     ws = FakeConnection(ANSWER)
     start = time.perf_counter()
-    reply = await ask(ws, b"\1" * 640 * 5)
+    [reply] = await talk(ws, [b"\1" * 640 * 5])
     seconds = time.perf_counter() - start
 
     assert seconds >= 0.1  # five frames of 20 ms
@@ -97,7 +97,7 @@ async def test_it_stays_silent_after_the_question():
 async def test_a_failed_turn_is_an_error():
     failed = json.dumps({"type": "turn_failed", "message": "Deepgram took too long."})
     with pytest.raises(CallError, match="Deepgram took too long"):
-        await ask(FakeConnection([failed]), bytes(640))
+        await talk(FakeConnection([failed]), [bytes(640)])
 
 
 @pytest.mark.asyncio
@@ -189,3 +189,44 @@ async def test_a_stop_without_a_new_question_ends_the_call():
 async def test_an_answer_that_is_too_short_is_explained():
     with pytest.raises(CallError, match="Use a smaller --after"):
         await interrupt(FakeServer(sound_seconds=0.1, reaction=[]), wait_seconds=1)
+
+
+class ConversationServer:
+    """Answers each question with a little sound, and notes what it hears."""
+
+    def __init__(self, sound_seconds):
+        self.sound = bytes(4 + int(sound_seconds * 48_000))
+        self.waiting = asyncio.Queue()
+        self.heard = []
+
+    async def send(self, data):
+        if isinstance(data, str):
+            self.heard.append(json.loads(data)["type"])
+        elif any(data):
+            text = f"Question {data[0]}"
+            self.heard.append(text)
+            self.push({"type": "question", "text": text})
+            self.push({"type": "audio_start", "reply_id": data[0]})
+            self.waiting.put_nowait(self.sound)
+            self.push({"type": "turn_done", "marks": {"first_audio": data[0]}})
+
+    def push(self, message):
+        self.waiting.put_nowait(json.dumps(message))
+
+    async def recv(self):
+        async with asyncio.timeout(2):
+            return await self.waiting.get()
+
+
+@pytest.mark.asyncio
+async def test_a_follow_up_waits_for_the_end_of_the_answer():
+    server = ConversationServer(sound_seconds=0.2)
+    start = time.perf_counter()
+    replies = await talk(server, [QUESTION, WORDS])
+    seconds = time.perf_counter() - start
+
+    assert server.heard == ["Question 1", "playback_done", "Question 2"]
+    assert [reply.question for reply in replies] == ["Question 1", "Question 2"]
+    assert [reply.marks["first_audio"] for reply in replies] == [1, 2]
+    assert all(0 <= reply.delay_ms < 100 for reply in replies)
+    assert seconds >= 0.7  # the answer, and half a second between the turns

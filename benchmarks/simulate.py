@@ -9,9 +9,9 @@ from benchmarks.caller import (
     Interrupter,
     Overlap,
     Reply,
-    ask,
     call,
     read_sound,
+    talk,
 )
 
 SERVER_URL = "ws://localhost:8000/ws"
@@ -27,6 +27,7 @@ def show(reply: Reply) -> None:
     print("Finished on the server after:")
     for name, milliseconds in reply.marks.items():
         print(f"  {name:<14} {milliseconds:.0f} ms")
+    print()
 
 
 def show_overlap(result: Overlap) -> None:
@@ -44,7 +45,9 @@ def show_overlap(result: Overlap) -> None:
 async def run(options: argparse.Namespace) -> None:
     question = read_sound(options.file)
     if options.over is None:
-        show(await call(options.url, lambda ws: ask(ws, question)))
+        sounds = [question, *map(read_sound, options.then)]
+        for reply in await call(options.url, lambda ws: talk(ws, sounds)):
+            show(reply)
         return
 
     words = read_sound(options.over)
@@ -57,10 +60,18 @@ async def run(options: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ask the voice server one question.")
+    parser = argparse.ArgumentParser(description="Talk to the voice server.")
     parser.add_argument("file", nargs="?", type=Path, default=QUESTION_FILE)
     parser.add_argument("--url", default=SERVER_URL)
-    parser.add_argument("--over", type=Path, help="speak this file over the answer")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--over", type=Path, help="speak this file over the answer")
+    action.add_argument(
+        "--then",
+        type=Path,
+        nargs="+",
+        default=[],
+        help="speak these files next, each one after the answer before it",
+    )
     parser.add_argument(
         "--after", type=float, default=2.0, help="seconds of the answer to wait first"
     )

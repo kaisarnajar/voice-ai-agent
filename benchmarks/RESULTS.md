@@ -15,6 +15,7 @@ We ask the same question after every phase: `question.wav` ("Tell me four senten
 | 4. No button: the server waits for silence | 1,964 ms | 2,034 ms |
 | 5. Turn detection: Deepgram Flux decides when the user has finished | 2,161 ms | 2,902 ms |
 | 6. Interruptions: the user can speak over the answer | 2,386 ms | 2,648 ms |
+| 7. Tools: the agent looks things up and does things | 2,312 ms | 2,538 ms |
 
 We measured phases 1 and 2 side by side and in turns, so a slow moment on the internet affected both. The answers were about equally long (47 and 49 words, p50).
 
@@ -160,3 +161,34 @@ Without headphones, the microphone also hears the agent. We sent the agent's voi
 - In 3 of 5 tries, the agent still interrupted itself in the first 2 seconds. It pauses when it hears itself, so the sound is cut into pieces and Flux hears wrong words, such as "The mood" for "The moon".
 - In the other 2 tries it noticed the echo in time and kept speaking.
 - **Not tested yet:** a real laptop speaker, with the echo removal of the browser on and off. Until then, use headphones.
+
+## Phase 7: tools
+
+Measured with the code of commit `071f96e`.
+
+| Step | p50 | p95 |
+| --- | --- | --- |
+| Noticing the end | 1,252 ms | 1,258 ms |
+| First words | 818 ms | 959 ms |
+| First sentence | 99 ms | 318 ms |
+| Voice, until the first piece of sound | 312 ms | 319 ms |
+
+- A question that needs no tool is as fast as in phase 6, although Claude now also reads the descriptions of all the tools.
+
+All 10 delays, in order: 2339, 2362, 2247, 2308, 2317, 2296, 2457, 2290, 2227, 2538 ms.
+
+### Questions that need a tool
+
+10 runs each, several calls at the same time. The first sound may be a short line, such as "Just a moment.", so we also measure when the real answer begins.
+
+| The user says | First sound, p50 | First sound, p95 | Answer, p50 | Answer, p95 |
+| --- | --- | --- | --- | --- |
+| "Is it warmer in Pune or in London?" | 2,618 ms | 3,090 ms | 3,905 ms | 4,220 ms |
+| "What is in the news about space today?" | 2,003 ms | 2,105 ms | 6,979 ms | 7,742 ms |
+| "Cancel order five six seven eight." | 2,427 ms | 2,668 ms | the same | the same |
+| "Yes, please." | 1,926 ms | 2,296 ms | the same | the same |
+
+- The weather needs a little more than 2 seconds, so all 10 calls got a short line first, and the answer came right after it. A faster lookup would need no line at all.
+- A web search is the slowest. The short line comes after 2 seconds, and then the user waits about 5 more seconds.
+- Cancelling an order worked 10 of 10 times. The server asks the question itself, so it needs Claude only once.
+- These are computer voices in a silent room. Real voices may give other results.
