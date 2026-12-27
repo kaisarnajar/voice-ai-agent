@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from server.llm import ToolRequest, ToolResult, ToolRound
 from server.memory import ConversationMemory
 from server.prompts import VOICE_PROMPT
 
@@ -86,3 +87,24 @@ def test_an_interruption_replaces_the_whole_answer(memory):
         user("Two?"),
         agent("A long…"),
     ]
+
+
+def test_a_draft_request_is_the_same_as_the_request_of_its_turn(memory):
+    memory.start_turn()
+    memory.remember("One?", "Yes.")
+    draft_request = memory.build_draft_request("Two?")
+    assert memory.earlier_messages == []  # the first turn is still the newest one
+
+    memory.start_turn()
+    assert memory.build_request("Two?") == draft_request
+
+
+def test_a_late_tool_result_does_not_change_a_draft_request(memory):
+    results = [ToolResult("call_1", {"status": "running"})]
+    memory.start_turn()
+    memory.remember("Go!", "Okay.", [ToolRound(ToolRequest("", []), results)])
+    draft_request = memory.build_draft_request("Two?")
+
+    results[0] = ToolResult("call_1", {"status": "done"})
+    memory.start_turn()
+    assert memory.build_request("Two?") != draft_request

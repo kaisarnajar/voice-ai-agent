@@ -1,4 +1,5 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import replace
 from datetime import datetime
 
 from server.llm import LLMRequest, ToolRound
@@ -25,8 +26,17 @@ class ConversationMemory:
         self.earlier_messages = self.messages
 
     def build_request(self, question: str) -> LLMRequest:
+        return self.make_request(self.earlier_messages, question)
+
+    def build_draft_request(self, question: str) -> LLMRequest:
+        """For a turn that has not started yet, and may never start."""
+        return self.make_request(map(copy_results, self.messages), question)
+
+    def make_request(
+        self, earlier_messages: Iterable[dict | ToolRound], question: str
+    ) -> LLMRequest:
         instructions = [VOICE_PROMPT, describe_today(self.clock())]
-        messages = [*self.earlier_messages, make_message("user", question)]
+        messages = [*earlier_messages, make_message("user", question)]
         return LLMRequest(instructions, messages, self.tools)
 
     def remember(
@@ -39,6 +49,12 @@ class ConversationMemory:
             *(tool_round.without_original() for tool_round in tool_rounds),
             make_message("assistant", answer),
         ]
+
+
+def copy_results(message: dict | ToolRound) -> dict | ToolRound:
+    if isinstance(message, ToolRound):  # a running tool may still change its results
+        return replace(message, results=list(message.results))
+    return message
 
 
 def describe_today(now: datetime) -> str:

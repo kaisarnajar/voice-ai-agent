@@ -4,10 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
+from local_deepgram import wait_until
 from test_claude import INSTRUCTIONS, QUESTION, make_end, make_start, make_text
 
 from server.claude import ClaudeLanguageModel, create_client
 from server.llm import LLMRequest
+from server.speculation import Draft
 
 
 class LocalAnthropic:
@@ -15,6 +17,8 @@ class LocalAnthropic:
         self.connections = 0
         self.requests = 0
         self.closes_after_answer = False
+        self.unfinished_answer = None  # then the rest of it never comes
+        self.closed_by_client = asyncio.Event()
 
     async def answer(self, reader, writer):
         self.connections += 1
@@ -22,9 +26,13 @@ class LocalAnthropic:
         head = f"HTTP/1.1 200 OK\r\nContent-Length: {len(body)}\r\n\r\n"
         while await self.read_request(reader):
             self.requests += 1
+            if self.unfinished_answer is not None:
+                writer.write(self.unfinished_answer)
+                continue
             writer.write(head.encode() + body)
             if self.closes_after_answer:
                 break
+        self.closed_by_client.set()
         writer.close()
 
     async def read_request(self, reader):
@@ -89,6 +97,24 @@ async def test_the_first_question_uses_the_connection_of_the_warm_up(local_anthr
         request = LLMRequest(INSTRUCTIONS, QUESTION)
         assert [piece async for piece in model.stream_reply(request)] == ["Paris."]
     assert (local_anthropic.connections, local_anthropic.requests) == (1, 2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_words", ["", make_start() + make_text("Paris")])
+async def test_a_dropped_draft_closes_its_connection(local_anthropic, first_words):
+    head = "HTTP/1.1 200 OK\r\nContent-Length: 9999\r\n\r\n" if first_words else ""
+    local_anthropic.unfinished_answer = (head + first_words).encode()
+    async with create_client("test-key") as client:
+        model = ClaudeLanguageModel("test-model", client)
+        draft = Draft(model, LLMRequest(INSTRUCTIONS, QUESTION))
+        if first_words:
+            assert await anext(draft.read()) == "Paris"
+        else:
+            await wait_until(lambda: local_anthropic.requests == 1)
+        assert not local_anthropic.closed_by_client.is_set()
+
+        await draft.drop()
+        await wait_until(local_anthropic.closed_by_client.is_set)
 
 
 @pytest.mark.asyncio
