@@ -2,6 +2,7 @@ import json
 from collections.abc import AsyncIterator
 
 import anthropic
+import httpx2
 from anthropic.types import Message
 
 from server.errors import ServiceError
@@ -17,13 +18,20 @@ from server.log import logger
 from server.tools.registry import Tool
 
 TIMEOUT = 10.0  # seconds
+CONNECT_TIMEOUT = 3.0  # seconds
+LONGEST_IDLE = 300.0  # seconds without a request; the default is only 5
 MAX_TOKENS = 1024  # for the answer and the thinking before it
 STOPPED_EARLY = "The AI model stopped in the middle of its answer."
 
 
 def create_client(api_key: str) -> anthropic.AsyncAnthropic:
-    # One retry only: the user is waiting for the answer.
-    return anthropic.AsyncAnthropic(api_key=api_key, timeout=TIMEOUT, max_retries=1)
+    limits = httpx2.Limits(keepalive_expiry=LONGEST_IDLE)
+    return anthropic.AsyncAnthropic(
+        api_key=api_key,
+        timeout=httpx2.Timeout(TIMEOUT, connect=CONNECT_TIMEOUT),
+        max_retries=1,  # only one: the user is waiting for the answer
+        http_client=anthropic.DefaultAsyncHttpxClient(limits=limits),
+    )
 
 
 class ClaudeLanguageModel:
