@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from server.llm import ToolCall, ToolResult
-from server.tools.registry import Tool, ToolError, ToolRegistry
+from server.tools.registry import TemporaryToolError, Tool, ToolError, ToolRegistry
 from server.tools.runner import ToolRunner
 
 CITY = {"city": {"type": "string", "description": "A city"}}
@@ -99,3 +99,88 @@ async def test_an_interruption_still_stops_the_tool():
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+@pytest.fixture
+def run_two():
+    """Runs two calls, and notes when each one starts and ends."""
+    events = []
+
+    async def run(city):
+        events.append(f"{city} starts")
+        await asyncio.sleep(0.02 if city == "Pune" else 0.01)
+        events.append(f"{city} ends")
+        return {"city": city}
+
+    async def run_both(only_reads):
+        first = Tool("first", "First.", CITY, run, only_reads=only_reads)
+        second = Tool("second", "Second.", CITY, run)
+        calls = [
+            ToolCall("call_1", "first", {"city": "Pune"}),
+            ToolCall("call_2", "second", {"city": "London"}),
+        ]
+        results = await ToolRunner(ToolRegistry([first, second])).run_all(calls)
+        return events, results
+
+    return run_both
+
+
+@pytest.mark.asyncio
+async def test_lookups_run_together_and_keep_their_order(run_two):
+    events, results = await run_two(only_reads=True)
+    assert events == ["Pune starts", "London starts", "London ends", "Pune ends"]
+    assert results == [
+        ToolResult("call_1", {"city": "Pune"}),
+        ToolResult("call_2", {"city": "London"}),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_nothing_overtakes_a_tool_that_changes_something(run_two):
+    events, results = await run_two(only_reads=False)
+    assert events == ["Pune starts", "Pune ends", "London starts", "London ends"]
+    assert [result.call_id for result in results] == ["call_1", "call_2"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error", "failures", "only_reads", "tries", "works"),
+    [
+        (TemporaryToolError("No answer."), 1, True, 2, True),
+        (TemporaryToolError("No answer."), 2, True, 2, False),
+        (TemporaryToolError("No answer."), 1, False, 1, False),
+        (ToolError("No such city."), 1, True, 1, False),
+    ],
+)
+async def test_only_a_lookup_gets_a_second_try(
+    error, failures, only_reads, tries, works
+):
+    cities = []
+
+    async def run(city):
+        cities.append(city)
+        if len(cities) <= failures:
+            raise error
+        return {"city": city}
+
+    tool = Tool("get_weather", "Get the weather.", CITY, run, only_reads=only_reads)
+    call = ToolCall("call_1", "get_weather", {"city": "Pune"})
+    result = await ToolRunner(ToolRegistry([tool])).run(call)
+    assert len(cities) == tries
+    assert result == (
+        ToolResult("call_1", {"city": "Pune"}) if works else problem(str(error))
+    )
+
+
+@pytest.mark.asyncio
+async def test_both_tries_share_the_time_limit():
+    tries = []
+
+    async def run(city):
+        tries.append(city)
+        await asyncio.sleep(0.03)
+        raise TemporaryToolError("No answer.")
+
+    result = await run_tool(run, {"city": "Pune"}, time_limit=0.05)
+    assert result == problem("The tool took too long.")
+    assert len(tries) == 2

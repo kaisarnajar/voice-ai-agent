@@ -6,6 +6,10 @@ class ToolError(Exception):
     """A tool could not do its job. The text is for the language model."""
 
 
+class TemporaryToolError(ToolError):
+    """A second try may work."""
+
+
 @dataclass(frozen=True)
 class Tool:
     name: str

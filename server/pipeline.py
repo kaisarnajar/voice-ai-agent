@@ -168,9 +168,7 @@ class Turn:
         return tool_request if request.can_use_tools else None
 
     async def run_tools(self, tool_request: ToolRequest) -> ToolRound:
-        results = []
-        for tool_call in tool_request.tool_calls:
-            results.append(await self.tool_runner.run(tool_call))
+        results = await self.tool_runner.run_all(tool_request.tool_calls)
         return ToolRound(tool_request, results)
 
     async def hand_over(self, sentence: str) -> None:

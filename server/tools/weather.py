@@ -1,6 +1,6 @@
 import httpx2
 
-from server.tools.registry import Tool, ToolError
+from server.tools.registry import TemporaryToolError, Tool, ToolError
 
 CITY_SEARCH_URL = "https://geocoding-api.open-meteo.com/v1/search"
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
@@ -73,7 +73,7 @@ class WeatherService:
             response = await self.client.get(url, params=params)
             response.raise_for_status()
         except httpx2.HTTPError:
-            raise ToolError("The weather service did not answer.") from None
+            raise TemporaryToolError("The weather service did not answer.") from None
         return response.json()
 
 

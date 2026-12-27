@@ -1,8 +1,9 @@
 import asyncio
 import logging
+from collections.abc import Sequence
 
 from server.llm import ToolCall, ToolResult
-from server.tools.registry import Tool, ToolError, ToolRegistry
+from server.tools.registry import TemporaryToolError, Tool, ToolError, ToolRegistry
 
 # Add a type here when a tool needs it.
 PYTHON_TYPES = {"string": str}
@@ -13,6 +14,16 @@ logger = logging.getLogger("uvicorn.error")
 class ToolRunner:
     def __init__(self, registry: ToolRegistry):
         self.registry = registry
+
+    async def run_all(self, tool_calls: Sequence[ToolCall]) -> list[ToolResult]:
+        if all(self.only_reads(tool_call) for tool_call in tool_calls):
+            return await asyncio.gather(*map(self.run, tool_calls))
+        # A tool that changes something must not overtake another one.
+        return [await self.run(tool_call) for tool_call in tool_calls]
+
+    def only_reads(self, tool_call: ToolCall) -> bool:
+        tool = self.registry.find(tool_call.tool_name)
+        return tool is None or tool.only_reads
 
     async def run(self, tool_call: ToolCall) -> ToolResult:
         """Every problem becomes a result, so the call always goes on."""
@@ -31,9 +42,17 @@ class ToolRunner:
         check_inputs(tool, tool_call.inputs)
         try:
             async with asyncio.timeout(tool.time_limit):
-                return await tool.run(**tool_call.inputs)
+                return await self.try_tool(tool, tool_call.inputs)
         except TimeoutError:
             raise ToolError("The tool took too long.") from None
+
+    async def try_tool(self, tool: Tool, inputs: dict) -> dict:
+        try:
+            return await tool.run(**inputs)
+        except TemporaryToolError:
+            if not tool.only_reads:  # a second try could do it twice
+                raise
+            return await tool.run(**inputs)
 
     def find_tool(self, name: str) -> Tool:
         tool = self.registry.find(name)

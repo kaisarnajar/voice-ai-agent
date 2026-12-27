@@ -142,11 +142,11 @@ async def test_an_interruption_during_a_tool_leaves_no_half_round(
 ):
     has_started = asyncio.Event()
 
-    async def wait_forever(tool_call):
+    async def wait_forever(tool_calls):
         has_started.set()
         await asyncio.sleep(60)
 
-    monkeypatch.setattr(conversation.tool_runner, "run", wait_forever)
+    monkeypatch.setattr(conversation.tool_runner, "run_all", wait_forever)
     reply_with([ToolRequest("", [WEATHER_CALL])])
     turn = asyncio.create_task(ask())
     await has_started.wait()
