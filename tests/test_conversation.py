@@ -3,8 +3,6 @@ import pytest
 from server.conversation import ConversationMemory
 from server.prompts import VOICE_PROMPT
 
-PROMPT = {"type": "text", "text": VOICE_PROMPT}
-
 
 @pytest.fixture
 def memory():
@@ -22,21 +20,21 @@ def agent(text):
 def test_the_first_request_has_the_prompt_and_the_question(memory):
     memory.start_turn()
     request = memory.build_request("Hello?")
-    assert request.system == [PROMPT]
+    assert request.instructions == [VOICE_PROMPT]
     assert request.messages == [user("Hello?")]
 
 
 def test_the_facts_come_after_the_prompt(memory):
     memory.facts = ["Today is Monday.", "The user is in Delhi."]
     request = memory.build_request("Hello?")
-    facts = {"type": "text", "text": "Today is Monday.\nThe user is in Delhi."}
-    assert request.system == [PROMPT, facts]
+    facts = "Today is Monday.\nThe user is in Delhi."
+    assert request.instructions == [VOICE_PROMPT, facts]
 
 
 def test_the_prompt_stays_the_same_in_every_turn(memory):
     for question in ["One?", "Two?", "Three?"]:
         memory.start_turn()
-        assert memory.build_request(question).system == [PROMPT]
+        assert memory.build_request(question).instructions == [VOICE_PROMPT]
         memory.remember(question, "Yes.")
 
 

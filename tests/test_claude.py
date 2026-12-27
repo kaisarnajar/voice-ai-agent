@@ -5,11 +5,11 @@ import anthropic
 import httpx2
 import pytest
 
-from server.conversation import ClaudeRequest
+from server.claude import ClaudeLanguageModel
 from server.errors import ServiceError
-from server.llm import AnswerCutOff, ClaudeLanguageModel
+from server.llm import AnswerCutOff, LLMRequest
 
-SYSTEM = [{"type": "text", "text": "Be friendly."}]
+INSTRUCTIONS = ["Be friendly.", "Today is Monday."]
 QUESTION = [{"role": "user", "content": "What is the capital of France?"}]
 
 
@@ -22,7 +22,8 @@ async def ask(pretend_anthropic, messages=QUESTION):
     ) as client:
         model = ClaudeLanguageModel("test-model", client)
         return [
-            piece async for piece in model.stream_reply(ClaudeRequest(SYSTEM, messages))
+            piece
+            async for piece in model.stream_reply(LLMRequest(INSTRUCTIONS, messages))
         ]
 
 
@@ -94,7 +95,10 @@ async def test_the_prompt_and_the_conversation_are_sent():
     body = json.loads(request.content)
     assert request.headers["Authorization"] == "Bearer test-key"
     assert body["model"] == "test-model"
-    assert body["system"] == SYSTEM
+    assert body["system"] == [
+        {"type": "text", "text": "Be friendly."},
+        {"type": "text", "text": "Today is Monday."},
+    ]
     assert body["messages"] == conversation
 
 
@@ -129,7 +133,7 @@ async def test_the_first_piece_does_not_wait_for_the_last():
     http_client = anthropic.DefaultAsyncHttpxClient(transport=transport)
     async with anthropic.AsyncAnthropic(api_key="x", http_client=http_client) as client:
         model = ClaudeLanguageModel("test-model", client)
-        pieces = model.stream_reply(ClaudeRequest(SYSTEM, QUESTION))
+        pieces = model.stream_reply(LLMRequest(INSTRUCTIONS, QUESTION))
         first = await asyncio.wait_for(anext(pieces), timeout=1)
         assert first == "Hello."  # the answer is not finished yet
         finish.set()

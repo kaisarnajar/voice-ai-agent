@@ -2,10 +2,10 @@ import asyncio
 import math
 from pathlib import Path
 
-from server.conversation import ClaudeRequest, ConversationMemory
+from server.conversation import ConversationMemory
 from server.errors import ServiceError, find_first_error
 from server.history import keep_heard
-from server.llm import AnswerCutOff
+from server.llm import AnswerCutOff, LLMRequest
 from server.page import Page
 from server.sentences import SentenceSplitter
 from server.services import Services
@@ -92,7 +92,7 @@ class Turn:
             sentence_start = sentence_end
         return " ".join(sentences)
 
-    async def run(self, request: ClaudeRequest) -> None:
+    async def run(self, request: LLMRequest) -> None:
         await self.page.show_question(self.question)
 
         # If one task fails, the other one stops too.
@@ -100,7 +100,7 @@ class Turn:
             tasks.create_task(self.write(request))
             tasks.create_task(self.speak())
 
-    async def write(self, request: ClaudeRequest) -> None:
+    async def write(self, request: LLMRequest) -> None:
         splitter = SentenceSplitter()
         try:
             async for piece in self.services.language_model.stream_reply(request):
@@ -114,7 +114,7 @@ class Turn:
         if last_sentence:
             await self.hand_over(last_sentence)
         if not self.answer:
-            self.trace.mark_first("first_words")  # Claude may have sent nothing
+            self.trace.mark_first("first_words")  # the model may have sent nothing
             await self.hand_over(APOLOGY)
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)

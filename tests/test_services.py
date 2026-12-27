@@ -1,8 +1,8 @@
 import pytest
 
+from server.claude import ClaudeLanguageModel
 from server.config import load_settings
 from server.flux import FluxSpeechToText
-from server.llm import ClaudeLanguageModel
 from server.services import create_services
 from server.tts import DeepgramTextToSpeech
 
