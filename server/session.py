@@ -8,14 +8,14 @@ from server.audio import FRAME_MS
 from server.errors import OUR_MISTAKE, ServiceError
 from server.flux import FluxEvent, TurnChange
 from server.listener import Listener
-from server.overlap import find_real_words
+from server.overlap import Overlap, classify_overlap
 from server.page import Page
 from server.pipeline import Conversation
 from server.services import Services
 from server.state import Action, Event, State, get_next
 from server.vad import SilenceStopwatch, SpeechChange, SpeechWatcher
 
-LONGEST_PAUSE_WITHOUT_NEW_WORDS_MS = 3000
+LONGEST_PAUSE_MS = 3000
 LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
 
 logger = logging.getLogger("uvicorn.error")
@@ -45,8 +45,8 @@ class Session:
         self.stopwatch = SilenceStopwatch()
         self.speech_over_agent = SpeechWatcher()
         self.is_paused = False
-        self.ms_without_new_words = 0  # counted during a pause
-        self.last_words: list[str] = []
+        self.paused_ms = 0
+        self.overlap = Overlap.IGNORE  # what the user says over the agent
         self.state = State.LISTENING
         self.reply_id = 0  # the newest reply
         self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
@@ -59,9 +59,7 @@ class Session:
     def add_audio(self, frame: bytes) -> None:
         self.received.add(frame)
         self.listener.add(frame)
-        # During the agent's turn, the microphone may hear the agent's own voice.
-        if self.state is not State.AGENT_TURN:
-            self.stopwatch.add(frame)
+        self.stopwatch.add(frame)
 
     async def pause_for_user(self, frame: bytes) -> None:
         if not self.page.is_agent_speaking:
@@ -70,15 +68,20 @@ class Session:
         if change is SpeechChange.STARTED:
             await self.pause_agent()
         if change is SpeechChange.ENDED:
+            await self.resume_if_quiet()
+
+        self.paused_ms += FRAME_MS
+        if self.paused_ms > LONGEST_PAUSE_MS:
             await self.resume_agent()
 
-        self.ms_without_new_words += FRAME_MS
-        if self.ms_without_new_words > LONGEST_PAUSE_WITHOUT_NEW_WORDS_MS:
+    async def resume_if_quiet(self) -> None:
+        is_quiet = not self.speech_over_agent.is_speech
+        if is_quiet and self.overlap is not Overlap.UNDECIDED:
             await self.resume_agent()
 
     async def pause_agent(self) -> None:
         self.is_paused = True
-        self.ms_without_new_words = 0
+        self.paused_ms = 0
         await self.page.pause()
 
     async def resume_agent(self) -> None:
@@ -87,20 +90,22 @@ class Session:
             await self.page.resume()
 
     async def follow_speech(self, event: FluxEvent) -> None:
+        if self.state is State.AGENT_TURN:
+            await self.follow_speech_over_agent(event)
         if event.change is TurnChange.STARTED:
             await self.handle(Event.SPEECH_STARTED)
-        self.note_words(event.text)
-        # During the agent's turn, Flux may hear the agent's own voice.
         if self.state is State.USER_SPEAKING:
             await self.page.show_live_text(event.text)
         if event.change is TurnChange.ENDED:
             await self.finish_speech(event.text)
 
-    def note_words(self, text: str) -> None:
-        words = find_real_words(text)
-        if words and words != self.last_words:  # Flux often repeats the same text
-            self.ms_without_new_words = 0
-        self.last_words = words
+    async def follow_speech_over_agent(self, event: FluxEvent) -> None:
+        is_final = event.change is TurnChange.ENDED
+        self.overlap = classify_overlap(event.text, is_final)
+        if self.overlap is Overlap.INTERRUPT:
+            await self.handle(Event.INTERRUPTED)
+        else:
+            await self.resume_if_quiet()
 
     async def finish_speech(self, question: str) -> None:
         if question:
@@ -121,6 +126,9 @@ class Session:
     async def handle(self, event: Event, question: str = "") -> None:
         self.state, action = get_next(self.state, event)
         if action is Action.FOLLOW_USER:
+            await self.page.show_state("user_speaking")
+        if action is Action.INTERRUPT_AGENT:
+            await self.interrupt()
             await self.page.show_state("user_speaking")
         if action is Action.START_TURN:
             self.start_turn(question)
@@ -147,6 +155,7 @@ class Session:
         self.reply_id += 1
         self.speech_over_agent.reset()
         self.is_paused = False
+        self.overlap = Overlap.IGNORE
         silence_ms = self.stopwatch.read_ms()
         task = asyncio.create_task(self.run_turn(self.reply_id, question, silence_ms))
         self.turn_tasks.add(task)

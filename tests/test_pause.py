@@ -105,39 +105,22 @@ async def test_long_noise_without_words_does_not_hold_the_agent(
 
 
 @pytest.mark.asyncio
-async def test_the_agent_waits_for_the_end_of_a_long_question(
-    speaking_session, browser
-):
-    for text in (
-        "What",
-        "What about",
-        "What about the other",
-        "What about the other moons",
-    ):
-        await talk_over(speaking_session, make_long_voice(2500))
-        await hear(speaking_session, text)
-    assert browser.messages == [PAUSE]
-
+async def test_after_one_real_word_the_agent_waits_for_more(speaking_session, browser):
+    await talk_over(speaking_session, cut_speech(600))
+    await hear(speaking_session, "Yeah")
+    await hear(speaking_session, "Yeah, write")
     await talk_over(speaking_session, make_silence(1000))
-    assert browser.messages == [PAUSE, RESUME]
-
-
-@pytest.mark.asyncio
-async def test_noise_after_the_words_does_not_hold_the_agent(speaking_session, browser):
-    await talk_over(speaking_session, make_long_voice(2000))
-    await hear(speaking_session, "What about Mars?", TurnChange.ENDED)
-    await talk_over(speaking_session, make_long_voice(2500))
     assert browser.messages == [PAUSE]
 
-    await talk_over(speaking_session, make_long_voice(1000))
+    await hear(speaking_session, "Yeah, right.", TurnChange.ENDED)
     assert browser.messages == [PAUSE, RESUME]
 
 
 @pytest.mark.asyncio
-async def test_the_same_words_again_do_not_hold_the_agent(speaking_session, browser):
-    for _ in range(5):
-        await talk_over(speaking_session, make_long_voice(1000))
-        await hear(speaking_session, "What the")
+async def test_one_real_word_does_not_hold_the_agent_forever(speaking_session, browser):
+    await talk_over(speaking_session, cut_speech(600))
+    await hear(speaking_session, "What")
+    await talk_over(speaking_session, make_silence(4000))
     assert browser.messages == [PAUSE, RESUME]
 
 

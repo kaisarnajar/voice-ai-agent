@@ -18,6 +18,10 @@ async def break_in_a_question(ws):
     await ws.send(make_turn_info("StartOfTurn", "My order"))
 
 
+async def break_in_a_listening_sound(ws):
+    await ws.send(make_turn_info("StartOfTurn", "Okay"))
+
+
 async def break_at_once(ws):
     pass
 
@@ -101,7 +105,7 @@ async def test_when_the_first_connection_fails_there_is_no_second_try(
 @pytest.mark.asyncio
 async def test_a_break_does_not_stop_the_answer(session, browser, monkeypatch):
     session.state = State.AGENT_TURN
-    connections = [break_in_a_question, answer_the_sound]
+    connections = [break_in_a_listening_sound, answer_the_sound]
     async with start_session(session, monkeypatch, connections) as waiting:
         await wait_until(lambda: not waiting)
         assert session.state is State.AGENT_TURN
