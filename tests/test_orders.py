@@ -36,5 +36,5 @@ async def test_callers_do_not_share_their_orders():
 def test_the_tool_only_reads_and_needs_an_order_number():
     tool = create_order_status_tool(OrderBook())
     assert tool.only_reads
-    assert not tool.needs_confirmation
+    assert tool.make_question is None
     assert tool.make_input_schema()["required"] == ["order_id"]

@@ -45,6 +45,7 @@ class Conversation:
             status = "stopped"  # the user interrupted, or left
             raise
         except ExceptionGroup as group:
+            self.tool_runner.forget_waiting_call()  # nobody heard the question
             raise find_first_error(group) from None
         finally:
             trace.save(status, self.trace_file)
@@ -53,5 +54,7 @@ class Conversation:
         turn = self.turn
         if turn is None or turn.reply_id != reply_id:  # that turn has not begun yet
             return
+        if not turn.answer.is_asking(heard_seconds):
+            self.tool_runner.forget_waiting_call()  # its question was not heard
         answer = turn.answer.get_heard_text(heard_seconds)
         self.memory.remember(turn.question, answer, turn.tool_rounds)

@@ -49,7 +49,7 @@ async def test_the_weather_tool_only_reads_and_needs_a_city():
     async with httpx2.AsyncClient() as client:
         tool = create_weather_tool(WeatherService(client))
     assert tool.only_reads
-    assert not tool.needs_confirmation
+    assert tool.make_question is None
     assert tool.make_input_schema()["required"] == ["city"]
 
 

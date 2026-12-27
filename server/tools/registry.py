@@ -18,7 +18,8 @@ class Tool:
     run: Callable[..., Awaitable[dict]]
     time_limit: float = 5.0  # seconds
     only_reads: bool = True
-    needs_confirmation: bool = False
+    # With a question, the tool runs only after the user has said yes to it.
+    make_question: Callable[..., str] | None = None
 
     def make_input_schema(self) -> dict:
         return {

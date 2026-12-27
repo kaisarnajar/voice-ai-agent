@@ -25,23 +25,6 @@ def agent(text):
     return {"role": "assistant", "content": text}
 
 
-@pytest.fixture
-def reply_with(stand_in, monkeypatch):
-    """Each list is one answer of the language model."""
-
-    def use(*replies):
-        remaining = list(replies)
-
-        async def stream_reply(request):
-            stand_in.requests.append(request.messages)
-            for piece in remaining.pop(0):
-                yield piece
-
-        monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
-
-    return use
-
-
 @pytest.mark.asyncio
 async def test_the_answer_uses_the_result_of_the_tool(
     ask, conversation, page, stand_in, reply_with

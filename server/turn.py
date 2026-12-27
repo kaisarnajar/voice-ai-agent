@@ -2,7 +2,14 @@ import asyncio
 from dataclasses import replace
 
 from server.errors import ServiceError
-from server.llm import AnswerCutOff, LLMRequest, ToolRequest, ToolRound
+from server.llm import (
+    AnswerCutOff,
+    LLMRequest,
+    ToolCall,
+    ToolRequest,
+    ToolResult,
+    ToolRound,
+)
 from server.memory import make_message
 from server.page import Page
 from server.prompts import ANSWER_NOW
@@ -47,11 +54,18 @@ class Turn:
             tasks.create_task(self.speak())
 
     async def write(self, request: LLMRequest) -> None:
+        confirmed_call = self.tool_runner.take_confirmed_call(self.question)
+        if confirmed_call:
+            request = await self.run_confirmed(request, confirmed_call)
+
         while tool_request := await self.write_sentences(request):
             results = await self.tool_runner.run_all(tool_request.tool_calls)
             tool_round = ToolRound(tool_request, results)
             self.tool_rounds.append(tool_round)
             self.answer.start_final_part()
+            if self.tool_runner.question:
+                await self.hand_over(self.tool_runner.question)
+                break
             request = self.add_tool_round(request, tool_round)
 
         if not self.answer.get_final_sentences():
@@ -59,6 +73,15 @@ class Turn:
             await self.hand_over(APOLOGY)
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
+
+    async def run_confirmed(self, request: LLMRequest, call: ToolCall) -> LLMRequest:
+        call = replace(call, call_id=f"{call.call_id}_confirmed")
+        unknown = ToolResult(call.call_id, {"status": "Started. The end is not known."})
+        tool_round = ToolRound(ToolRequest("", [call]), [unknown])
+        # Remembered before it runs, because the user may interrupt it.
+        self.tool_rounds.append(tool_round)
+        tool_round.results[0] = await self.tool_runner.run(call, has_yes=True)
+        return self.add_tool_round(request, tool_round)
 
     def add_tool_round(self, request: LLMRequest, tool_round: ToolRound) -> LLMRequest:
         messages = [*request.messages, tool_round]

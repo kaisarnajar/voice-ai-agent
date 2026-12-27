@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from server.llm import ToolCall, ToolResult
 from server.log import logger
 from server.tools.registry import TemporaryToolError, Tool, ToolError, ToolRegistry
+from server.yes import is_clear_yes
 
 # Add a type here when a tool needs it.
 PYTHON_TYPES = {"string": str}
@@ -12,6 +13,18 @@ PYTHON_TYPES = {"string": str}
 class ToolRunner:
     def __init__(self, registry: ToolRegistry):
         self.registry = registry
+        self.waiting_call: ToolCall | None = None  # until the user says yes
+        self.question = ""  # what we ask the user before the waiting call
+
+    def take_confirmed_call(self, user_text: str) -> ToolCall | None:
+        """The very next thing that the user says decides."""
+        call = self.waiting_call
+        self.forget_waiting_call()
+        return call if is_clear_yes(user_text) else None
+
+    def forget_waiting_call(self) -> None:
+        self.waiting_call = None
+        self.question = ""
 
     async def run_all(self, tool_calls: Sequence[ToolCall]) -> list[ToolResult]:
         if all(self.only_reads(tool_call) for tool_call in tool_calls):
@@ -23,10 +36,10 @@ class ToolRunner:
         tool = self.registry.find(tool_call.tool_name)
         return tool is None or tool.only_reads
 
-    async def run(self, tool_call: ToolCall) -> ToolResult:
+    async def run(self, tool_call: ToolCall, has_yes: bool = False) -> ToolResult:
         """Every problem becomes a result, so the call always goes on."""
         try:
-            content = await self.run_tool(tool_call)
+            content = await self.run_tool(tool_call, has_yes)
             return ToolResult(tool_call.call_id, content)
         except ToolError as error:
             problem = str(error)
@@ -35,14 +48,23 @@ class ToolRunner:
             problem = "The tool failed."
         return ToolResult(tool_call.call_id, {"error": problem}, is_error=True)
 
-    async def run_tool(self, tool_call: ToolCall) -> dict:
+    async def run_tool(self, tool_call: ToolCall, has_yes: bool) -> dict:
         tool = self.find_tool(tool_call.tool_name)
         check_inputs(tool, tool_call.inputs)
+        if tool.make_question and not has_yes:
+            return self.ask_first(tool, tool_call)
         try:
             async with asyncio.timeout(tool.time_limit):
                 return await self.try_tool(tool, tool_call.inputs)
         except TimeoutError:
             raise ToolError("The tool took too long.") from None
+
+    def ask_first(self, tool: Tool, tool_call: ToolCall) -> dict:
+        if self.waiting_call:
+            raise ToolError("Not done. Only one action at a time can wait for a yes.")
+        self.question = tool.make_question(**tool_call.inputs)
+        self.waiting_call = tool_call
+        return {"status": "Not done yet. We ask the user first."}
 
     async def try_tool(self, tool: Tool, inputs: dict) -> dict:
         try:

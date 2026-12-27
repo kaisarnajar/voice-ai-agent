@@ -191,6 +191,23 @@ def ask(conversation, page, stand_in):
     return run
 
 
+@pytest.fixture
+def reply_with(stand_in, monkeypatch):
+    """Each list is one answer of the language model."""
+
+    def use(*replies):
+        remaining = list(replies)
+
+        async def stream_reply(request):
+            stand_in.requests.append(request.messages)
+            for piece in remaining.pop(0):
+                yield piece
+
+        monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
+
+    return use
+
+
 @pytest.fixture(autouse=True)
 def safe_server(services, monkeypatch, tmp_path):
     """No test may call the real services or write to our own traces.jsonl."""
