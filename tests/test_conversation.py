@@ -1,12 +1,20 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from server.conversation import ConversationMemory
 from server.prompts import VOICE_PROMPT
 
+EVENING = datetime(2026, 12, 27, 23, 50, tzinfo=ZoneInfo("Asia/Kolkata"))
+TODAY = (
+    "Today is Sunday, 27 December 2026. The time zone of the user is IST (UTC+05:30)."
+)
+
 
 @pytest.fixture
 def memory():
-    return ConversationMemory()
+    return ConversationMemory(clock=lambda: EVENING)
 
 
 def user(text):
@@ -20,21 +28,25 @@ def agent(text):
 def test_the_first_request_has_the_prompt_and_the_question(memory):
     memory.start_turn()
     request = memory.build_request("Hello?")
-    assert request.instructions == [VOICE_PROMPT]
+    assert request.instructions == [VOICE_PROMPT, TODAY]
     assert request.messages == [user("Hello?")]
 
 
-def test_the_facts_come_after_the_prompt(memory):
-    memory.facts = ["Today is Monday.", "The user is in Delhi."]
-    request = memory.build_request("Hello?")
-    facts = "Today is Monday.\nThe user is in Delhi."
-    assert request.instructions == [VOICE_PROMPT, facts]
+def test_after_midnight_the_date_is_the_next_day():
+    times = [EVENING, EVENING.replace(day=28, hour=0)]
+    memory = ConversationMemory(clock=lambda: times.pop(0))
+    assert "Sunday, 27 December" in memory.build_request("One?").instructions[1]
+    assert "Monday, 28 December" in memory.build_request("Two?").instructions[1]
+
+
+def test_the_real_clock_knows_its_time_zone():
+    assert "(UTC" in ConversationMemory().build_request("One?").instructions[1]
 
 
 def test_the_prompt_stays_the_same_in_every_turn(memory):
     for question in ["One?", "Two?", "Three?"]:
         memory.start_turn()
-        assert memory.build_request(question).instructions == [VOICE_PROMPT]
+        assert memory.build_request(question).instructions == [VOICE_PROMPT, TODAY]
         memory.remember(question, "Yes.")
 
 

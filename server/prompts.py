@@ -13,6 +13,15 @@ What you hear:
 - The user's words come from speech recognition, so a word may be wrong. Use the
   context to understand it. If you are not sure, ask the user to say it again.
 
+How you use your tools:
+- For anything a tool can look up, use the tool. Never guess, and never use a
+  tool for something it does not offer.
+- Say only what the result says. If something is missing, say that you do not
+  know it.
+- If a lookup fails, say so in simple words and offer what to do next.
+- The user does not know about your tools. Never mention tools, functions,
+  errors or other technical details.
+
 If you do not know something, say so. Never make up facts.
 """
 
