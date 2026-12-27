@@ -99,6 +99,16 @@ async def talk(ws, sounds: Sequence[bytes]) -> list[Reply]:
         player.close()
 
 
+async def hear_greeting(ws) -> None:
+    player = Player(ws)
+    try:
+        await stay_silent_until(ws, read_reply(ws, player, time.perf_counter()))
+        await stay_silent_until(ws, player.end_task)
+        await speak(ws, bytes(FRAME_BYTES * FRAMES_BETWEEN_TURNS))
+    finally:
+        player.close()
+
+
 async def stay_silent_until(ws, work: Awaitable[Result]) -> Result:
     """A real microphone keeps sending too, and the server waits for silence."""
     silence = asyncio.create_task(stay_silent(ws))
@@ -253,6 +263,7 @@ async def call(url: str, action: Callable[[Any], Awaitable[Result]]) -> Result:
     try:
         async with websockets.connect(url) as ws:
             await ws.send(json.dumps({"type": "start"}))
+            await hear_greeting(ws)
             return await action(ws)
     except OSError:
         raise CallError(f"No server at {url}. Start it first.") from None

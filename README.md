@@ -52,7 +52,7 @@ npm install
 npm run dev
 ```
 
-**4.** Open http://localhost:3000, press **Start** and allow the microphone. Then just start talking.
+**4.** Open http://localhost:3000, press **Start** and allow the microphone. The agent greets you, and then you just start talking.
 
 ## What it can do
 

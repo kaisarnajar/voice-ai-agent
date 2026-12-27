@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 import pytest_asyncio
 
+from server.conversation import TIMER_NOTE
 from server.state import State
 from server.tools.registry import ToolError
 from server.tools.timers import MOST_TIMERS, Timers, find_seconds_until
@@ -90,10 +91,10 @@ async def test_the_agent_speaks_when_a_timer_ends(session, browser, stand_in):
     assert stand_in.requests == []  # no language model is needed
     await session.finish_playback(1)
     assert session.state is State.LISTENING
-    assert session.conversation.memory.messages[-1] == {
-        "role": "assistant",
-        "content": "Time is up: tea.",
-    }
+    assert session.conversation.memory.messages == [
+        {"role": "user", "content": TIMER_NOTE},
+        {"role": "assistant", "content": "Time is up: tea."},
+    ]
     await session.close()
 
 

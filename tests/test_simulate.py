@@ -11,6 +11,7 @@ from benchmarks.caller import (
     Interrupter,
     Overlap,
     call,
+    hear_greeting,
     read_sound,
     split_into_frames,
     stay_silent,
@@ -230,3 +231,21 @@ async def test_a_follow_up_waits_for_the_end_of_the_answer():
     assert [reply.marks["first_audio"] for reply in replies] == [1, 2]
     assert all(0 <= reply.delay_ms < 100 for reply in replies)
     assert seconds >= 0.7  # the answer, and half a second between the turns
+
+
+@pytest.mark.asyncio
+async def test_the_greeting_is_heard_before_the_first_question():
+    server = ConversationServer(sound_seconds=0.2)
+    server.push({"type": "question", "text": ""})
+    server.push({"type": "audio_start", "reply_id": 1})
+    server.waiting.put_nowait(server.sound)
+    server.push({"type": "turn_done", "marks": {}})
+
+    start = time.perf_counter()
+    await hear_greeting(server)
+    assert time.perf_counter() - start >= 0.7  # the greeting, and half a second
+
+    [reply] = await talk(server, [QUESTION])
+    assert server.heard == ["playback_done", "Question 1"]
+    assert reply.question == "Question 1"
+    assert 0 <= reply.delay_ms < 100

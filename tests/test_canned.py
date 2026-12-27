@@ -4,13 +4,14 @@ from contextlib import asynccontextmanager
 import pytest
 from fastapi.testclient import TestClient
 
-from server.canned import CannedAudio
+from server.canned import LINES, CannedAudio
 from server.config import load_settings
 from server.deepgram import NOT_REACHED, DeepgramClient
 from server.errors import ServiceError
 from server.main import app
 from server.tts import DeepgramTextToSpeech
 
+GREETING = LINES["greeting"]
 SOUND = b"\1\2" * 100
 
 
@@ -45,7 +46,7 @@ async def test_a_second_start_makes_no_request(tmp_path):
     for _ in range(2):
         canned_audio = CannedAudio(voice)
         await canned_audio.make_missing_clips()
-        assert canned_audio.get_clip("greeting") == SOUND * 2
+        assert canned_audio.get_clip(GREETING) == SOUND * 2
     assert voice.requests == 1
     assert len(list((tmp_path / "clips").iterdir())) == 1  # nothing unfinished
 
@@ -53,17 +54,17 @@ async def test_a_second_start_makes_no_request(tmp_path):
 @pytest.mark.asyncio
 async def test_another_voice_needs_its_own_clip():
     await CannedAudio(StandInVoice()).make_missing_clips()
-    assert CannedAudio(StandInVoice("other-voice")).get_clip("greeting") is None
+    assert CannedAudio(StandInVoice("other-voice")).get_clip(GREETING) is None
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("broken_clip", [b"", b"\1\2\3"])
 async def test_a_broken_clip_is_made_again(broken_clip):
     canned_audio = CannedAudio(StandInVoice())
-    canned_audio.save("greeting", broken_clip)
-    assert canned_audio.get_clip("greeting") is None
+    canned_audio.save(GREETING, broken_clip)
+    assert canned_audio.get_clip(GREETING) is None
     await canned_audio.make_missing_clips()
-    assert canned_audio.get_clip("greeting") == SOUND
+    assert canned_audio.get_clip(GREETING) == SOUND
 
 
 @pytest.mark.asyncio
@@ -80,7 +81,7 @@ async def test_a_failure_is_only_logged(voice, caplog):
     canned_audio = CannedAudio(voice)
     await canned_audio.make_missing_clips()
     assert "Cannot make the clip greeting" in caplog.text
-    assert canned_audio.get_clip("greeting") is None
+    assert canned_audio.get_clip(GREETING) is None
 
 
 def test_the_server_does_not_wait_for_the_clips(services, monkeypatch):

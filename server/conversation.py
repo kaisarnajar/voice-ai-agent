@@ -1,5 +1,6 @@
 from collections.abc import Awaitable
 
+from server.canned import LINES
 from server.errors import find_first_error
 from server.fillers import Fillers
 from server.memory import ConversationMemory
@@ -10,7 +11,9 @@ from server.tools.runner import ToolRunner
 from server.trace import Trace
 from server.turn import Turn
 
-TIMER_NOTE = "[a timer has ended]"  # in the memory, in place of a question
+# In the memory, in place of a question.
+CALL_NOTE = "[the call has started]"
+TIMER_NOTE = "[a timer has ended]"
 
 
 class Conversation:
@@ -26,10 +29,11 @@ class Conversation:
         await self.finish_turn(turn.run(self.memory.build_request(question)))
 
     async def announce(self, text: str, page: Page, trace: Trace) -> None:
-        """The agent speaks first, for example when a timer ends."""
+        """The agent speaks first, as in a greeting or when a timer ends."""
         # An "okay" to this must not count as a yes to an older question.
         self.tool_runner.forget_waiting_call()
-        turn = self.start_turn(TIMER_NOTE, page, trace)
+        note = CALL_NOTE if text == LINES["greeting"] else TIMER_NOTE
+        turn = self.start_turn(note, page, trace)
         await self.finish_turn(turn.announce(text))
 
     def start_turn(self, question: str, page: Page, trace: Trace) -> Turn:

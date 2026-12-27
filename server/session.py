@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from server.canned import LINES
 from server.conversation import Conversation
 from server.errors import OUR_MISTAKE, ServiceError
 from server.flux import FluxEvent, TurnChange
@@ -43,6 +44,7 @@ class Session:
         self.language_model = services.language_model
         self.warm_up_task: asyncio.Task | None = None
         self.trace_log = TraceLog()
+        self.has_greeted = False
         self.announcements: list[str] = []  # they wait until nobody talks
         self.received = ReceivedAudio()
         self.listener = Listener(
@@ -65,6 +67,11 @@ class Session:
         self.listener.start()
         if self.warm_up_task is None or self.warm_up_task.done():
             self.warm_up_task = asyncio.create_task(self.warm_up())
+
+    async def greet(self) -> None:
+        if not self.has_greeted:  # only once in a call, not after every Stop
+            self.has_greeted = True
+            await self.announce(LINES["greeting"])
 
     async def warm_up(self) -> None:
         try:

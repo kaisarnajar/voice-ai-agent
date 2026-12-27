@@ -1,5 +1,6 @@
 import math
 from collections.abc import Sequence
+from itertools import accumulate
 
 INTERRUPTED = "[the user interrupted here]"
 
@@ -50,6 +51,12 @@ class SpokenAnswer:
             return False
         last_sentence_start = ([0.0] + self.sentence_ends)[-2]
         return self.sentences[-1].endswith("?") and heard_seconds > last_sentence_start
+
+
+def estimate_ends(sentences: Sequence[str], seconds: float) -> list[float]:
+    """For a stored clip, where only the length of all the sound is known."""
+    letters = list(accumulate(len(sentence) for sentence in sentences))
+    return [seconds * count / letters[-1] for count in letters]
 
 
 def keep_heard(

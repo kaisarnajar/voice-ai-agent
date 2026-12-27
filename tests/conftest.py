@@ -241,6 +241,16 @@ def reply_with(stand_in, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_greeting(monkeypatch):
+    """So that the first turn of a test is its own. test_greeting.py replaces this."""
+
+    async def stay_quiet(session):
+        pass
+
+    monkeypatch.setattr(Session, "greet", stay_quiet)
+
+
+@pytest.fixture(autouse=True)
 def safe_server(services, monkeypatch, tmp_path):
     """No test may call the real services or write to our own traces.jsonl."""
     monkeypatch.setattr(app.state, "services", services, raising=False)

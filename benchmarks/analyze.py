@@ -86,7 +86,7 @@ def make_report(turns: list[dict], skipped: Counter) -> str:
     statuses = Counter(turn["status"] for turn in turns)
     counts = ", ".join(f"{count} {name}" for name, count in statuses.most_common())
     false_interruptions = sum(turn.get("false_interruptions", 0) for turn in turns)
-    # Without this mark, it is a reminder, or we do not know when the wait began.
+    # Without this mark, the agent spoke first, or we do not know when the wait began.
     timed_turns = [turn for turn in turns if "end_noticed" in turn["marks"]]
     lines = [
         f"Turns:               {len(turns)} ({counts})",
