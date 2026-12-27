@@ -22,7 +22,11 @@ async def lifespan(app: FastAPI):
     settings = load_settings()
     app.state.allowed_pages = settings.allowed_pages
     app.state.services = create_services(settings)
+    canned_audio = app.state.services.canned_audio
+    clips_task = asyncio.create_task(canned_audio.make_missing_clips())
     yield
+    clips_task.cancel()
+    await asyncio.wait([clips_task])
 
 
 app = FastAPI(title="Voice AI Agent", lifespan=lifespan)

@@ -9,6 +9,7 @@ __pycache__/
 traces.jsonl
 calls/
 /workspace/
+/clips/
 docs/
 node_modules/
 .next/

@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 
 import httpx2
 
+from server.canned import CannedAudio
 from server.claude import ClaudeLanguageModel, create_client
 from server.claude_web import ClaudeWeb
 from server.config import Settings
@@ -19,6 +20,7 @@ class Services:
     speech_to_text: FluxSpeechToText
     language_model: LanguageModel
     text_to_speech: DeepgramTextToSpeech
+    canned_audio: CannedAudio
     weather: WeatherService
     web: Web
     workspace: Workspace | None = None  # None: no tools for this computer
@@ -32,6 +34,7 @@ def create_services(settings: Settings) -> Services:
     workspace = None
     if settings.has_local_tools:
         workspace = Workspace(settings.workspace_folder)
+    text_to_speech = DeepgramTextToSpeech(settings.tts_model, deepgram)
     return Services(
         speech_to_text=FluxSpeechToText(
             settings.flux_model,
@@ -40,7 +43,8 @@ def create_services(settings: Settings) -> Services:
             settings.key_terms,
         ),
         language_model=ClaudeLanguageModel(settings.llm_model, claude),
-        text_to_speech=DeepgramTextToSpeech(settings.tts_model, deepgram),
+        text_to_speech=text_to_speech,
+        canned_audio=CannedAudio(text_to_speech),
         weather=WeatherService(httpx2.AsyncClient()),
         web=ClaudeWeb(settings.llm_model, claude),
         workspace=workspace,

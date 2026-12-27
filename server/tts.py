@@ -41,15 +41,16 @@ class SpeechStream:
 
 class DeepgramTextToSpeech:
     def __init__(self, model: str, deepgram: DeepgramClient):
-        self.model = model
         self.deepgram = deepgram
-
-    @asynccontextmanager
-    async def open_stream(self) -> AsyncGenerator[SpeechStream]:
-        params = {
-            "model": self.model,
+        self.sound_settings = {
+            "model": model,
             "encoding": "linear16",  # Deepgram's name for 16-bit PCM
             "sample_rate": TTS_RATE,
         }
-        async with self.deepgram.open_socket("/v1/speak", params) as socket:
+
+    @asynccontextmanager
+    async def open_stream(self) -> AsyncGenerator[SpeechStream]:
+        async with self.deepgram.open_socket(
+            "/v1/speak", self.sound_settings
+        ) as socket:
             yield SpeechStream(socket)

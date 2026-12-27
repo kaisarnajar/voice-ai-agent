@@ -4,6 +4,7 @@ from itertools import count
 
 import pytest
 
+from server.canned import CannedAudio
 from server.conversation import Conversation
 from server.flux import FluxEvent, TurnChange
 from server.main import app
@@ -82,6 +83,7 @@ class StandIn:
         self.is_silent = False
         self.requests = []
         self.is_speech_open = False
+        self.sound_settings = {}
 
     async def stream_reply(self, request):
         self.requests.append(request.messages)
@@ -174,7 +176,12 @@ def stand_in():
 @pytest.fixture
 def services(stand_in):
     return Services(
-        StandInFlux(stand_in), stand_in, stand_in, StandInWeather(), StandInWeb()
+        StandInFlux(stand_in),
+        stand_in,
+        stand_in,
+        CannedAudio(stand_in),
+        StandInWeather(),
+        StandInWeb(),
     )
 
 
