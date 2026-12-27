@@ -55,6 +55,48 @@ def create_reading_tools(workspace: Workspace) -> list[Tool]:
     ]
 
 
+def create_writing_tools(workspace: Workspace) -> list[Tool]:
+    return [
+        Tool(
+            name="write_file",
+            description=(
+                "Save a text file or a note in the workspace. "
+                "It replaces the whole file if it exists. "
+                "To change a part of a file, use edit_file."
+            ),
+            inputs={
+                "path": PATH,
+                "text": {"type": "string", "description": "The whole text"},
+            },
+            run=in_thread(workspace.write_file),
+            only_reads=False,
+            make_question=workspace.ask_write,
+        ),
+        Tool(
+            name="edit_file",
+            description=(
+                "Change one part of a text file in the workspace. "
+                "Read the file first, so that the old text is exactly right. "
+                "To add a line, repeat the line before it in the new text."
+            ),
+            inputs={
+                "path": PATH,
+                "old_text": {
+                    "type": "string",
+                    "description": "The part to replace. It must be there only once",
+                },
+                "new_text": {
+                    "type": "string",
+                    "description": "The text in its place. Empty: remove the old text",
+                },
+            },
+            run=in_thread(workspace.edit_file),
+            only_reads=False,
+            make_question=workspace.ask_edit,
+        ),
+    ]
+
+
 def in_thread(function: Callable[..., dict]) -> Callable[..., Awaitable[dict]]:
     # A slow disk must not stop the voice.
     return partial(asyncio.to_thread, function)

@@ -1,7 +1,7 @@
 import pytest
 
 from server.llm import ToolCall
-from server.tools.files import create_reading_tools
+from server.tools.files import create_reading_tools, create_writing_tools
 from server.tools.registry import ToolError, ToolRegistry
 from server.tools.runner import ToolRunner
 from server.tools.toolbox import create_tools
@@ -95,3 +95,53 @@ def test_without_a_workspace_there_are_no_file_tools(services, workspace):
     assert create_tools(services).find("read_file") is None
     services.workspace = workspace
     assert create_tools(services).find("read_file")
+
+
+def test_a_new_file_is_saved(workspace):
+    question = workspace.ask_write("notes/tea.txt", "Green\ntea")
+    assert question == (
+        "Shall I save a new file, notes/tea.txt, with this text: Green tea?"
+    )
+    assert not (workspace.folder / "notes").exists()
+    workspace.write_file("notes/tea.txt", "Green\ntea")
+    assert (workspace.folder / "notes" / "tea.txt").read_text() == "Green\ntea"
+
+
+def test_the_question_says_that_a_file_is_replaced(workspace, folder):
+    question = workspace.ask_write("plan.md", "word " * 30)
+    assert question.startswith("Shall I replace the file, plan.md")
+    assert question.endswith("word, and 5 more words?")
+
+
+def test_one_part_of_a_file_is_changed(workspace, folder):
+    question = workspace.ask_edit("plan.md", "Monday", "Friday")
+    assert question == "Shall I change this in plan.md: Monday, to: Friday?"
+    workspace.edit_file("plan.md", "Monday", "Friday")
+    assert (folder / "plan.md").read_text() == "Buy milk on Friday"
+
+    question = workspace.ask_edit("plan.md", "Friday", "Friday.\nBuy tea.")
+    assert question == "Shall I add this to plan.md: Buy tea?"
+
+    question = workspace.ask_edit("plan.md", " on Friday", "")
+    assert question == "Shall I remove this from plan.md: on Friday?"
+
+
+@pytest.mark.parametrize("old_text", ["", "Sunday", "m"])
+def test_an_unclear_change_is_refused(workspace, folder, old_text):
+    (folder / "plan.md").write_text("milk, more milk")
+    for change in (workspace.ask_edit, workspace.edit_file):
+        with pytest.raises(ToolError, match="exactly once"):
+            change("plan.md", old_text, "x")
+    assert (folder / "plan.md").read_text() == "milk, more milk"
+
+
+@pytest.mark.parametrize("path", ["../x.txt", "/tmp/x.txt", ".env", ".git/config", "."])
+def test_other_places_cannot_be_written(workspace, folder, path):
+    with pytest.raises(ToolError):
+        workspace.ask_write(path, "text")
+
+
+def test_every_writing_tool_asks_first(workspace):
+    for tool in create_writing_tools(workspace):
+        assert tool.make_question
+        assert not tool.only_reads
