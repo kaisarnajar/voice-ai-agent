@@ -88,6 +88,9 @@ class StandIn:
         yield "Answer to: "
         yield request.messages[-1]["content"]
 
+    async def warm_up(self):
+        pass
+
     @asynccontextmanager
     async def open_stream(self):
         self.is_speech_open = True

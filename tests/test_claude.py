@@ -115,6 +115,24 @@ async def test_the_prompt_and_the_conversation_are_sent():
 
 
 @pytest.mark.asyncio
+async def test_a_failed_warm_up_is_free_and_not_repeated():
+    requests = []
+
+    def pretend_anthropic(request):
+        requests.append((request.method, request.url.path))
+        return httpx2.Response(500)
+
+    transport = httpx2.MockTransport(pretend_anthropic)
+    http_client = anthropic.DefaultAsyncHttpxClient(transport=transport)
+    async with anthropic.AsyncAnthropic(
+        api_key="test-key", http_client=http_client
+    ) as client:
+        with pytest.raises(ServiceError):
+            await ClaudeLanguageModel("test-model", client).warm_up()
+    assert requests == [("GET", "/v1/models/test-model")]
+
+
+@pytest.mark.asyncio
 async def test_the_tools_are_sent_in_the_format_of_claude():
     requests = []
 

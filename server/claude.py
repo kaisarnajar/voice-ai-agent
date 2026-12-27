@@ -68,6 +68,14 @@ class ClaudeLanguageModel:
         if tool_request.tool_calls:
             yield tool_request
 
+    async def warm_up(self) -> None:
+        # This free request leaves an open connection for the first question.
+        client = self.client.with_options(max_retries=0)
+        try:
+            await client.models.retrieve(self.model)
+        except anthropic.APIError as error:
+            raise explain_error(error) from None
+
 
 def describe_tool(tool: Tool) -> dict:
     return {

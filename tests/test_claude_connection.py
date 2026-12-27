@@ -32,12 +32,12 @@ class LocalAnthropic:
             head = await reader.readuntil(b"\r\n\r\n")
         except asyncio.IncompleteReadError:
             return False  # the client has closed the connection
-        [length] = [
+        lengths = [
             int(line.split(b":")[1])
             for line in head.lower().splitlines()
             if line.startswith(b"content-length:")
         ]
-        await reader.readexactly(length)
+        await reader.readexactly(sum(lengths))  # a GET request has no body
         return True
 
 
@@ -79,6 +79,16 @@ async def test_a_connection_that_anthropic_closed_is_replaced(
     local_anthropic.closes_after_answer = True
     await ask_twice(monkeypatch, 30)
     assert local_anthropic.connections == local_anthropic.requests == 2
+
+
+@pytest.mark.asyncio
+async def test_the_first_question_uses_the_connection_of_the_warm_up(local_anthropic):
+    async with create_client("test-key") as client:
+        model = ClaudeLanguageModel("test-model", client)
+        await model.warm_up()
+        request = LLMRequest(INSTRUCTIONS, QUESTION)
+        assert [piece async for piece in model.stream_reply(request)] == ["Paris."]
+    assert (local_anthropic.connections, local_anthropic.requests) == (1, 2)
 
 
 @pytest.mark.asyncio

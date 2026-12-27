@@ -52,6 +52,8 @@ class LanguageModel(Protocol):
 
     def stream_reply(self, request: LLMRequest) -> AsyncIterator[str | ToolRequest]: ...
 
+    async def warm_up(self) -> None: ...
+
 
 class AnswerCutOff(Exception):
     """The answer reached the length limit of the model."""

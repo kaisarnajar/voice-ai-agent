@@ -21,6 +21,7 @@ from server.vad import SilenceStopwatch
 
 LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
 LONGEST_SOUND_DELAY = 5.0  # seconds, anything longer is a mistake
+LONGEST_WARM_UP = 5.0  # seconds
 
 
 @dataclass
@@ -39,6 +40,8 @@ class Session:
         self.timers = Timers(on_end=self.announce)
         tools = create_tools(services, self.timers)
         self.conversation = Conversation(services, tools)
+        self.language_model = services.language_model
+        self.warm_up_task: asyncio.Task | None = None
         self.trace_log = TraceLog()
         self.announcements: list[str] = []  # they wait until nobody talks
         self.received = ReceivedAudio()
@@ -60,6 +63,17 @@ class Session:
     def start(self) -> None:
         self.talk_over.start_call()
         self.listener.start()
+        if self.warm_up_task is None or self.warm_up_task.done():
+            self.warm_up_task = asyncio.create_task(self.warm_up())
+
+    async def warm_up(self) -> None:
+        try:
+            async with asyncio.timeout(LONGEST_WARM_UP):
+                await self.language_model.warm_up()
+        except (ServiceError, TimeoutError) as error:
+            logger.warning("The warm-up failed: %r", error)
+        except Exception:  # our own mistake, but the call works without it
+            logger.exception("The warm-up failed")
 
     def add_audio(self, frame: bytes) -> None:
         self.received.add(frame)
@@ -212,6 +226,9 @@ class Session:
         self.stop_turn()
         heard_seconds = self.estimate_heard_seconds()
         self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
+        if self.warm_up_task:
+            self.warm_up_task.cancel()
+            await asyncio.wait([self.warm_up_task])
         await self.listener.close()
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
