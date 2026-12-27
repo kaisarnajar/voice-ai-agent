@@ -5,6 +5,7 @@ import anthropic
 
 from server.errors import ServiceError
 from server.llm import AnswerCutOff, LLMRequest
+from server.tools.registry import Tool
 
 TIMEOUT = 10.0  # seconds
 MAX_TOKENS = 1024  # for the answer and the thinking before it
@@ -31,6 +32,7 @@ class ClaudeLanguageModel:
                 max_tokens=MAX_TOKENS,
                 system=system,
                 messages=request.messages,
+                tools=[describe_tool(tool) for tool in request.tools],
                 output_config={"effort": "low"},  # think little, answer fast
             ) as stream:
                 # text_stream skips the model's thinking.
@@ -41,6 +43,14 @@ class ClaudeLanguageModel:
             raise explain_error(error) from None
 
         check_ending(message.stop_reason)
+
+
+def describe_tool(tool: Tool) -> dict:
+    return {
+        "name": tool.name,
+        "description": tool.description,
+        "input_schema": tool.make_input_schema(),
+    }
 
 
 def check_ending(stop_reason: str | None) -> None:

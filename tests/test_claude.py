@@ -8,12 +8,13 @@ import pytest
 from server.claude import ClaudeLanguageModel
 from server.errors import ServiceError
 from server.llm import AnswerCutOff, LLMRequest
+from server.tools.registry import Tool
 
 INSTRUCTIONS = ["Be friendly.", "Today is Monday."]
 QUESTION = [{"role": "user", "content": "What is the capital of France?"}]
 
 
-async def ask(pretend_anthropic, messages=QUESTION):
+async def ask(pretend_anthropic, messages=QUESTION, tools=()):
     transport = httpx2.MockTransport(pretend_anthropic)
     async with anthropic.AsyncAnthropic(
         api_key="test-key",
@@ -23,7 +24,9 @@ async def ask(pretend_anthropic, messages=QUESTION):
         model = ClaudeLanguageModel("test-model", client)
         return [
             piece
-            async for piece in model.stream_reply(LLMRequest(INSTRUCTIONS, messages))
+            async for piece in model.stream_reply(
+                LLMRequest(INSTRUCTIONS, messages, list(tools))
+            )
         ]
 
 
@@ -100,6 +103,35 @@ async def test_the_prompt_and_the_conversation_are_sent():
         {"type": "text", "text": "Today is Monday."},
     ]
     assert body["messages"] == conversation
+
+
+@pytest.mark.asyncio
+async def test_the_tools_are_sent_in_the_format_of_claude():
+    requests = []
+
+    def pretend_anthropic(request):
+        requests.append(request)
+        return stream(make_start(), make_text("Paris."), make_end())
+
+    async def find_order(order_id):
+        return {}
+
+    order_id = {"type": "string", "description": "Four digits"}
+    tool = Tool("find_order", "Find an order.", {"order_id": order_id}, find_order)
+    await ask(pretend_anthropic, tools=[tool])
+
+    assert json.loads(requests[0].content)["tools"] == [
+        {
+            "name": "find_order",
+            "description": "Find an order.",
+            "input_schema": {
+                "type": "object",
+                "properties": {"order_id": order_id},
+                "required": ["order_id"],
+                "additionalProperties": False,
+            },
+        }
+    ]
 
 
 @pytest.mark.asyncio

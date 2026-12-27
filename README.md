@@ -94,3 +94,7 @@ npm run build
 | `web/src/` | The page (Next.js, React, TypeScript) |
 | `web/public/` | The code that turns microphone sound into frames |
 | `web/tests/` | Tests for the page |
+
+## Credits
+
+[Weather data by Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
