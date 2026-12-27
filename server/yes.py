@@ -14,10 +14,12 @@ WORDS_AROUND_YES = {
 }  # fmt: skip
 
 
-def is_clear_yes(text: str) -> bool:
+def is_clear_yes(text: str, action: str = "") -> bool:
     """Any other word, as in "yes, but later", makes it unclear."""
     text = text.lower()
     if "?" in text or not YES.search(text):
         return False
     other_words = split_into_words(YES.sub(" ", text))
-    return all(word in WORDS_AROUND_YES for word in other_words)
+    # "Yes, cancel it" is clear for cancel_order, but not for write_file.
+    allowed_words = WORDS_AROUND_YES | set(action.split("_"))
+    return all(word in allowed_words for word in other_words)

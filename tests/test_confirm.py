@@ -10,7 +10,10 @@ NAME = {"name": {"type": "string"}}
 SAVE_TEA = ToolCall("call_1", "save", {"name": "tea"})
 SAVE_MILK = ToolCall("call_2", "save", {"name": "milk"})
 QUESTION = "Shall I save tea?"
-NOT_DONE = ToolResult("call_1", {"status": "Not done yet. We ask the user first."})
+NOT_DONE = ToolResult(
+    "call_1",
+    {"status": "Not done yet. We ask the user first.", "question": QUESTION},
+)
 
 
 @pytest.fixture

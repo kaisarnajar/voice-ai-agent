@@ -59,7 +59,7 @@ npm run dev
 | Ask about | For example |
 | --- | --- |
 | The weather | "Is it warmer in Pune or in London?" |
-| An order (sample data: 1234 and 5678) | "Where is order 1234?" |
+| An order (sample data: 1234 and 5678) | "Where is order 1234?" or "Cancel order 5678." |
 | The web | "What is in the news today?" |
 | The time, timers and reminders | "Remind me in ten minutes to call the doctor." |
 

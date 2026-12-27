@@ -20,7 +20,9 @@ class ToolRunner:
         """The very next thing that the user says decides."""
         call = self.waiting_call
         self.forget_waiting_call()
-        return call if is_clear_yes(user_text) else None
+        if call and is_clear_yes(user_text, action=call.tool_name):
+            return call
+        return None
 
     def forget_waiting_call(self) -> None:
         self.waiting_call = None
@@ -68,7 +70,8 @@ class ToolRunner:
             raise ToolError("Not done. Only one action at a time can wait for a yes.")
         self.question = tool.make_question(**tool_call.inputs)
         self.waiting_call = tool_call
-        return {"status": "Not done yet. We ask the user first."}
+        status = "Not done yet. We ask the user first."
+        return {"status": status, "question": self.question}
 
     async def try_tool(self, tool: Tool, inputs: dict) -> dict:
         try:

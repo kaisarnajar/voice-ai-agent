@@ -42,3 +42,9 @@ def test_a_clear_yes(text):
 )
 def test_everything_else_is_not_a_yes(text):
     assert not is_clear_yes(text)
+
+
+def test_words_of_the_action_are_clear_only_for_that_action():
+    assert is_clear_yes("Yes, cancel it.", action="cancel_order")
+    assert not is_clear_yes("Okay, cancel it.", action="write_file")
+    assert not is_clear_yes("Cancel it.", action="cancel_order")
