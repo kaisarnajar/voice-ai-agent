@@ -6,6 +6,10 @@ class ToolError(Exception):
     """A tool could not do its job. The text is for the language model."""
 
 
+class WrongInputError(ToolError):
+    """The user can correct it."""
+
+
 class TemporaryToolError(ToolError):
     """A second try may work."""
 
@@ -21,6 +25,11 @@ class Tool:
     is_slow: bool = False  # then the agent says a short line first
     # With a question, the tool runs only after the user has said yes to it.
     make_question: Callable[..., str] | None = None
+
+    @property
+    def topic(self) -> str:
+        """Both tools for orders need the same number, so they share a topic."""
+        return ", ".join(self.inputs)
 
     @property
     def changes_something(self) -> bool:

@@ -3,7 +3,14 @@ from collections.abc import Sequence
 
 from server.llm import ToolCall, ToolResult
 from server.log import logger
-from server.tools.registry import TemporaryToolError, Tool, ToolError, ToolRegistry
+from server.tools.corrections import STOP_ASKING, Corrections
+from server.tools.registry import (
+    TemporaryToolError,
+    Tool,
+    ToolError,
+    ToolRegistry,
+    WrongInputError,
+)
 from server.yes import is_clear_yes
 
 # Add a type here when a tool needs it.
@@ -14,6 +21,7 @@ STILL_RUNNING = {"status": "It has started and is still running."}
 class ToolRunner:
     def __init__(self, registry: ToolRegistry):
         self.registry = registry
+        self.corrections = Corrections()
         self.waiting_call: ToolCall | None = None  # until the user says yes
         self.actions: set[asyncio.Task] = set()  # they are running now
         self.question = ""  # what we ask the user before the waiting call
@@ -84,13 +92,23 @@ class ToolRunner:
         """Every problem becomes a result, so the call always goes on."""
         try:
             content = await self.run_tool(tool_call, has_yes)
+            self.corrections.add_success(self.find_tool(tool_call.tool_name).topic)
             return ToolResult(tool_call.call_id, content)
+        except WrongInputError as error:
+            problem = self.explain_wrong_input(tool_call, error)
         except ToolError as error:
             problem = str(error)
         except Exception:
             logger.exception("The tool %s failed", tool_call.tool_name)
             problem = "The tool failed."
         return ToolResult(tool_call.call_id, {"error": problem}, is_error=True)
+
+    def explain_wrong_input(self, tool_call: ToolCall, error: WrongInputError) -> str:
+        topic = self.find_tool(tool_call.tool_name).topic
+        self.corrections.add_failure(topic)
+        if self.corrections.must_stop(topic):
+            return f"{error} {STOP_ASKING}"
+        return str(error)
 
     async def run_tool(self, tool_call: ToolCall, has_yes: bool) -> dict:
         tool = self.find_tool(tool_call.tool_name)

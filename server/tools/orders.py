@@ -1,4 +1,4 @@
-from server.tools.registry import Tool, ToolError
+from server.tools.registry import Tool, ToolError, WrongInputError
 
 # Sample data, until we have a database.
 SAMPLE_ORDERS = {
@@ -9,6 +9,7 @@ SAMPLE_ORDERS = {
         "arrives": "next Monday",
     },
 }
+ORDER_DIGITS = 4
 DIGIT_WORDS = [
     "zero",
     "one",
@@ -47,9 +48,15 @@ class OrderBook:
         return f"Shall I cancel order {number}, the {order['item']}?"
 
     def find(self, order_id: str) -> dict:
-        order = self.orders.get(clean_order_id(order_id))
+        number = clean_order_id(order_id)
+        if len(number) != ORDER_DIGITS:
+            raise WrongInputError(
+                f"An order number has {ORDER_DIGITS} digits, "
+                f"but we heard {len(number)}: {number or 'none'}."
+            )
+        order = self.orders.get(number)
         if order is None:
-            raise ToolError(f"There is no order with the number {order_id}.")
+            raise WrongInputError(f"There is no order with the number {number}.")
         return order
 
     def find_open(self, order_id: str) -> dict:
@@ -76,7 +83,10 @@ def spell_digits(number: str) -> str:
 def create_order_tools(order_book: OrderBook) -> list[Tool]:
     order_id = {
         "type": "string",
-        "description": "The order number: four digits, for example 1234",
+        "description": (
+            "The order number: four digits, for example 1234. Always give the "
+            "digits that the user said, even if there are too few or too many."
+        ),
     }
     status_tool = Tool(
         name="get_order_status",

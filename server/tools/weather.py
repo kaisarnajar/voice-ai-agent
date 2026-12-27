@@ -1,6 +1,6 @@
 import httpx2
 
-from server.tools.registry import TemporaryToolError, Tool, ToolError
+from server.tools.registry import TemporaryToolError, Tool, WrongInputError
 
 CITY_SEARCH_URL = "https://geocoding-api.open-meteo.com/v1/search"
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
@@ -65,7 +65,7 @@ class WeatherService:
         answer = await self.fetch(CITY_SEARCH_URL, {"name": city, "count": 1})
         places = answer.get("results")
         if not places:
-            raise ToolError(f"There is no city with the name {city}.")
+            raise WrongInputError(f"There is no city with the name {city}.")
         return places[0]
 
     async def fetch(self, url: str, params: dict) -> dict:

@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from server.tools.programs import run_program
-from server.tools.registry import Tool, ToolError
+from server.tools.registry import Tool, ToolError, WrongInputError
 
 APP_NAME = re.compile(r"\w[\w .&+-]*")  # never a path or an option
 
@@ -17,7 +17,7 @@ def ask_open_app(name: str) -> str:
 async def open_app(name: str) -> dict:
     result = await run_program(["open", "-a", name], Path("/"))
     if not result["worked"]:
-        raise ToolError(f"There is no app with the name {name}.")
+        raise WrongInputError(f"There is no app with the name {name}.")
     return {"status": "opened", "app": name}
 
 

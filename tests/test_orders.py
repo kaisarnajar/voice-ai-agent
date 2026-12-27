@@ -2,7 +2,7 @@ import pytest
 
 from server.llm import ToolCall, ToolRequest
 from server.tools.orders import OrderBook, create_order_tools
-from server.tools.registry import ToolError
+from server.tools.registry import ToolError, WrongInputError
 
 
 @pytest.mark.asyncio
@@ -19,10 +19,19 @@ async def test_an_order_is_found_however_it_is_written(order_id):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("order_id", ["9999", "123", "12345", "shoes", ""])
-async def test_an_unknown_order_is_explained(order_id):
-    with pytest.raises(ToolError, match=f"no order with the number {order_id}"):
+@pytest.mark.parametrize(
+    ("order_id", "problem"),
+    [
+        ("9999", "There is no order with the number 9999."),
+        ("1 2 3", "An order number has 4 digits, but we heard 3: 123."),
+        ("12345", "An order number has 4 digits, but we heard 5: 12345."),
+        ("shoes", "An order number has 4 digits, but we heard 0: none."),
+    ],
+)
+async def test_a_wrong_number_is_explained(order_id, problem):
+    with pytest.raises(WrongInputError) as error:
         await OrderBook().get_order_status(order_id)
+    assert str(error.value) == problem
 
 
 @pytest.mark.asyncio

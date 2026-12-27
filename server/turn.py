@@ -71,6 +71,7 @@ class Turn:
         await self.speak()
 
     async def write(self, request: LLMRequest) -> None:
+        self.tool_runner.corrections.start_question()
         confirmed_call = self.tool_runner.take_confirmed_call(self.question)
         if confirmed_call:
             request = await self.run_confirmed(request, confirmed_call)
