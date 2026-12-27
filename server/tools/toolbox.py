@@ -1,6 +1,9 @@
+import sys
+
 from server.services import Services
 from server.tools.commands import create_command_tool
 from server.tools.files import create_reading_tools, create_writing_tools
+from server.tools.opener import create_open_tools
 from server.tools.orders import OrderBook, create_order_status_tool
 from server.tools.registry import ToolRegistry
 from server.tools.weather import create_weather_tool
@@ -18,4 +21,6 @@ def create_tools(services: Services) -> ToolRegistry:
         if services.commands:
             folder = services.workspace.folder
             tools.append(create_command_tool(services.commands, folder))
+        if sys.platform == "darwin":
+            tools += create_open_tools()
     return ToolRegistry(tools)
