@@ -142,3 +142,39 @@ async def test_the_end_of_the_old_sound_does_not_end_the_new_question(session, b
     await interruption
     assert session.state is State.USER_SPEAKING
     await session.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["Stop.", "Please stop talking."])
+async def test_after_a_stop_word_the_agent_is_silent(
+    speaking_session, browser, stand_in, text
+):
+    await say_everything(speaking_session, text)
+    assert speaking_session.state is State.LISTENING
+    assert "stop_playback" in get_types(browser)
+    assert "question" not in get_types(browser)
+    assert browser.messages[-1] == {"type": "state", "state": "listening"}
+    assert len(stand_in.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_after_a_stop_word_the_agent_still_knows_what_was_heard(
+    speaking_session, browser, stand_in
+):
+    await say_everything(speaking_session, "Stop.")
+    await say_everything(speaking_session, "Go on.")
+    await browser.wait_for("turn_done")
+    assert stand_in.requests[1] == [
+        {"role": "user", "content": "Hello?"},
+        {"role": "assistant", "content": f"Answer… {INTERRUPTED}"},
+        {"role": "user", "content": "Go on."},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_question_after_a_stop_word_is_answered(
+    speaking_session, browser, stand_in
+):
+    await say_everything(speaking_session, "Stop, what about Mars?")
+    await browser.wait_for("turn_done")
+    assert stand_in.requests[1][-1]["content"] == "Stop, what about Mars?"

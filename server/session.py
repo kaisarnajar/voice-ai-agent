@@ -8,7 +8,7 @@ from server.audio import FRAME_MS
 from server.errors import OUR_MISTAKE, ServiceError
 from server.flux import FluxEvent, TurnChange
 from server.listener import Listener
-from server.overlap import Overlap, classify_overlap
+from server.overlap import Overlap, classify_overlap, is_only_stop
 from server.page import Page
 from server.pipeline import Conversation
 from server.services import Services
@@ -108,10 +108,10 @@ class Session:
             await self.resume_if_quiet()
 
     async def finish_speech(self, question: str) -> None:
-        if question:
-            await self.handle(Event.SPEECH_ENDED, question)
+        if not question or is_only_stop(question):
+            await self.handle(Event.NOTHING_TO_ANSWER)
         else:
-            await self.handle(Event.NOTHING_SAID)
+            await self.handle(Event.SPEECH_ENDED, question)
 
     async def drop_question(self) -> None:
         await self.handle(Event.HEARING_LOST)

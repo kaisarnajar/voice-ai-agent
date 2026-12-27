@@ -8,7 +8,10 @@ from server.state import Action, Event, State, get_next
 EXPECTED = {
     (State.LISTENING, Event.SPEECH_STARTED): (State.USER_SPEAKING, Action.FOLLOW_USER),
     (State.USER_SPEAKING, Event.SPEECH_ENDED): (State.AGENT_TURN, Action.START_TURN),
-    (State.USER_SPEAKING, Event.NOTHING_SAID): (State.LISTENING, Action.LISTEN_AGAIN),
+    (State.USER_SPEAKING, Event.NOTHING_TO_ANSWER): (
+        State.LISTENING,
+        Action.LISTEN_AGAIN,
+    ),
     (State.USER_SPEAKING, Event.HEARING_LOST): (State.LISTENING, Action.LISTEN_AGAIN),
     (State.AGENT_TURN, Event.INTERRUPTED): (
         State.USER_SPEAKING,

@@ -1,6 +1,6 @@
 import pytest
 
-from server.overlap import Overlap, classify_overlap, find_real_words
+from server.overlap import Overlap, classify_overlap, find_real_words, is_only_stop
 
 
 @pytest.mark.parametrize(
@@ -74,3 +74,36 @@ def test_the_decision_follows_a_growing_sentence():
         Overlap.INTERRUPT,
         Overlap.INTERRUPT,
     ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Stop.",
+        "Wait, wait!",
+        "Okay, please stop.",
+        "No, stop it now.",
+        "Hold on.",
+        "Just a second.",
+        "Okay. That’s enough.",
+    ],
+)
+def test_only_a_stop_word_needs_no_answer(text):
+    assert is_only_stop(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "Okay.",
+        "No.",
+        "Stop, what about Mars?",
+        "What is a bus stop?",
+        "Wait for me.",
+        "The waiter stopped.",
+        "How long is one minute?",
+    ],
+)
+def test_everything_else_is_not_only_a_stop_word(text):
+    assert not is_only_stop(text)

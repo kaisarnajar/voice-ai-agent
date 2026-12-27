@@ -9,6 +9,11 @@ LISTENING_SOUNDS = {
 }  # fmt: skip
 
 LISTENING_PHRASES = r"\b(i see|got it)\b"
+STOP_PHRASES = (
+    r"\b(stop talking|stop it|stop|wait|hold on|hang on|pause|be quiet|quiet|shut up"
+    r"|that's enough|enough|(a|one) (second|moment|minute))\b"
+)
+WORDS_AROUND_STOP = {"hey", "just", "no", "now", "please"}
 WORD_BREAKS = r"[\s\-–—…]+"
 PUNCTUATION = string.punctuation + "“”‘’¿¡।"
 
@@ -30,6 +35,13 @@ def classify_overlap(text: str, is_final: bool) -> Overlap:
     if len(real_words) == 1 and not is_final:
         return Overlap.UNDECIDED  # the first word often changes a moment later
     return Overlap.INTERRUPT
+
+
+def is_only_stop(text: str) -> bool:
+    lower_text = text.lower().replace("’", "'")
+    text_without_stop, stop_count = re.subn(STOP_PHRASES, " ", lower_text)
+    other_words = set(find_real_words(text_without_stop)) - WORDS_AROUND_STOP
+    return stop_count > 0 and not other_words
 
 
 def find_real_words(text: str) -> list[str]:
