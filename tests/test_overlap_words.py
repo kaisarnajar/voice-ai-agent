@@ -124,3 +124,25 @@ def test_only_a_stop_word_needs_no_answer(text):
 )
 def test_everything_else_is_not_only_a_stop_word(text):
     assert not is_only_stop(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Bye bye.", Overlap.LISTENING_SOUND),
+        ("Thanks, you too.", Overlap.LISTENING_SOUND),
+        ("Thank you, goodbye.", Overlap.LISTENING_SOUND),
+        ("See you. Good night!", Overlap.LISTENING_SOUND),
+        ("Yes, bye.", Overlap.LISTENING_SOUND),
+        ("Okay.", Overlap.LISTENING_SOUND),
+        ("Yes.", Overlap.INTERRUPT),
+        ("Okay, bye the milk.", Overlap.INTERRUPT),
+        ("Thanks, and another thing.", Overlap.INTERRUPT),
+    ],
+)
+def test_only_closing_words_let_the_goodbye_go_on(text, expected):
+    assert classify_overlap(text, True, is_over_goodbye=True) == expected
+
+
+def test_a_bye_over_another_answer_interrupts_it():
+    assert classify_overlap("Bye.", True) == Overlap.INTERRUPT

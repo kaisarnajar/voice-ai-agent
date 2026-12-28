@@ -46,6 +46,7 @@ class TalkOver:
         self.paused_ms = 0
         self.overlap = Overlap.IGNORE
         self.is_over_question = False
+        self.is_over_goodbye = False
         self.reply_ended_at = -math.inf
 
     def end_reply(self) -> None:
@@ -83,10 +84,11 @@ class TalkOver:
             self.notes.go_on(reason)
             await self.page.resume()
 
-    def start_speech(self, is_agents_turn: bool) -> None:
+    def start_speech(self, is_agents_turn: bool, is_ending: bool) -> None:
         self.notes.start_speech()
         self.speech_noticed_at = self.page.playback_clock.read()
         self.has_started_over_agent = is_agents_turn
+        self.is_over_goodbye = is_ending
         if is_agents_turn:
             self.is_over_question = self.is_agent_asking()
 
@@ -96,7 +98,7 @@ class TalkOver:
     async def is_interruption(self, event: FluxEvent) -> bool:
         is_final = event.change is TurnChange.ENDED
         user_text = remove_echo(event.text, self.agent_text)
-        self.overlap = classify_overlap(user_text, is_final, self.is_over_question)
+        self.overlap = self.classify(user_text, is_final)
         if self.overlap is Overlap.INTERRUPT:
             is_answer = self.is_over_question
             self.notes.interrupt(Reason.ANSWER if is_answer else Reason.NEW_WORDS)
@@ -126,9 +128,13 @@ class TalkOver:
         if not user_text or is_only_stop(user_text):
             return False
         if self.has_started_over_agent:
-            overlap = classify_overlap(user_text, True, self.is_over_question)
-            return overlap is Overlap.INTERRUPT
+            return self.classify(user_text, is_final=True) is Overlap.INTERRUPT
         return True
+
+    def classify(self, user_text: str, is_final: bool) -> Overlap:
+        return classify_overlap(
+            user_text, is_final, self.is_over_question, self.is_over_goodbye
+        )
 
     def find_agent_text(self) -> str:
         turn = self.conversation.turn

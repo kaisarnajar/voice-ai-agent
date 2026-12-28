@@ -13,6 +13,13 @@ YES_WORDS = {
     "alright", "ok", "okay", "right", "sure", "yeah", "yep", "yes", "yup",
 }  # fmt: skip
 
+# After the agent's goodbye, these words alone do not keep the call open.
+CLOSING_WORDS = {
+    "a", "bye", "care", "day", "evening", "good", "goodbye", "have", "later", "night",
+    "now", "see", "take", "thank", "thanks", "then", "too", "you",
+}  # fmt: skip
+STAYING_WORDS = {"yeah", "yep", "yes", "yup"}  # but not in "yes, bye"
+
 LISTENING_PHRASES = r"\b(i see|got it)\b"
 STOP_PHRASES = (
     r"\b(stop talking|stop it|stop|wait|hold on|hang on|pause|be quiet|quiet|shut up"
@@ -31,7 +38,10 @@ class Overlap(Enum):
 
 
 def classify_overlap(
-    text: str, is_final: bool, is_over_question: bool = False
+    text: str,
+    is_final: bool,
+    is_over_question: bool = False,
+    is_over_goodbye: bool = False,
 ) -> Overlap:
     words = split_into_words(text.lower())
     if not words:
@@ -40,6 +50,8 @@ def classify_overlap(
     real_words = find_real_words(text)
     if is_over_question:
         real_words += [word for word in words if word in YES_WORDS]
+    if is_over_goodbye:
+        real_words = find_words_to_stay(text)
     if not real_words:
         return Overlap.LISTENING_SOUND
     if len(real_words) == 1 and not is_final:
@@ -52,6 +64,13 @@ def is_only_stop(text: str) -> bool:
     text_without_stop, stop_count = re.subn(STOP_PHRASES, " ", lower_text)
     other_words = set(find_real_words(text_without_stop)) - WORDS_AROUND_STOP
     return stop_count > 0 and not other_words
+
+
+def find_words_to_stay(text: str) -> list[str]:
+    words = split_into_words(text.lower())
+    if CLOSING_WORDS.isdisjoint(words):
+        return find_real_words(text) + [word for word in words if word in STAYING_WORDS]
+    return [word for word in find_real_words(text) if word not in CLOSING_WORDS]
 
 
 def find_real_words(text: str) -> list[str]:

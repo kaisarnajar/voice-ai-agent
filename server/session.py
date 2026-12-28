@@ -23,6 +23,7 @@ from server.vad import SilenceStopwatch
 
 LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
 LONGEST_WAIT_AFTER_GOODBYE = 5.0  # seconds, the user may pause it for 3
+TIME_FOR_LAST_WORDS = 1.0  # seconds, a voice is noticed a moment late
 LONGEST_SOUND_DELAY = 5.0  # seconds, anything longer is a mistake
 LONGEST_WARM_UP = 5.0  # seconds
 
@@ -49,6 +50,7 @@ class Session:
         self.trace_log = TraceLog()
         self.has_greeted = False
         self.is_ending = False  # the newest reply is the goodbye
+        self.goodbye_was_played = asyncio.Event()
         self.announcements: list[str] = []  # they wait until nobody talks
         self.received = ReceivedAudio()
         self.listener = Listener(
@@ -104,7 +106,7 @@ class Session:
 
     async def follow_speech(self, event: FluxEvent) -> None:
         if event.change is TurnChange.STARTED:
-            self.talk_over.start_speech(self.state is State.AGENT_TURN)
+            self.talk_over.start_speech(self.state is State.AGENT_TURN, self.is_ending)
         if self.state is not State.USER_SPEAKING:
             self.talk_over.update_agent_text()
         if self.talk_over.hears_user(event.text):
@@ -149,7 +151,13 @@ class Session:
     async def finish_playback(self, reply_id: int) -> None:
         if reply_id != self.reply_id:
             return
-        self.trace_log.end_turn(reply_id, "done")
+        if self.is_ending:  # finish_goodbye does the rest
+            self.goodbye_was_played.set()
+        else:
+            await self.end_reply()
+
+    async def end_reply(self) -> None:
+        self.trace_log.end_turn(self.reply_id, "done")
         self.talk_over.end_reply()
         if self.listener.is_in_turn:
             await self.handle(Event.PLAYBACK_DONE_WHILE_USER_SPEAKS)
@@ -224,6 +232,7 @@ class Session:
     def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
         self.is_ending = announcement == LINES["goodbye"]
+        self.goodbye_was_played.clear()
         trace = Trace(turn_id=self.reply_id)
         self.talk_over.start_reply(trace)
         if question:
@@ -313,10 +322,21 @@ class Session:
 
     async def finish_turn(self, trace: Trace) -> None:
         await self.page.finish(trace.turn_id, trace.marks)
-        if self.is_ending:  # also when the browser never says that it is done
-            seconds_left = self.page.read_seconds_left()
-            await asyncio.sleep(seconds_left + LONGEST_WAIT_AFTER_GOODBYE)
-            await self.finish_playback(trace.turn_id)
+        if self.is_ending:
+            await self.finish_goodbye()
+
+    async def finish_goodbye(self) -> None:
+        """An interruption cancels this, and then the call stays open."""
+        seconds_left = self.page.read_seconds_left()
+        try:
+            async with asyncio.timeout(seconds_left + LONGEST_WAIT_AFTER_GOODBYE):
+                await self.goodbye_was_played.wait()
+                await asyncio.sleep(TIME_FOR_LAST_WORDS)
+                while self.listener.is_in_turn or self.talk_over.is_paused:
+                    await asyncio.sleep(0.1)  # until we know the words
+        except TimeoutError:
+            logger.warning("The goodbye took too long")
+        await self.end_reply()
 
     async def show_turn_problem(self, trace: Trace, message: str) -> None:
         self.trace_log.end_turn(trace.turn_id, "failed")
