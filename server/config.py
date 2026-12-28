@@ -25,6 +25,7 @@ class Settings:
     llm_model: str
     tts_model: str
     tts_host: str
+    date_order: str  # "dmy" or "mdy"
     end_of_turn_threshold: float
     eager_end_of_turn_threshold: float | None  # None: no drafts
     key_terms: list[str]
@@ -53,6 +54,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         llm_model=env.get("LLM_MODEL") or "claude-haiku-5-5",
         tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
         tts_host=env.get("TTS_HOST") or DEFAULT_HOST,
+        date_order=read_date_order(env),
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),
         eager_end_of_turn_threshold=read_eager_threshold(env),
         key_terms=read_list(env, "KEY_TERMS"),
@@ -61,6 +63,13 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         allowed_commands=read_list(env, "ALLOWED_COMMANDS") or DEFAULT_COMMANDS,
         workspace_folder=Path(env.get("WORKSPACE_FOLDER") or "workspace").expanduser(),
     )
+
+
+def read_date_order(env: Mapping[str, str]) -> str:
+    date_order = env.get("DATE_ORDER") or "dmy"
+    if date_order not in ("dmy", "mdy"):
+        raise ValueError("DATE_ORDER must be dmy or mdy")
+    return date_order
 
 
 def read_eager_threshold(env: Mapping[str, str]) -> float | None:

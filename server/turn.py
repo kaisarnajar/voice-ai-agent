@@ -57,7 +57,7 @@ class Turn:
         self.trace = trace
         self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
         self.has_new_sentence = asyncio.Event()
-        self.answer = SpokenAnswer()
+        self.answer = SpokenAnswer(services.speech_rules)
         self.timed_start = 0  # the answer that starts here has its time already
         self.tool_rounds: list[ToolRound] = []
 
@@ -176,7 +176,9 @@ class Turn:
         return tool_request if request.can_use_tools else None
 
     async def hand_over(self, sentence: str) -> None:
-        if not has_words(make_speakable(sentence)):  # as in "---" or an emoji
+        if not has_words(
+            make_speakable(sentence, self.services.speech_rules)
+        ):  # as in "---" or an emoji
             await self.page.show_sentence(sentence)
             return
         self.answer.sentences.append(sentence)
@@ -192,7 +194,7 @@ class Turn:
         self.trace.mark_first("first_sentence")
         self.has_new_sentence.set()
         # Before any waiting, so an answer and a filler keep their order.
-        self.sentences.put_nowait(make_speakable(sentence))
+        self.sentences.put_nowait(make_speakable(sentence, self.services.speech_rules))
         await self.page.show_sentence(sentence)
 
     async def speak(self) -> None:

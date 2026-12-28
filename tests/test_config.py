@@ -53,6 +53,13 @@ def test_a_bad_number_is_explained():
         load_settings({"END_OF_TURN_THRESHOLD": "high"})
 
 
+def test_the_order_of_a_date_is_checked():
+    assert load_settings({}).date_order == "dmy"
+    assert load_settings({"DATE_ORDER": "mdy"}).date_order == "mdy"
+    with pytest.raises(ValueError, match="DATE_ORDER must be dmy or mdy"):
+        load_settings({"DATE_ORDER": "ymd"})
+
+
 def test_a_missing_key_is_named():
     settings = load_settings({"DEEPGRAM_API_KEY": "dg-test"})
     with pytest.raises(RuntimeError, match="Add ANTHROPIC_API_KEY"):

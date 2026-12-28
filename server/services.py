@@ -9,6 +9,7 @@ from server.config import Settings
 from server.deepgram import DeepgramClient
 from server.flux import FluxSpeechToText
 from server.llm import LanguageModel
+from server.speech_text import DEFAULT_RULES, SpeechRules
 from server.tools.weather import WeatherService
 from server.tools.web import Web
 from server.tools.workspace import Workspace
@@ -25,6 +26,7 @@ class Services:
     web: Web
     workspace: Workspace | None = None  # None: no tools for this computer
     commands: list[str] = field(default_factory=list)
+    speech_rules: SpeechRules = DEFAULT_RULES
 
 
 def create_services(settings: Settings) -> Services:
@@ -51,4 +53,5 @@ def create_services(settings: Settings) -> Services:
         web=ClaudeWeb(settings.llm_model, claude),
         workspace=workspace,
         commands=settings.allowed_commands,
+        speech_rules=SpeechRules(settings.date_order),
     )

@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from itertools import accumulate
 
 from server.code_blocks import is_code_block
-from server.speech_text import make_speakable
+from server.speech_text import DEFAULT_RULES, SpeechRules, make_speakable
 
 INTERRUPTED = "[the user interrupted here]"
 
@@ -11,7 +11,8 @@ INTERRUPTED = "[the user interrupted here]"
 class SpokenAnswer:
     """The sentences of one answer, and where each one ends in the sound."""
 
-    def __init__(self):
+    def __init__(self, rules: SpeechRules = DEFAULT_RULES):
+        self.rules = rules
         self.sentences: list[str] = []
         self.sentence_ends: list[float] = []  # in seconds
         self.final_start = 0  # where the answer after the last tool or filler begins
@@ -44,7 +45,7 @@ class SpokenAnswer:
         sentence_ends = [*self.sentence_ends, math.inf]
         for sentence, sentence_end in zip(self.sentences, sentence_ends, strict=False):
             if sentence_start <= end and sentence_end >= start:
-                sentences.append(make_speakable(sentence))
+                sentences.append(make_speakable(sentence, self.rules))
             sentence_start = sentence_end
         return " ".join(sentences)
 
@@ -53,7 +54,7 @@ class SpokenAnswer:
         if not self.sentences or len(self.sentence_ends) < len(self.sentences):
             return False
         last_sentence_start = ([0.0] + self.sentence_ends)[-2]
-        is_question = make_speakable(self.sentences[-1]).endswith("?")
+        is_question = make_speakable(self.sentences[-1], self.rules).endswith("?")
         return is_question and heard_seconds > last_sentence_start
 
 

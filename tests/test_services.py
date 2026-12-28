@@ -30,6 +30,11 @@ def test_only_the_voice_uses_the_other_deepgram_server():
     assert services.text_to_speech.deepgram.url == "wss://api.deepgram.com"
 
 
+def test_the_order_of_a_date_reaches_the_voice():
+    env = {"DEEPGRAM_API_KEY": "dg", "ANTHROPIC_API_KEY": "an", "DATE_ORDER": "mdy"}
+    assert create_services(load_settings(env)).speech_rules.date_order == "mdy"
+
+
 def test_the_workspace_exists_only_with_local_tools(tmp_path):
     env = {
         "DEEPGRAM_API_KEY": "dg",

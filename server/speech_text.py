@@ -1,6 +1,8 @@
 import re
+from dataclasses import dataclass
 
 from server.code_blocks import is_code_block
+from server.dates import name_months
 
 CODE_LINE = "The code is on the screen."
 
@@ -27,7 +29,17 @@ EMOJI = re.compile(
 SHARP = re.compile(r"\b([A-G])#(?!\w)")  # as in "C#" or "F# minor"
 
 
-def make_speakable(text: str) -> str:
+@dataclass(frozen=True)
+class SpeechRules:
+    """What our settings say about the spoken form."""
+
+    date_order: str = "dmy"  # or "mdy"
+
+
+DEFAULT_RULES = SpeechRules()
+
+
+def make_speakable(text: str, rules: SpeechRules = DEFAULT_RULES) -> str:
     """Only for the voice. The page and the memory keep the written text."""
     if is_code_block(text):
         return CODE_LINE
@@ -35,6 +47,7 @@ def make_speakable(text: str) -> str:
     is_list_item = LIST_ITEM.match(text)
     text = remove_markdown(BULLET.sub("", text))
     text = EMOJI.sub("", text)
+    text = name_months(text, rules.date_order)
     text = SHARP.sub(r"\1 sharp", text)
     text = text.strip()
     if is_list_item and not END_MARK.search(text):
