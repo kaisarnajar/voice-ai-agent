@@ -20,7 +20,7 @@ from server.prompts import ANSWER_NOW
 from server.sentences import SentenceSplitter
 from server.services import Services
 from server.speculation import Drafts
-from server.speech_text import make_speakable
+from server.speech_text import has_words, make_speakable
 from server.spoken_answer import SpokenAnswer, estimate_ends
 from server.tools.runner import ToolRunner
 from server.trace import Trace
@@ -173,6 +173,9 @@ class Turn:
         return tool_request if request.can_use_tools else None
 
     async def hand_over(self, sentence: str) -> None:
+        if not has_words(make_speakable(sentence)):  # as in "---" or an emoji
+            await self.page.show_sentence(sentence)
+            return
         self.answer.sentences.append(sentence)
         await self.send(sentence)
 

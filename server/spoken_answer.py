@@ -52,7 +52,8 @@ class SpokenAnswer:
         if not self.sentences or len(self.sentence_ends) < len(self.sentences):
             return False
         last_sentence_start = ([0.0] + self.sentence_ends)[-2]
-        return self.sentences[-1].endswith("?") and heard_seconds > last_sentence_start
+        is_question = make_speakable(self.sentences[-1]).endswith("?")
+        return is_question and heard_seconds > last_sentence_start
 
 
 def estimate_ends(sentences: Sequence[str], seconds: float) -> list[float]:
