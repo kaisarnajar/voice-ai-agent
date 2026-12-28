@@ -12,6 +12,10 @@ CLIP_FOLDER = Path("clips")
 LINES = {
     "greeting": "Hi there! I can check the weather, search the web, and set timers"
     " for you. What would you like to know?",
+    "error": "Sorry, something went wrong. Please try again.",
+    "check_in": "Are you still there?",
+    "goodbye": "I'll let you go now. Goodbye!",
+    "take_your_time": "Sure, take your time.",
 }
 
 

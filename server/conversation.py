@@ -71,6 +71,8 @@ class Conversation:
         turn = self.turn
         if turn is None or turn.reply_id != reply_id:  # that turn has not begun yet
             return
+        if turn.has_failed:  # it leaves nothing behind
+            return
         if not turn.answer.is_asking(heard_seconds):
             self.tool_runner.forget_waiting_call()  # its question was not heard
         answer = turn.answer.get_heard_text(heard_seconds)

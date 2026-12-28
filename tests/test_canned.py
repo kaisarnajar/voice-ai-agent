@@ -47,8 +47,9 @@ async def test_a_second_start_makes_no_request(tmp_path):
         canned_audio = CannedAudio(voice)
         await canned_audio.make_missing_clips()
         assert canned_audio.get_clip(GREETING) == SOUND * 2
-    assert voice.requests == 1
-    assert len(list((tmp_path / "clips").iterdir())) == 1  # nothing unfinished
+    assert voice.requests == len(LINES)
+    clips = list((tmp_path / "clips").iterdir())
+    assert len(clips) == len(LINES)  # nothing unfinished
 
 
 @pytest.mark.asyncio

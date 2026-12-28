@@ -4,6 +4,7 @@ from contextlib import aclosing
 from dataclasses import replace
 
 from server.audio import TTS_BYTES_PER_SECOND
+from server.canned import LINES
 from server.code_blocks import is_code_block
 from server.errors import ServiceError
 from server.fillers import Fillers
@@ -60,6 +61,7 @@ class Turn:
         self.answer = SpokenAnswer(services.speech_rules)
         self.timed_start = 0  # the answer that starts here has its time already
         self.tool_rounds: list[ToolRound] = []
+        self.has_failed = False
 
     async def run(self, request: LLMRequest) -> None:
         await self.page.show_question(self.question)
@@ -233,6 +235,21 @@ class Turn:
         await self.page.start_sound(self.reply_id, self.trace.marks)
         await self.page.play(self.reply_id, clip)
         self.trace.mark("tts_done")
+
+    async def say_error(self) -> None:
+        """From the stored clip, because the voice service may be down."""
+        self.has_failed = True
+        clip = self.services.canned_audio.get_clip(LINES["error"])
+        if clip is None:
+            return
+        if not self.page.is_agent_speaking:
+            for name in ("first_words", "first_sentence", "first_audio"):
+                self.trace.mark_first(name)  # the page shows all of them
+            await self.page.start_sound(self.reply_id, self.trace.marks)
+        clock = self.page.playback_clock
+        line_start = clock.sound_seconds
+        await self.page.play(self.reply_id, clip)
+        self.answer.end_with(LINES["error"], line_start, clock.sound_seconds)
 
     async def time_answer(self) -> None:
         """Only for an answer that comes after a filler or another sentence."""

@@ -20,6 +20,15 @@ class SpokenAnswer:
     def start_final_part(self) -> None:
         self.final_start = len(self.sentences)
 
+    def end_with(self, line: str, line_start: float, line_end: float) -> None:
+        """The answer has failed. What has no sound yet will never have any."""
+        last_end = self.sentence_ends[-1] if self.sentence_ends else 0.0
+        if line_start > last_end:  # a sentence stopped in its middle
+            self.sentence_ends.append(line_start)
+        spoken_sentences = self.sentences[: len(self.sentence_ends)]
+        self.sentences = [*spoken_sentences, line]
+        self.sentence_ends.append(line_end)
+
     def get_final_sentences(self) -> list[str]:
         return self.sentences[self.final_start :]
 

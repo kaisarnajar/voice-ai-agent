@@ -275,4 +275,16 @@ class Session:
     async def show_turn_problem(self, trace: Trace, message: str) -> None:
         self.trace_log.end_turn(trace.turn_id, "failed")
         await self.page.show_problem(message)
+        is_newest = trace.turn_id == self.reply_id
+        if not is_newest or self.state is not State.AGENT_TURN:
+            return  # the user has interrupted or stopped it
+        try:
+            await self.conversation.turn.say_error()
+            if self.page.is_agent_speaking:  # the browser says when it is done
+                await self.page.finish(trace.turn_id, trace.marks)
+                return
+        except WebSocketDisconnect:
+            return  # the browser left while we were sending
+        except Exception:
+            logger.exception("Cannot say the error line")
         await self.handle(Event.TURN_FAILED)
