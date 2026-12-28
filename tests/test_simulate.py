@@ -5,6 +5,7 @@ import wave
 
 import pytest
 
+from benchmarks import caller
 from benchmarks.caller import (
     QUESTION_FILE,
     CallError,
@@ -16,6 +17,7 @@ from benchmarks.caller import (
     split_into_frames,
     stay_silent,
     talk,
+    wait_for_end,
 )
 
 ANSWER = [
@@ -249,3 +251,26 @@ async def test_the_greeting_is_heard_before_the_first_question():
     assert server.heard == ["playback_done", "Question 1"]
     assert reply.question == "Question 1"
     assert 0 <= reply.delay_ms < 100
+
+
+@pytest.mark.asyncio
+async def test_a_silent_call_shows_each_line_and_the_end():
+    lines = [
+        {"type": "sentence", "text": "Are you still there?"},
+        {"type": "sentence", "text": "Goodbye!"},
+        {"type": "call_ended", "reason": "silence"},
+    ]
+    moments = await wait_for_end(FakeConnection(map(json.dumps, lines)))
+    assert [moment.text for moment in moments] == [
+        "Are you still there?",
+        "Goodbye!",
+        "The end: silence",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_silent_call_that_never_ends_is_an_error(monkeypatch):
+    monkeypatch.setattr(caller, "LONGEST_SILENCE", 0.05)
+    server = FakeServer(sound_seconds=0, reaction=[])
+    with pytest.raises(CallError, match="did not end the call"):
+        await wait_for_end(server)

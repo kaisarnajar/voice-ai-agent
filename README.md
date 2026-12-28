@@ -104,6 +104,8 @@ To speak over the answer, use `--over`:
 python -m benchmarks.simulate --over benchmarks/wait.wav
 ```
 
+To say nothing until the server ends the call, use `--idle`.
+
 The server saves the times of every turn in `traces.jsonl`. This shows the usual wait (p50) and the slow ones (p95 and p99), and marks each step that is too slow. It costs nothing.
 
 ```bash

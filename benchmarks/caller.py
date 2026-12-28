@@ -21,6 +21,7 @@ from server.playback_clock import PlaybackClock
 
 FRAMES_BETWEEN_TURNS = 25  # half a second, like a real person
 QUESTION_FILE = Path(__file__).parent / "question.wav"
+LONGEST_SILENCE = 60.0  # seconds, the server should end the call long before
 Result = TypeVar("Result")
 
 
@@ -42,6 +43,12 @@ class Overlap:
     stopped_after_ms: float | None = None  # None: it finished its answer
     next_question: str = ""
     next_answer: str = ""
+
+
+@dataclass
+class Moment:
+    seconds: float  # after the greeting had ended
+    text: str
 
 
 def read_sound(path: Path) -> bytes:
@@ -105,6 +112,42 @@ async def hear_greeting(ws) -> None:
         await stay_silent_until(ws, read_reply(ws, player, time.perf_counter()))
         await stay_silent_until(ws, player.end_task)
         await speak(ws, bytes(FRAME_BYTES * FRAMES_BETWEEN_TURNS))
+    finally:
+        player.close()
+
+
+async def wait_for_end(ws) -> list[Moment]:
+    """Says nothing, until the server ends the call."""
+    try:
+        async with asyncio.timeout(LONGEST_SILENCE):
+            return await stay_silent_until(ws, read_moments(ws))
+    except TimeoutError:
+        raise CallError(
+            f"The server did not end the call in {LONGEST_SILENCE:.0f} seconds."
+        ) from None
+
+
+async def read_moments(ws) -> list[Moment]:
+    pause_seconds = FRAMES_BETWEEN_TURNS * FRAME_MS / 1000  # already waited
+    start_time = time.perf_counter() - pause_seconds
+    moments = []
+    player = Player(ws)
+    try:
+        while True:
+            data = await ws.recv()
+            if isinstance(data, bytes):
+                player.add(data)
+                continue
+            message = json.loads(data)
+            await player.follow(message)
+            seconds = time.perf_counter() - start_time
+            if message["type"] == "sentence":
+                moments.append(Moment(seconds, message["text"]))
+            if message["type"] == "call_ended":
+                moments.append(Moment(seconds, f"The end: {message['reason']}"))
+                return moments
+            if message["type"] in ("turn_failed", "error"):
+                raise CallError(message["message"])
     finally:
         player.close()
 

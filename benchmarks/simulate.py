@@ -12,6 +12,7 @@ from benchmarks.caller import (
     call,
     read_sound,
     talk,
+    wait_for_end,
 )
 
 SERVER_URL = "ws://localhost:8000/ws"
@@ -43,6 +44,11 @@ def show_overlap(result: Overlap) -> None:
 
 
 async def run(options: argparse.Namespace) -> None:
+    if options.idle:
+        for moment in await call(options.url, wait_for_end):
+            print(f"{moment.seconds:5.1f} s  {moment.text}")
+        return
+
     question = read_sound(options.file)
     if options.over is None:
         sounds = [question, *map(read_sound, options.then)]
@@ -71,6 +77,11 @@ def main() -> None:
         nargs="+",
         default=[],
         help="speak these files next, each one after the answer before it",
+    )
+    action.add_argument(
+        "--idle",
+        action="store_true",
+        help="say nothing after the greeting, until the server ends the call",
     )
     parser.add_argument(
         "--after", type=float, default=2.0, help="seconds of the answer to wait first"

@@ -17,8 +17,11 @@ We ask the same question after every phase: `question.wav` ("Tell me four senten
 | 6. Interruptions: the user can speak over the answer | 2,386 ms | 2,648 ms |
 | 7. Tools: the agent looks things up and does things | 2,312 ms | 2,538 ms |
 | 8. Feels immediate: a draft of the answer, and a voice server in India | 1,072 ms | 1,808 ms |
+| 9. Edge cases: silence, goodbyes, time limits and clearer speech | 1,271 ms | 1,860 ms |
 
 Phase 8 looks about 0.4 seconds better here than it is, because its calls start with a greeting. The section on phase 8 has a fair comparison.
+
+Phase 9 looks slower than phase 8, but its code is not. The section on phase 9 shows why.
 
 We measured phases 1 and 2 side by side and in turns, so a slow moment on the internet affected both. The answers were about equally long (47 and 49 words, p50).
 
@@ -260,4 +263,83 @@ We measured the first four on their own, 10 runs each (20 for the connection to 
 - For the cancelled order, about 1.1 seconds of the difference come from Flux, which noticed the end sooner. We do not know why. After that, the draft was ready at once: the sound came 245 ms after the end was noticed, and before it took 1,079 ms.
 - "Yes, please." gets no draft, because the action must run first. It gains mostly from the faster voice.
 - The weather still needs a short line first ("Just a moment."), and that line comes after 2 seconds. So the first sound is only a little faster.
+- These are computer voices in a silent room. Real voices may give other results.
+
+## Phase 9: edge cases
+
+Measured with commit `763749c`, in the same way as "After, India" in phase 8: with `TTS_HOST=api.in.deepgram.com`, and one call after another.
+
+| Step | p50 | p95 |
+| --- | --- | --- |
+| Noticing the end | 743 ms | 824 ms |
+| First words | 436 ms | 1,027 ms |
+| First sentence | 122 ms | 148 ms |
+| Voice, until the first piece of sound | 95 ms | 103 ms |
+| **The whole wait** | **1,271 ms** | **1,860 ms** |
+
+- Only the first words took longer than in phase 8 (176 ms there). All 10 answers used a draft.
+- The slowest call waited about 1 second for the first words of Claude.
+
+All 10 delays, in order: 1119, 1355, 1368, 1156, 1367, 1271, 1860, 1085, 1282, 1123 ms.
+
+### Is the new code slower?
+
+No. We ran the code of phase 8 (commit `d1ffcd8`) again on the same day, in turns with the new code: 5 calls to one, then 5 to the other, twice.
+
+| Step | Phase 8 code, p50 | p95 | Phase 9 code, p50 | p95 |
+| --- | --- | --- | --- | --- |
+| Noticing the end | 713 ms | 765 ms | 912 ms | 1,105 ms |
+| First words | 509 ms | 1,393 ms | 322 ms | 634 ms |
+| **The whole wait** | **1,346 ms** | **2,158 ms** | **1,316 ms** | **1,839 ms** |
+
+- The old code was also slower than on the day of phase 8. So it was a slower day, and not our new work.
+- The new code seemed to notice the end later. This came from the greeting, as the next section shows.
+
+### The length of the greeting changes the result
+
+Every new server makes its own recording of the greeting. In the comparison above, it was 6.3 seconds long for the old code and 5.4 seconds for the new code. We asked "Cancel order five six seven eight." 10 times with each, and then swapped the two recordings:
+
+| Greeting | Phase 8 code notices the end after | Phase 9 code notices the end after |
+| --- | --- | --- |
+| 6.3 seconds | 1.6 or 2.4 to 2.5 seconds | 1.6 or 2.4 to 2.5 seconds |
+| 5.4 seconds | 2.1 or 2.9 seconds | 2.1 or 2.9 seconds |
+
+- The time follows the greeting and not the code. So the moment when the question starts changes how soon Flux notices its end. We do not know why.
+- To compare two versions, give both the same recording of the greeting (the files in `clips/`). We did not do this in phase 8, so a part of its differences may come from here.
+
+### Other questions
+
+5 runs each. Phase 8 is "After" with the server in India.
+
+| The user says | First sound, p50, phase 8 | Phase 9 | p95, phase 8 | Phase 9 |
+| --- | --- | --- | --- | --- |
+| "Cancel order five six seven eight." | 2,098 ms | 2,854 ms | 2,372 ms | 2,872 ms |
+| "Yes, please." | 1,452 ms | 1,616 ms | 1,535 ms | 1,680 ms |
+| "Is it warmer in Pune or in London?" | 2,325 ms | 2,230 ms | 2,381 ms | 2,247 ms |
+
+- For the cancelled order, Flux noticed the end only after 2.1 to 2.8 seconds. The sound came about 0.2 seconds later, as in phase 8.
+- We made a new recording of the weather question, so its two phases are not exactly the same test. The real answer began after 3.7 to 3.9 seconds.
+
+### Speaking over the answer
+
+10 runs each, 2 seconds after the moon answer started, as in phase 6.
+
+| Spoken over the answer | Result | Paused, p50 | Stopped, p50 | Stopped, slowest |
+| --- | --- | --- | --- | --- |
+| `okay.wav`: "Okay" | went on 10 of 10 times | 340 ms | never | never |
+| `wait.wav`: "Wait, tell me about Mars." | stopped and answered 10 of 10 times | 343 ms | 1,179 ms | 1,275 ms |
+
+- This is almost the same as in phase 6.
+
+### Saying nothing
+
+`python -m benchmarks.simulate --idle` says nothing after the greeting. 5 runs, all with the same times, counted from the end of the greeting:
+
+| What happens | After |
+| --- | --- |
+| "Are you still there?" | 8.0 seconds |
+| "I'll let you go now. Goodbye!" | 17.4 seconds |
+| The server ends the call, with the reason `silence` | 20.6 seconds |
+
+- The server ended the call by itself 5 of 5 times.
 - These are computer voices in a silent room. Real voices may give other results.
