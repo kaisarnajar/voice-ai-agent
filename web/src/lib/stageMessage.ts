@@ -9,6 +9,7 @@ type Situation = {
   microphoneError: string;
   isMuted: boolean;
   turnState: TurnState;
+  activity: string; // what a tool is doing, or empty
   turnError: string;
   endReason: string | null; // null: the call has not ended
 };
@@ -45,10 +46,13 @@ export function chooseMessage(now: Situation) {
     return { title: "I’m listening.", text: "When you are done, I will answer." };
   }
   if (now.turnState === "thinking") {
-    return { title: "Let me think…", text: "The answer is on its way." };
+    return {
+      title: "Let me think…",
+      text: now.activity || "The answer is on its way.",
+    };
   }
   if (now.turnState === "speaking") {
-    return { title: "Speaking.", text: explainInterruption(now) };
+    return { title: "Speaking.", text: now.activity || explainInterruption(now) };
   }
   if (now.turnError) return { title: "Sorry.", text: now.turnError };
 

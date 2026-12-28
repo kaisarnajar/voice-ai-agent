@@ -27,6 +27,7 @@ def create_command_tool(commands: Sequence[str], folder: Path) -> Tool:
             }
         },
         run=run,
+        activity="Running the command…",
         time_limit=30.0,
         only_reads=False,
         make_question=lambda command: f"Shall I run the command {command}?",

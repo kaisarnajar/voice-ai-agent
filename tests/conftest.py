@@ -128,6 +128,7 @@ class StandInWeb:
 class StandInPage:
     def __init__(self):
         self.events = []
+        self.activities = []
         self.marks = None
         self.answer_marks = None
         self.has_sound = asyncio.Event()
@@ -135,6 +136,9 @@ class StandInPage:
 
     def read_seconds_left(self):
         return self.seconds_left
+
+    async def show_activity(self, text):
+        self.activities.append(text)
 
     async def show_question(self, text):
         self.events.append(("question", text))

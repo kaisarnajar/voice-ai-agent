@@ -2,7 +2,7 @@ import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
 
-PROTOCOL_VERSION = 20  # raise this when the messages change
+PROTOCOL_VERSION = 21  # raise this when the messages change
 LONGEST_TEXT = 500  # characters, as in TextInput.tsx
 
 ACCEPTED_FORMAT = {

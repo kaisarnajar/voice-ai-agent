@@ -11,6 +11,7 @@ class Page:
         self.ws = ws
         self.is_agent_speaking = False
         self.playback_clock = PlaybackClock()
+        self.activity = ""  # as in "Checking the weather…"
 
     async def send_if_open(self, message: dict) -> None:
         try:
@@ -25,7 +26,13 @@ class Page:
     async def show_live_text(self, text: str) -> None:
         await self.send_if_open({"type": "live_text", "text": text})
 
+    async def show_activity(self, text: str) -> None:
+        if text != self.activity:
+            self.activity = text
+            await self.ws.send_json({"type": "activity", "text": text})
+
     async def show_question(self, text: str) -> None:
+        await self.show_activity("")  # an interrupted turn may have left one
         await self.ws.send_json({"type": "question", "text": text})
 
     async def show_sentence(self, text: str) -> None:

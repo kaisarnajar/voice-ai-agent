@@ -86,6 +86,7 @@ def create_order_tools(order_book: OrderBook) -> list[Tool]:
         ),
         inputs={"order_id": order_id},
         run=order_book.get_order_status,
+        activity="Looking up the order…",
     )
     cancel_tool = Tool(
         name="cancel_order",
@@ -95,6 +96,7 @@ def create_order_tools(order_book: OrderBook) -> list[Tool]:
         ),
         inputs={"order_id": order_id},
         run=order_book.cancel_order,
+        activity="Cancelling the order…",
         only_reads=False,
         make_question=order_book.make_cancel_question,
     )

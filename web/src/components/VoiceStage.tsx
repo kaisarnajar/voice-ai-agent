@@ -27,6 +27,7 @@ export function VoiceStage({ voice }: { voice: Voice }) {
     microphoneError: microphone.errorName,
     isMuted: microphone.state === "on" && microphone.isMuted,
     turnState: voice.turnState,
+    activity: voice.activity,
     turnError: voice.turnError,
     endReason: voice.endReason,
   });

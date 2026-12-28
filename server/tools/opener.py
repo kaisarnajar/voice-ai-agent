@@ -58,6 +58,7 @@ def create_open_tools() -> list[Tool]:
                 }
             },
             run=open_app,
+            activity="Opening the app…",
             only_reads=False,
             make_question=ask_open_app,
         ),
@@ -71,6 +72,7 @@ def create_open_tools() -> list[Tool]:
                 }
             },
             run=open_page,
+            activity="Opening the page…",
             only_reads=False,
             make_question=ask_open_page,
         ),

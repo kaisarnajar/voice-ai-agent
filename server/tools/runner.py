@@ -94,6 +94,14 @@ class ToolRunner:
         tools = [self.registry.find(tool_call.tool_name) for tool_call in tool_calls]
         return not any(tool and tool.changes_something for tool in tools)
 
+    def describe_activity(self, tool_calls: Sequence[ToolCall], has_yes: bool) -> str:
+        """What the page shows, but not for a tool that only asks for a yes now."""
+        for tool_call in tool_calls:
+            tool = self.registry.find(tool_call.tool_name)
+            if tool and tool.activity and (has_yes or not tool.make_question):
+                return tool.activity
+        return ""
+
     def has_slow_tool(self, tool_calls: Sequence[ToolCall]) -> bool:
         tools = [self.registry.find(tool_call.tool_name) for tool_call in tool_calls]
         return any(tool is not None and tool.is_slow for tool in tools)

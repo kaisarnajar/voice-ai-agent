@@ -26,6 +26,7 @@ class Tool:
     ends_call: bool = False  # then the model is not asked again
     # With a question, the tool runs only after the user has said yes to it.
     make_question: Callable[..., str] | None = None
+    activity: str = ""  # what the page shows while the tool works
 
     @property
     def topic(self) -> str:

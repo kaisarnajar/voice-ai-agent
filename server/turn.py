@@ -148,6 +148,8 @@ class Turn:
     async def run_tools(self, request: ToolRequest, has_yes: bool = False) -> ToolRound:
         calls = request.tool_calls
         self.tool_runner.is_only_call = len(calls) == 1
+        activity = self.tool_runner.describe_activity(calls, has_yes)
+        await self.page.show_activity(activity)
         if self.tool_runner.only_read(calls):
             tool_round = ToolRound(request, await self.tool_runner.run_all(calls))
             self.tool_rounds.append(tool_round)
@@ -191,6 +193,7 @@ class Turn:
         return tool_request if request.can_use_tools else None
 
     async def hand_over(self, sentence: str) -> None:
+        await self.page.show_activity("")  # the answer has begun
         if not has_words(
             make_speakable(sentence, self.services.speech_rules)
         ):  # as in "---" or an emoji

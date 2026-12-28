@@ -16,6 +16,7 @@ export function useVoiceAgent() {
   const [endReason, setEndReason] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [liveText, setLiveText] = useState("");
+  const [activity, setActivity] = useState("");
 
   const speaker = useRef<Speaker | null>(null);
 
@@ -32,6 +33,9 @@ export function useVoiceAgent() {
         break;
       case "live_text":
         setLiveText(message.text);
+        break;
+      case "activity":
+        setActivity(message.text);
         break;
       case "question":
         setLiveText("");
@@ -108,6 +112,7 @@ export function useVoiceAgent() {
     speaker.current?.close();
     speaker.current = null;
     setLiveText("");
+    setActivity("");
     setTurnState("listening");
     setTurnError("");
     setEndReason(null);
@@ -157,6 +162,7 @@ export function useVoiceAgent() {
     endReason,
     turns,
     liveText,
+    activity,
     allowSound,
     startListening,
     stop,

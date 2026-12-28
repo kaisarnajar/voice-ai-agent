@@ -8,6 +8,7 @@ const ENDED = {
   microphoneError: "",
   isMuted: false,
   turnState: "listening",
+  activity: "",
   turnError: "",
   endReason: "silence",
 } as const;
@@ -50,4 +51,11 @@ test("a muted user learns how to go on", () => {
   assert.match(chooseMessage(muted).text, /Press Unmute/);
   const speaking = chooseMessage({ ...muted, turnState: "speaking" });
   assert.doesNotMatch(speaking.text, /start talking/);
+});
+
+test("the page says what a tool is doing", () => {
+  const working = { ...ENDED, endReason: null, activity: "Searching the web…" } as const;
+  for (const turnState of ["thinking", "speaking"] as const) {
+    assert.equal(chooseMessage({ ...working, turnState }).text, "Searching the web…");
+  }
 });

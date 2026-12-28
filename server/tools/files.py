@@ -23,6 +23,7 @@ def create_reading_tools(workspace: Workspace) -> list[Tool]:
                 }
             },
             run=in_thread(workspace.list_files),
+            activity="Looking at your files…",
         ),
         Tool(
             name="find_files",
@@ -34,6 +35,7 @@ def create_reading_tools(workspace: Workspace) -> list[Tool]:
                 }
             },
             run=in_thread(workspace.find_files),
+            activity="Looking for a file…",
         ),
         Tool(
             name="read_file",
@@ -43,6 +45,7 @@ def create_reading_tools(workspace: Workspace) -> list[Tool]:
             ),
             inputs={"path": PATH},
             run=in_thread(workspace.read_file),
+            activity="Reading a file…",
         ),
         Tool(
             name="search_files",
@@ -51,6 +54,7 @@ def create_reading_tools(workspace: Workspace) -> list[Tool]:
                 "text": {"type": "string", "description": "One word or a short text"}
             },
             run=in_thread(workspace.search_files),
+            activity="Searching your files…",
         ),
     ]
 
@@ -69,6 +73,7 @@ def create_writing_tools(workspace: Workspace) -> list[Tool]:
                 "text": {"type": "string", "description": "The whole text"},
             },
             run=in_thread(workspace.write_file),
+            activity="Saving the file…",
             only_reads=False,
             make_question=workspace.ask_write,
         ),
@@ -91,6 +96,7 @@ def create_writing_tools(workspace: Workspace) -> list[Tool]:
                 },
             },
             run=in_thread(workspace.edit_file),
+            activity="Changing the file…",
             only_reads=False,
             make_question=workspace.ask_edit,
         ),

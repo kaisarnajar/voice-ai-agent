@@ -91,4 +91,5 @@ def create_weather_tool(weather: WeatherService) -> Tool:
             }
         },
         run=weather.get_weather,
+        activity="Checking the weather…",
     )
