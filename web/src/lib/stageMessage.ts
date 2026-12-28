@@ -9,7 +9,14 @@ type Situation = {
   microphoneError: string;
   turnState: TurnState;
   turnError: string;
-  hasEnded: boolean;
+  endReason: string | null; // null: the call has not ended
+};
+
+// The names come from server/end_reason.py.
+const END_TEXTS: Record<string, string> = {
+  user_said_goodbye: "Thank you for talking with me.",
+  silence: "It was quiet for a while.",
+  max_duration: "We reached the time limit.",
 };
 
 export function chooseMessage(now: Situation) {
@@ -40,10 +47,11 @@ export function chooseMessage(now: Situation) {
   }
   if (now.turnError) return { title: "Sorry.", text: now.turnError };
 
-  if (now.hasEnded) {
+  if (now.endReason !== null) {
+    const endText = END_TEXTS[now.endReason] ?? "The call has ended.";
     return {
       title: "Goodbye for now.",
-      text: "The call has ended. Press Start to go on.",
+      text: `${endText} Press Start to go on.`,
     };
   }
   if (now.microphoneState === "on") {

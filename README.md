@@ -110,6 +110,10 @@ The server saves the times of every turn in `traces.jsonl`. This shows the usual
 python -m benchmarks.analyze
 ```
 
+## Your saved calls
+
+The server saves every call on your computer: one file in `calls/`, with the transcript and the reason why it ended. The files stay there, and you can delete them at any time.
+
 ## Run the checks
 
 Server, from the main folder with `.venv` active:

@@ -1,7 +1,9 @@
 from collections.abc import Callable
 
+from server.end_reason import EndReason
 from server.tools.registry import Tool
 
+REASONS = [EndReason.USER_SAID_GOODBYE, EndReason.TASK_DONE, EndReason.ABUSIVE]
 STATUS = "The call ends after your goodbye, unless the user goes on talking."
 
 
@@ -20,10 +22,7 @@ def create_end_call_tool(on_end: Callable[[str], None]) -> Tool:
             "goodbye in the same reply, before you use it."
         ),
         inputs={
-            "reason": {
-                "type": "string",
-                "enum": ["user_said_goodbye", "task_done", "abusive"],
-            }
+            "reason": {"type": "string", "enum": [str(reason) for reason in REASONS]}
         },
         run=end_call,
         ends_call=True,

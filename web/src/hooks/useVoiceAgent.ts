@@ -13,7 +13,7 @@ export type Voice = ReturnType<typeof useVoiceAgent>;
 export function useVoiceAgent() {
   const [turnState, setTurnState] = useState<TurnState>("listening");
   const [turnError, setTurnError] = useState("");
-  const [hasEnded, setHasEnded] = useState(false); // after the goodbye
+  const [endReason, setEndReason] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [liveText, setLiveText] = useState("");
 
@@ -64,7 +64,7 @@ export function useVoiceAgent() {
         speaker.current?.finish(message.reply_id);
         break;
       case "call_ended":
-        setHasEnded(true);
+        setEndReason(message.reason);
         setTurnError("");
         break;
       case "turn_failed":
@@ -110,7 +110,7 @@ export function useVoiceAgent() {
     setLiveText("");
     setTurnState("listening");
     setTurnError("");
-    setHasEnded(false);
+    setEndReason(null);
   }
 
   function readLoudness() {
@@ -120,7 +120,7 @@ export function useVoiceAgent() {
   // Call it from a click: browsers block sound before that.
   function allowSound() {
     speaker.current ??= new Speaker();
-    setHasEnded(false);
+    setEndReason(null);
   }
 
   function startListening() {
@@ -141,7 +141,7 @@ export function useVoiceAgent() {
     connection,
     turnState,
     turnError,
-    hasEnded,
+    endReason,
     turns,
     liveText,
     allowSound,

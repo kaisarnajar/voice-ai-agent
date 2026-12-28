@@ -8,18 +8,29 @@ const ENDED = {
   microphoneError: "",
   turnState: "listening",
   turnError: "",
-  hasEnded: true,
+  endReason: "silence",
 } as const;
 
 test("after the goodbye the page says how to go on", () => {
   const { title, text } = chooseMessage(ENDED);
 
   assert.equal(title, "Goodbye for now.");
-  assert.match(text, /Press Start/);
+  assert.equal(text, "It was quiet for a while. Press Start to go on.");
+});
+
+test("each reason has its own words, and never its internal name", () => {
+  function getText(endReason: string) {
+    return chooseMessage({ ...ENDED, endReason }).text;
+  }
+
+  assert.match(getText("max_duration"), /time limit/);
+  const neutral = "The call has ended. Press Start to go on.";
+  assert.equal(getText("abusive"), neutral);
+  assert.equal(getText("something_new"), neutral);
 });
 
 test("a new start or a lost connection replaces the goodbye", () => {
-  const starting = { ...ENDED, hasEnded: false, microphoneState: "starting" } as const;
+  const starting = { ...ENDED, endReason: null, microphoneState: "starting" } as const;
   assert.equal(chooseMessage(starting).title, "May I listen?");
   const offline = chooseMessage({ ...ENDED, status: "offline" });
   assert.equal(offline.title, "No connection.");

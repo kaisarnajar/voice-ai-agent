@@ -4,8 +4,10 @@ from dataclasses import dataclass
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from server.calls import CallLog
 from server.canned import LINES
 from server.conversation import Conversation
+from server.end_reason import EndReason
 from server.errors import OUR_MISTAKE, ServiceError
 from server.flux import FluxEvent, TurnChange
 from server.hold import is_hold_request
@@ -50,8 +52,10 @@ class Session:
         self.language_model = services.language_model
         self.warm_up_task: asyncio.Task | None = None
         self.trace_log = TraceLog()
+        self.call_log = CallLog(self.trace_log.call_id)
         self.has_greeted = False
-        self.is_ending = False  # the newest reply is the goodbye
+        # Only while the newest reply is a goodbye.
+        self.ending_reason: EndReason | None = None
         self.goodbye_was_played = asyncio.Event()
         self.announcements: list[str] = []  # they wait until nobody talks
         self.received = ReceivedAudio()
@@ -72,7 +76,12 @@ class Session:
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks: set[asyncio.Task] = set()
 
+    @property
+    def is_ending(self) -> bool:
+        return self.ending_reason is not None
+
     def start(self) -> None:
+        self.call_log.start()
         self.talk_over.start_call()
         self.listener.start()
         self.time_limit.start()
@@ -139,6 +148,7 @@ class Session:
             self.conversation.draft_answer(event.text)
 
     async def finish_speech(self, question: str) -> None:
+        self.call_log.add_user_text(self.talk_over.get_user_text(question))
         question_to_repeat = self.conversation.get_question_to_repeat(question)
         if self.is_hold_request(question):
             self.drafts.drop()
@@ -172,6 +182,7 @@ class Session:
 
     async def end_reply(self) -> None:
         self.trace_log.end_turn(self.reply_id, "done")
+        self.record_reply(heard_seconds=math.inf)
         self.talk_over.end_reply()
         if self.listener.is_in_turn:
             await self.handle(Event.PLAYBACK_DONE_WHILE_USER_SPEAKS)
@@ -200,7 +211,7 @@ class Session:
         if self.state is not State.LISTENING:
             self.idle_clock.stop()
         if self.state is State.USER_SPEAKING:
-            self.is_ending = False
+            self.ending_reason = None
         match action:
             case Action.FOLLOW_USER:
                 await self.page.show_state("user_speaking")
@@ -229,16 +240,18 @@ class Session:
         self.start_idle_clock()
 
     def start_ending(self, reason: str) -> None:
-        logger.info("The agent ends the call: %s", reason)
-        self.is_ending = True
+        self.ending_reason = EndReason(reason)
 
     async def end_call(self) -> None:
         # A yes in the next call must not approve it.
         self.conversation.tool_runner.forget_waiting_call()
-        await self.page.show_call_end()
-        await self.stop(self.estimate_heard_seconds())
+        reason = self.ending_reason or EndReason.MAX_DURATION
+        await self.page.show_call_end(reason)
+        await self.stop(self.estimate_heard_seconds(), reason)
 
-    async def stop(self, heard_seconds: float) -> None:
+    async def stop(
+        self, heard_seconds: float, reason: EndReason = EndReason.USER_PRESSED_STOP
+    ) -> None:
         self.listener.stop()
         self.time_limit.stop()
         self.idle_clock.stop()
@@ -247,15 +260,21 @@ class Session:
         self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
         if self.state is State.AGENT_TURN:
             self.conversation.interrupt(self.reply_id, heard_seconds)
+        self.finish_call_log(heard_seconds, reason)
         self.stopwatch.reset()
-        self.is_ending = False
+        self.ending_reason = None
         self.state = State.LISTENING
         await self.page.show_state("listening")
         await self.make_next_announcement()
 
     def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
-        self.is_ending = announcement == LINES["goodbye"]
+        self.ending_reason = None
+        if announcement == LINES["goodbye"]:
+            is_over = self.time_limit.is_over()
+            self.ending_reason = (
+                EndReason.MAX_DURATION if is_over else EndReason.SILENCE
+            )
         self.goodbye_was_played.clear()
         trace = Trace(turn_id=self.reply_id)
         self.talk_over.start_reply(trace)
@@ -285,9 +304,21 @@ class Session:
         finally:  # a Stop or a closed page may end the wait
             if trace:
                 self.trace_log.save(trace, "interrupted", heard_seconds)
+            self.record_reply(heard_seconds)
         if self.talk_over.is_over_question:
             heard_seconds = math.inf  # an answer makes no sense without its question
         self.conversation.interrupt(self.reply_id, heard_seconds)
+
+    def finish_call_log(self, heard_seconds: float, reason: EndReason) -> None:
+        is_interrupting = self.heard_seconds is not None
+        if self.state is State.AGENT_TURN or is_interrupting:
+            self.record_reply(heard_seconds)
+        self.call_log.finish(self.ending_reason or reason)
+
+    def record_reply(self, heard_seconds: float) -> None:
+        turn = self.conversation.turn
+        if turn and turn.reply_id == self.reply_id:  # otherwise it has not begun yet
+            self.call_log.add_reply(turn, heard_seconds)
 
     def estimate_heard_seconds(self) -> float:
         if self.page.is_agent_speaking:
@@ -315,10 +346,13 @@ class Session:
         self.timers.close()
         self.listener.stop()
         self.time_limit.stop()
-        await self.idle_clock.close()
         self.stop_turn()
         heard_seconds = self.estimate_heard_seconds()
         self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
+        self.finish_call_log(heard_seconds, EndReason.USER_HUNG_UP)
+
+        # Everything is saved before the first wait, because it may never end.
+        await self.idle_clock.close()
         if self.warm_up_task:
             self.warm_up_task.cancel()
             await asyncio.wait([self.warm_up_task])
@@ -329,6 +363,7 @@ class Session:
         await self.drafts.close()
         await self.conversation.tool_runner.close()
         await self.trace_log.close()
+        await self.call_log.close()
 
     async def run_turn(self, question: str, announcement: str, trace: Trace) -> None:
         try:

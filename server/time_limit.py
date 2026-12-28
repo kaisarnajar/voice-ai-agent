@@ -2,7 +2,6 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from server.canned import LINES
-from server.log import logger
 
 WARN_AFTER = 14 * 60.0  # seconds
 GOODBYE_AFTER = 60.0  # seconds after the warning
@@ -39,15 +38,17 @@ class TimeLimit:
         self.line = LINES["one_minute_left"]
         await self.speak()
         await self.sleep(GOODBYE_AFTER)
-        logger.info("The call ends: max_duration")
         self.line = LINES["goodbye"]
         await self.speak()
         await self.sleep(LONGEST_EXTENSION)
         await self.end_call()
 
+    def is_over(self) -> bool:
+        return self.line == LINES["goodbye"]
+
     def take_line(self) -> str:
         line = self.line
-        if line != LINES["goodbye"]:  # after an interruption, we say that one again
+        if not self.is_over():  # after an interruption, we say that one again
             self.line = ""
         return line
 
