@@ -1,38 +1,29 @@
 # Voice AI Agent
 
-> 🚧 **Work in progress.** You can ask a question and hear an answer, but it takes a few seconds. Everything here may change.
+Talk to an AI agent in your browser, and it answers with its voice. It can look things up, set timers and, if you allow it, work with files on your computer.
 
-An AI-powered voice agent that listens, understands, and responds to natural human conversations in real time.
+What a conversation is like:
 
-## What works today
-
-- Ask a question, and hear the agent answer. It notices by itself when you start and stop talking. It remembers the conversation.
-- Read everything you both said, and see how long each step of an answer took.
-- Type what is hard to hear, such as an email address. The agent still answers with its voice.
-- Talk over the agent, and it stops to listen.
-- Ask it to look things up and to do things for you. See [What it can do](#what-it-can-do).
-- The page connects to the voice server and shows the connection status.
-- Start and Stop turn the microphone on and off, with clear messages when something goes wrong.
-- Your voice travels to the server in small pieces, 50 times per second.
-- The waveform moves with your voice and the agent's voice.
-- **Details** shows live numbers: frames, bytes and round trip time.
-
-## What comes next
-
-- **Faster answers:** notice sooner that you have finished talking
-- **Short lines during a slow lookup,** so you know that it is working
-- **More tools** through MCP servers
+- **Interrupt it** at any time. An "okay" or "mm-hmm" during an answer does not stop it.
+- **Take a pause.** It waits when your sentence sounds unfinished. Say "hold on", and it gives you more time.
+- **Type** what is hard to hear, such as an email address. It still answers with its voice.
+- **Say yes first.** It asks you before it cancels an order, changes a file, runs a command or opens something.
+- **Say goodbye**, and it ends the call. If you are silent, it asks if you are still there, and then it says goodbye. A call ends after about 15 minutes.
 
 ## Run it
 
-You need Python 3.12, Node.js 24 or newer, and two API keys:
+You need Python 3.12, Node.js 24 or newer, Google Chrome, and two API keys:
 
 - [Deepgram](https://console.deepgram.com), for speech to text and text to speech
 - [Anthropic](https://platform.claude.com), for the answers
 
-**1. Add your keys.** Copy the example file, then fill in both keys in `.env`:
+We tested these steps on macOS. The automatic checks also run on Linux.
+
+**1. Get the code and add your keys.** Fill in both keys in the new `.env` file:
 
 ```bash
+git clone https://github.com/kaisarnajar/voice-ai-agent.git
+cd voice-ai-agent
 cp .env.example .env
 ```
 
@@ -45,7 +36,7 @@ pip install -r requirements-dev.txt
 uvicorn server.main:app --port 8000
 ```
 
-**3. Start the page** in a second terminal (port 3000):
+**3. Start the page** in a second terminal, from the same folder (port 3000):
 
 ```bash
 cd web
@@ -53,7 +44,13 @@ npm install
 npm run dev
 ```
 
-**4.** Open http://localhost:3000, press **Start** and allow the microphone. The agent greets you, and then you just start talking.
+**4.** Put on headphones, open http://localhost:3000, press **Start** and allow the microphone. The agent greets you, and then you just start talking.
+
+### What it costs
+
+You pay Deepgram and Anthropic for each call: about **0.034 US dollars per minute** in our few test calls. A call with web searches costs more. This is our own estimate, and we have not compared it with a bill.
+
+The server refuses a new call when 3 calls are running, or when the calls of the day have cost about 3 dollars. You can change both limits in `.env`. Please also set a spending limit in your Deepgram and Anthropic accounts.
 
 ## What it can do
 
@@ -64,7 +61,7 @@ npm run dev
 | The web | "What is in the news today?" |
 | The time, timers and reminders | "Remind me in ten minutes to call the doctor." |
 
-Timers and reminders work while the page is open. A web search costs a little extra on your Anthropic account.
+Timers and reminders work while the page is open.
 
 ### Tools for your own computer
 
@@ -81,47 +78,78 @@ LOCAL_TOOLS=on
 | Run a command | "Show me the git status." | Yes |
 | Open an app or a web page (macOS) | "Open the calculator." | Yes |
 
-- The agent can use only **one folder**: `workspace/` in this project, or the folder in `WORKSPACE_FOLDER`. It never opens hidden files there, such as `.env`, and it cannot delete files.
-- It can run only the commands in `ALLOWED_COMMANDS`. `.env.example` explains both settings.
+- The file tools use only **one folder**: `workspace/` in this project, or the folder in `WORKSPACE_FOLDER`. They never open hidden files there, such as `.env`, and they cannot delete files.
+- It can run only the commands in `ALLOWED_COMMANDS`.
 - What the agent reads is sent to Anthropic, because the language model needs it for the answer.
 
-## Measure the speed
+## How it works
 
-This plays a recorded question to the running server and prints how long the answer took. It uses a little of your Deepgram and Anthropic credit.
-
-```bash
-python -m benchmarks.simulate
+```mermaid
+flowchart LR
+    mic["Microphone"] --> server["Voice server"]
+    server --> silero["Silero: is that a voice?"]
+    server --> flux["Deepgram Flux: words, and the end of your turn"]
+    flux --> claude["Claude Haiku 5.5: the answer"]
+    claude <--> tools["Tools"]
+    claude --> aura["Deepgram Aura-2: the voice"]
+    aura --> speaker["Speaker"]
 ```
 
-To say something else after the answer, for example a yes, use `--then`:
+The page and the server talk over one WebSocket. Silero runs on the server. When it hears you during an answer, the agent pauses. Your words then decide if it stops or goes on.
 
-```bash
-python -m benchmarks.simulate benchmarks/cancel.wav --then benchmarks/yes.wav
-```
+The steps overlap, and that makes it fast: your words are recognized while you talk, and the voice starts after the first sentence of the answer. When you have probably finished, Claude already writes a draft. A Deepgram server close to you makes the voice start sooner: choose it with `TTS_HOST` in `.env`.
 
-To speak over the answer, use `--over`:
+## Results
 
-```bash
-python -m benchmarks.simulate --over benchmarks/wait.wav
-```
+The time from the end of a question to the first sound of the answer. We asked "Tell me four sentences about the moon." 10 times for each version, with a recorded computer voice and the server on our own computer. The p50 is the middle result.
 
-To say nothing until the server ends the call, use `--idle`.
+| Version | p50 |
+| --- | --- |
+| 1. Batch: each step waits for the one before | 9,685 ms |
+| 2. Streaming output: the voice starts after the first sentence | 2,479 ms |
+| 3. Streaming transcription: the server listens while the user talks | 1,448 ms |
+| 4. No button: the server waits for silence | 1,964 ms |
+| 5. Turn detection: Deepgram Flux decides when the user has finished | 2,161 ms |
+| 6. Interruptions: the user can speak over the answer | 2,386 ms |
+| 7. Tools: the agent looks things up and does things | 2,312 ms |
+| 8. Feels immediate: a draft of the answer, and a voice server in India | 1,072 ms |
+| 9. Edge cases: silence, goodbyes, time limits and clearer speech | 1,271 ms |
 
-The server saves the times of every turn in `traces.jsonl`. This shows the usual wait (p50) and the slow ones (p95 and p99), and marks each step that is too slow. It costs nothing.
+We did not measure all of them on the same day, so small differences mean little. Version 8 looks about 0.4 seconds better than it is, because its calls start with a greeting. Versions 8 and 9 use a voice server close to us; with the normal one, version 8 needed 1,622 ms. [All results](benchmarks/RESULTS.md) has the details, and slower cases such as a web search.
 
-```bash
-python -m benchmarks.analyze
-```
+## Known limits
 
-To see what your saved calls have cost, and the cost per minute, run `python -m benchmarks.cost`. It is an estimate, with the prices in `server/prices.json`. The server uses the same estimate to refuse new calls when a day gets too expensive. `.env.example` explains this limit.
+- **Echo:** without headphones, the agent may hear itself. In our test with a strong echo, it often interrupted itself in the first 2 seconds.
+- **Short numbers:** after a sentence that ends with a number, such as "Cancel order 5678", the answer can take about 3 seconds.
+- **Sample orders:** they are not real, and they start again each time you open the page.
+- **English only:** both the speech model and our own rules, such as those for "okay" and "hold on", are made for English.
+- **No sign-in:** anybody who can reach the server can use it and spend your credit. Do not put it on the internet as it is.
+- **Other browsers:** we tested only Chrome.
 
-## Your saved calls
+## Your data
 
-The server saves every call on your computer: one file in `calls/`, with the transcript, the reason why it ended, and what it used (speech, tokens and web searches). The files stay there, and you can delete them at any time.
+Your voice and the text of the answers go to Deepgram, and the conversation goes to Anthropic. For the weather, the name of the place goes to Open-Meteo. The server also saves each call on your computer: one file in `calls/`, with the transcript, the reason why it ended, and what it used. `traces.jsonl` holds the times of every turn. You can delete all of them at any time. After a restart, the server knows the spending of the day only from the files in `calls/`.
 
-## Run the checks
+## Change the agent
 
-Server, from the main folder with `.venv` active:
+`server/agent.py` holds what makes this agent: its prompt, voice, tools and fixed lines. `TTS_MODEL` in `.env` replaces the voice. `.env.example` explains all settings. Restart the server after a change.
+
+## Measure and check
+
+Run these from the main folder with `.venv` active:
+
+| Command | What it does |
+| --- | --- |
+| `python -m benchmarks.simulate` | Asks the running server a recorded question |
+| `python -m benchmarks.simulate benchmarks/cancel.wav --then benchmarks/yes.wav` | Asks, and then says yes |
+| `python -m benchmarks.simulate --over benchmarks/wait.wav` | Interrupts the answer |
+| `python -m benchmarks.simulate --idle` | Says nothing, until the server ends the call |
+| `python -m benchmarks.analyze` | Shows how fast your calls were |
+| `python -m benchmarks.cost` | Estimates what your calls have cost |
+
+Only the `simulate` commands use a little of your credit.
+
+Checks for the server, from the main folder:
 
 ```bash
 ruff check .
@@ -129,7 +157,7 @@ ruff format --check .
 pytest
 ```
 
-Page, from the `web` folder:
+Checks for the page, from the `web` folder:
 
 ```bash
 npm run lint
@@ -138,17 +166,13 @@ npm test
 npm run build
 ```
 
-## Folders
-
 | Folder | What is inside |
 | --- | --- |
-| `server/` | The voice server (Python, FastAPI) |
-| `tests/` | Tests for the server |
-| `benchmarks/` | A simulated caller that measures the speed |
-| `web/src/` | The page (Next.js, React, TypeScript) |
-| `web/public/` | The code that turns microphone sound into frames |
-| `web/tests/` | Tests for the page |
+| `server/`, `tests/` | The voice server (Python, FastAPI) and its tests |
+| `web/src/`, `web/tests/` | The page (Next.js, React, TypeScript) and its tests |
+| `web/public/` | The code that turns microphone sound into small pieces |
+| `benchmarks/` | A simulated caller, the results, and the cost script |
 
-## Credits
+## License and credits
 
-[Weather data by Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The code is under the [MIT License](LICENSE). [Weather data by Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
