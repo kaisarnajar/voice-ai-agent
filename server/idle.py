@@ -1,27 +1,28 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 
+from server.canned import LINES
 from server.overlap import YES_WORDS, split_into_words
 
 CHECK_IN_AFTER = 8.0  # seconds
+GOODBYE_AFTER = 8.0  # seconds after the check-in
 PRESENT_WORDS = YES_WORDS | {"am", "here", "i", "i'm", "still"}
 
 
 class IdleClock:
-    """Runs only while we wait for the user, and checks in once."""
+    """Runs only while we wait for the user: first a check-in, then a goodbye."""
 
-    def __init__(self, check_in: Callable[[], Awaitable[None]]):
-        self.check_in = check_in
+    def __init__(self, speak: Callable[[str], Awaitable[None]]):
+        self.speak = speak
         self.has_checked_in = False  # since the user spoke
         self.task: asyncio.Task | None = None
 
     def start(self) -> None:
         self.stop()
-        if not self.has_checked_in:
-            self.task = asyncio.create_task(self.wait())
+        self.task = asyncio.create_task(self.wait())
 
     def stop(self) -> None:
-        # The check-in itself also ends the waiting, and must not cancel itself.
+        # Our own line also ends the waiting, and must not cancel itself.
         if self.task and self.task is not asyncio.current_task():
             self.task.cancel()
 
@@ -29,9 +30,13 @@ class IdleClock:
         self.has_checked_in = False
 
     async def wait(self) -> None:
-        await asyncio.sleep(CHECK_IN_AFTER)
-        self.has_checked_in = True
-        await self.check_in()
+        if self.has_checked_in:
+            await asyncio.sleep(GOODBYE_AFTER)
+            await self.speak(LINES["goodbye"])
+        else:
+            await asyncio.sleep(CHECK_IN_AFTER)
+            self.has_checked_in = True
+            await self.speak(LINES["check_in"])
 
     async def close(self) -> None:
         self.stop()

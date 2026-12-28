@@ -1,6 +1,6 @@
 import type { MicrophoneState } from "@/hooks/useMicrophone";
-import { STATUS_INFO, type Status } from "@/lib/connection";
-import { explainMicrophoneError } from "@/lib/microphoneErrors";
+import { STATUS_INFO, type Status } from "./connection.ts";
+import { explainMicrophoneError } from "./microphoneErrors.ts";
 import type { TurnState } from "@/lib/protocol";
 
 type Situation = {
@@ -9,6 +9,7 @@ type Situation = {
   microphoneError: string;
   turnState: TurnState;
   turnError: string;
+  hasEnded: boolean;
 };
 
 export function chooseMessage(now: Situation) {
@@ -39,6 +40,12 @@ export function chooseMessage(now: Situation) {
   }
   if (now.turnError) return { title: "Sorry.", text: now.turnError };
 
+  if (now.hasEnded) {
+    return {
+      title: "Goodbye for now.",
+      text: "It was quiet for a while. Press Start to go on.",
+    };
+  }
   if (now.microphoneState === "on") {
     return { title: "Ask away.", text: "Just start talking." };
   }

@@ -8,12 +8,14 @@ from traces import read_traces
 
 from server.audio import TTS_BYTES_PER_SECOND
 from server.canned import LINES
+from server.errors import ServiceError
 from server.flux import TurnChange
 from server.idle import is_only_present
 from server.llm import ToolRequest
 from server.state import State
 
 CHECK_IN = LINES["check_in"]
+GOODBYE = LINES["goodbye"]
 CLIP = b"\1\2" * (TTS_BYTES_PER_SECOND // 2)  # 1 second
 SILENCE = 0.05
 
@@ -37,6 +39,28 @@ async def call(session, services, monkeypatch):
 
 async def wait_long():
     await asyncio.sleep(SILENCE * 3)
+
+
+async def say_goodbye(session, browser, monkeypatch, clip=CLIP):
+    """The user says nothing after the check-in."""
+    monkeypatch.setattr("server.idle.GOODBYE_AFTER", SILENCE)
+    if clip:
+        session.conversation.services.canned_audio.save(GOODBYE, clip)
+    await wait_long()
+    await finish_reply(session, browser)
+    await wait_long()
+    assert " ".join(get_sentences(browser)) == GOODBYE
+
+
+@pytest_asyncio.fixture
+async def goodbye(call, browser, monkeypatch):
+    """The goodbye is playing now."""
+    await say_goodbye(call, browser, monkeypatch)
+    return call
+
+
+def has_ended(browser):
+    return "call_ended" in get_types(browser)
 
 
 async def finish_reply(session, browser):
@@ -206,6 +230,116 @@ async def test_after_stop_the_clock_does_not_run(call, browser):
     call.start()
     await wait_long()
     assert get_sentences(browser) == [CHECK_IN]
+
+
+@pytest.mark.asyncio
+async def test_the_call_ends_when_the_goodbye_was_played(goodbye, browser, stand_in):
+    assert browser.sounds[-1] == (2).to_bytes(4, "big") + CLIP
+    assert not has_ended(browser)
+
+    await finish_reply(goodbye, browser)
+    assert get_types(browser) == ["call_ended", "state"]
+    assert not goodbye.listener.is_running()
+    await wait_long()
+    assert get_sentences(browser) == []
+    assert stand_in.requests == []
+    assert goodbye.conversation.memory.messages == []
+    await goodbye.close()
+    traces = read_traces()
+    assert [trace["status"] for trace in traces] == ["done", "done"]
+    assert "end_noticed" not in traces[1]["marks"]
+
+
+@pytest.mark.asyncio
+async def test_after_the_goodbye_the_user_can_start_again(goodbye, browser):
+    await finish_reply(goodbye, browser)
+    browser.messages.clear()
+    goodbye.start()
+    await say_everything(goodbye, "")  # a noise must not end the new call
+    assert not has_ended(browser)
+    await wait_long()
+    assert get_sentences(browser) == [CHECK_IN]
+
+
+@pytest.mark.asyncio
+async def test_the_call_ends_when_the_browser_says_nothing(call, browser, monkeypatch):
+    monkeypatch.setattr("server.session.LONGEST_WAIT_AFTER_GOODBYE", -0.6)
+    await say_goodbye(call, browser, monkeypatch)
+    assert not has_ended(browser)
+    await browser.wait_for("call_ended")
+    assert not call.listener.is_running()
+
+
+@pytest.mark.asyncio
+async def test_the_call_ends_when_the_goodbye_fails(
+    call, browser, stand_in, monkeypatch
+):
+    stand_in.speak_error = ServiceError("The voice is down.")
+    await say_goodbye(call, browser, monkeypatch, clip=None)
+    await browser.wait_for("call_ended")
+    assert " ".join(get_sentences(browser)) == GOODBYE
+    assert call.state is State.LISTENING
+
+
+@pytest.mark.asyncio
+async def test_words_after_the_check_in_keep_the_call_open(call, browser, monkeypatch):
+    monkeypatch.setattr("server.idle.GOODBYE_AFTER", SILENCE)
+    await wait_long()
+    await finish_reply(call, browser)
+    await say_everything(call, "Yes.")
+    await finish_reply(call, browser)
+    await wait_long()
+    assert get_sentences(browser) == [CHECK_IN]
+
+
+@pytest.mark.asyncio
+async def test_a_question_over_the_goodbye_is_answered(goodbye, browser, monkeypatch):
+    set_heard_seconds(goodbye, 0.5, monkeypatch)
+    browser.messages.clear()
+    await say_everything(goodbye, "Wait, one more thing.")
+    await finish_reply(goodbye, browser)
+    assert not has_ended(browser)
+    assert goodbye.listener.is_running()
+
+
+@pytest.mark.asyncio
+async def test_a_user_who_speaks_at_the_end_of_the_goodbye_is_not_cut_off(
+    goodbye, browser
+):
+    goodbye.listener.is_in_turn = True
+    await finish_reply(goodbye, browser)
+    assert goodbye.state is State.USER_SPEAKING
+    await goodbye.drop_question()  # Flux connects again
+    assert not has_ended(browser)
+    assert goodbye.listener.is_running()
+
+
+@pytest.mark.asyncio
+async def test_a_reminder_during_the_goodbye_comes_after_it(goodbye, browser):
+    await goodbye.announce("Time is up: tea.")
+    await finish_reply(goodbye, browser)
+    await browser.wait_for("turn_done")
+    assert has_ended(browser)
+    assert get_sentences(browser) == ["Time is up: tea."]
+
+
+@pytest.mark.asyncio
+async def test_a_yes_in_the_next_call_approves_nothing(
+    call,
+    browser,
+    reply_with,
+    monkeypatch,
+    saved,  # noqa: F811
+):
+    reply_with([ToolRequest("", [SAVE_TEA])], ["Hello."])
+    await say_everything(call, "Save tea.")
+    await finish_reply(call, browser)
+    await say_goodbye(call, browser, monkeypatch)
+    await finish_reply(call, browser)
+    call.start()
+    await say_everything(call, "Yes.")
+    await browser.wait_for("turn_done")
+    assert saved == []
 
 
 @pytest.mark.asyncio

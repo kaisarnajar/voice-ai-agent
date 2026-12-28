@@ -22,6 +22,7 @@ from server.trace_log import TraceLog
 from server.vad import SilenceStopwatch
 
 LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
+LONGEST_WAIT_AFTER_GOODBYE = 5.0  # seconds, the user may pause it for 3
 LONGEST_SOUND_DELAY = 5.0  # seconds, anything longer is a mistake
 LONGEST_WARM_UP = 5.0  # seconds
 
@@ -47,6 +48,7 @@ class Session:
         self.warm_up_task: asyncio.Task | None = None
         self.trace_log = TraceLog()
         self.has_greeted = False
+        self.is_ending = False  # the newest reply is the goodbye
         self.announcements: list[str] = []  # they wait until nobody talks
         self.received = ReceivedAudio()
         self.listener = Listener(
@@ -56,7 +58,7 @@ class Session:
             on_problem=self.show_hearing_problem,
         )
         self.stopwatch = SilenceStopwatch()
-        self.idle_clock = IdleClock(self.check_in)
+        self.idle_clock = IdleClock(self.say_idle_line)
         self.talk_over = TalkOver(self.page, self.conversation)
         self.state = State.LISTENING
         self.word_confidence: list[float | None] = []  # of the newest question
@@ -83,8 +85,8 @@ class Session:
         if is_waiting and self.listener.is_running():
             self.idle_clock.start()
 
-    async def check_in(self) -> None:
-        await self.handle(Event.ANNOUNCEMENT, LINES["check_in"])
+    async def say_idle_line(self, text: str) -> None:
+        await self.handle(Event.ANNOUNCEMENT, text)
 
     async def warm_up(self) -> None:
         try:
@@ -170,6 +172,8 @@ class Session:
         self.state, action = get_next(self.state, event)
         if self.state is not State.LISTENING:
             self.idle_clock.stop()
+        if self.state is State.USER_SPEAKING:
+            self.is_ending = False
         match action:
             case Action.FOLLOW_USER:
                 await self.page.show_state("user_speaking")
@@ -190,9 +194,18 @@ class Session:
         self.drafts.drop()
         # What Flux heard during the agent's turn is not a new question.
         self.listener.forget_turn()
+        if self.is_ending:
+            await self.end_call()
+            return
         await self.page.show_state("listening")
         await self.make_next_announcement()
         self.start_idle_clock()
+
+    async def end_call(self) -> None:
+        # A yes in the next call must not approve it.
+        self.conversation.tool_runner.forget_waiting_call()
+        await self.page.show_call_end()
+        await self.stop(heard_seconds=0)
 
     async def stop(self, heard_seconds: float) -> None:
         self.listener.stop()
@@ -203,12 +216,14 @@ class Session:
         if self.state is State.AGENT_TURN:
             self.conversation.interrupt(self.reply_id, heard_seconds)
         self.stopwatch.reset()
+        self.is_ending = False
         self.state = State.LISTENING
         await self.page.show_state("listening")
         await self.make_next_announcement()
 
     def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
+        self.is_ending = announcement == LINES["goodbye"]
         trace = Trace(turn_id=self.reply_id)
         self.talk_over.start_reply(trace)
         if question:
@@ -223,7 +238,7 @@ class Session:
 
     def stop_turn(self) -> None:
         self.drafts.drop()
-        for task in self.turn_tasks:
+        for task in self.turn_tasks - {asyncio.current_task()}:
             if not task.cancelling():  # it may be closing its connections already
                 task.cancel()
 
@@ -286,7 +301,7 @@ class Session:
                 await self.conversation.announce(announcement, self.page, trace)
             else:
                 await self.conversation.run_turn(question, self.page, trace)
-            await self.page.finish(trace.turn_id, trace.marks)
+            await self.finish_turn(trace)
         except WebSocketDisconnect:
             pass  # the browser left while we were sending
         except ServiceError as error:
@@ -296,6 +311,13 @@ class Session:
             logger.exception("Turn failed")
             await self.show_turn_problem(trace, OUR_MISTAKE)
 
+    async def finish_turn(self, trace: Trace) -> None:
+        await self.page.finish(trace.turn_id, trace.marks)
+        if self.is_ending:  # also when the browser never says that it is done
+            seconds_left = self.page.read_seconds_left()
+            await asyncio.sleep(seconds_left + LONGEST_WAIT_AFTER_GOODBYE)
+            await self.finish_playback(trace.turn_id)
+
     async def show_turn_problem(self, trace: Trace, message: str) -> None:
         self.trace_log.end_turn(trace.turn_id, "failed")
         await self.page.show_problem(message)
@@ -303,9 +325,10 @@ class Session:
         if not is_newest or self.state is not State.AGENT_TURN:
             return  # the user has interrupted or stopped it
         try:
-            await self.conversation.turn.say_error()
+            if not self.is_ending:  # its "try again" does not fit a goodbye
+                await self.conversation.turn.say_error()
             if self.page.is_agent_speaking:  # the browser says when it is done
-                await self.page.finish(trace.turn_id, trace.marks)
+                await self.finish_turn(trace)
                 return
         except WebSocketDisconnect:
             return  # the browser left while we were sending

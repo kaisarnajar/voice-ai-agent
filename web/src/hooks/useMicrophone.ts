@@ -13,7 +13,7 @@ type MicrophoneEvents = {
 };
 
 export function useMicrophone(
-  isConnected: boolean,
+  isAllowed: boolean,
   { onStart, onFrame, onLost }: MicrophoneEvents,
 ) {
   const [state, setState] = useState<MicrophoneState>("off");
@@ -21,14 +21,14 @@ export function useMicrophone(
   const currentMicrophone = useRef<Microphone | null>(null);
 
   useEffect(() => {
-    if (!isConnected) return;
+    if (!isAllowed) return;
 
-    // Runs when the connection ends or the page closes.
+    // Runs when the call or the connection ends, or the page closes.
     return () => {
       currentMicrophone.current?.stop();
       setState("off");
     };
-  }, [isConnected]);
+  }, [isAllowed]);
 
   async function start() {
     const microphone = new Microphone();

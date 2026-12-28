@@ -72,5 +72,8 @@ class Page:
             {"type": "turn_done", "reply_id": reply_id, "marks": marks}
         )
 
+    async def show_call_end(self) -> None:
+        await self.send_if_open({"type": "call_ended"})
+
     async def show_problem(self, message: str) -> None:
         await self.send_if_open({"type": "turn_failed", "message": message})
