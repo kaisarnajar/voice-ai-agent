@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from server.hearing.overlap import split_into_words
 from server.hearing.yes import is_clear_yes
 from server.log import logger
+from server.tasks import RunningTasks
 from server.thinking.llm import ToolCall, ToolResult
 from server.tools.corrections import STOP_ASKING, Corrections
 from server.tools.registry import (
@@ -25,7 +26,7 @@ class ToolRunner:
         self.registry = registry
         self.corrections = Corrections()
         self.waiting_call: ToolCall | None = None  # until the user says yes
-        self.actions: set[asyncio.Task] = set()  # they are running now
+        self.actions = RunningTasks()
         self.question = ""  # what we ask the user before the waiting call
         self.is_unanswered = False  # the user said neither yes nor no to it
         self.is_only_call = True  # of the round that runs now
@@ -73,9 +74,7 @@ class ToolRunner:
             results[position] = await self.run(tool_call, has_yes)
 
         results[position] = ToolResult(tool_call.call_id, STILL_RUNNING)
-        action = asyncio.create_task(run_to_the_end())
-        self.actions.add(action)
-        action.add_done_callback(self.actions.discard)
+        action = self.actions.start(run_to_the_end())
         await asyncio.shield(action)  # an interruption stops only our waiting
 
     async def close(self) -> None:

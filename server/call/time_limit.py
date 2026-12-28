@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from server.speaking.canned import LINES
+from server.tasks import stop_task
 
 WARN_AFTER = 14 * 60.0  # seconds
 GOODBYE_AFTER = 60.0  # seconds after the warning
@@ -31,9 +32,7 @@ class TimeLimit:
 
     def stop(self) -> None:
         self.line = ""
-        # At the end of its time it stops the call, and must not cancel itself.
-        if self.task and self.task is not asyncio.current_task():
-            self.task.cancel()
+        stop_task(self.task)
 
     async def run(self) -> None:
         await self.sleep(WARN_AFTER)

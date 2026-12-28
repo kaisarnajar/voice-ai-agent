@@ -6,6 +6,7 @@ from server.errors import OUR_MISTAKE, ServiceError
 from server.log import logger
 from server.records.trace import Trace
 from server.records.usage import Usage
+from server.tasks import RunningTasks
 from server.thinking.llm import AnswerCutOff, LanguageModel, LLMRequest, ToolRequest
 
 type Piece = str | ToolRequest
@@ -54,7 +55,7 @@ class Drafts:
         self.usage = usage
         self.waiting: Draft | None = None  # until its turn is confirmed
         self.dropped = 0  # since the last request
-        self.closing_tasks: set[asyncio.Task] = set()
+        self.closing_tasks = RunningTasks()
 
     def start(self, request: LLMRequest) -> None:
         if self.waiting and self.waiting.request == request:
@@ -64,17 +65,14 @@ class Drafts:
 
     def drop(self) -> None:
         if self.waiting:
-            task = asyncio.create_task(self.waiting.drop())
-            self.closing_tasks.add(task)
-            task.add_done_callback(self.closing_tasks.discard)
+            self.closing_tasks.start(self.waiting.drop())
             self.waiting = None
             self.dropped += 1
             self.usage.wasted_drafts += 1
 
     async def close(self) -> None:
         self.drop()
-        if self.closing_tasks:
-            await asyncio.wait(self.closing_tasks)
+        await self.closing_tasks.wait()
 
     async def stream_reply(
         self, request: LLMRequest, trace: Trace

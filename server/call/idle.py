@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from server.hearing.overlap import YES_WORDS, split_into_words
+from server.tasks import stop_task
 
 CHECK_IN_AFTER = 8.0  # seconds
 GOODBYE_AFTER = 8.0  # seconds after the check-in
@@ -24,9 +25,7 @@ class IdleClock:
         self.task = asyncio.create_task(self.wait())
 
     def stop(self) -> None:
-        # Our own line also ends the waiting, and must not cancel itself.
-        if self.task and self.task is not asyncio.current_task():
-            self.task.cancel()
+        stop_task(self.task)
 
     def hear_user(self) -> None:
         self.has_checked_in = False

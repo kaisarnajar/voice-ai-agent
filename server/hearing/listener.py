@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from server.errors import OUR_MISTAKE, ServiceError, find_first_error
 from server.hearing.flux import FluxEvent, FluxSpeechToText, FluxStream, TurnChange
 from server.log import logger
+from server.tasks import RunningTasks
 
 END_TURN = None
 
@@ -25,15 +26,12 @@ class Listener:
         # Frames wait here until the connection to Flux is open.
         self.frames: asyncio.Queue[bytes | None] = asyncio.Queue()
         self.current_task: asyncio.Task | None = None
-        # A stopped task stays here until its connection is closed.
-        self.tasks: set[asyncio.Task] = set()
+        self.tasks = RunningTasks()  # a stopped one may still close its connection
 
     def start(self) -> None:
         self.stop()
         self.frames = asyncio.Queue()
-        self.current_task = asyncio.create_task(self.run(self.frames))
-        self.tasks.add(self.current_task)
-        self.current_task.add_done_callback(self.tasks.discard)
+        self.current_task = self.tasks.start(self.run(self.frames))
 
     def add(self, frame: bytes) -> None:
         if self.is_running():
@@ -54,8 +52,7 @@ class Listener:
 
     async def close(self) -> None:
         self.stop()
-        if self.tasks:
-            await asyncio.wait(self.tasks)
+        await self.tasks.wait()
 
     async def run(self, frames: asyncio.Queue[bytes | None]) -> None:
         try:

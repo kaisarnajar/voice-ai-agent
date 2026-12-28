@@ -22,6 +22,7 @@ from server.records.calls import CallLog
 from server.records.trace import Trace
 from server.records.trace_log import TraceLog
 from server.services import Services
+from server.tasks import RunningTasks, stop_task
 from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 
@@ -82,7 +83,7 @@ class Session:
         self.reply_id = 0  # the newest reply
         self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
         # An interrupted turn stays here until it has really stopped.
-        self.turn_tasks: set[asyncio.Task] = set()
+        self.turn_tasks = RunningTasks()
 
     @property
     def is_ending(self) -> bool:
@@ -332,15 +333,12 @@ class Session:
         if question and silence_ms is not None:
             trace.include_silence(silence_ms)
         self.trace_log.start_turn(trace)
-        task = asyncio.create_task(self.run_turn(question, announcement, trace))
-        self.turn_tasks.add(task)
-        task.add_done_callback(self.turn_tasks.discard)
+        self.turn_tasks.start(self.run_turn(question, announcement, trace))
 
     def stop_turn(self) -> None:
         self.drafts.drop()
-        for task in self.turn_tasks - {asyncio.current_task()}:
-            if not task.cancelling():  # it may be closing its connections already
-                task.cancel()
+        for task in self.turn_tasks:
+            stop_task(task)
 
     async def interrupt(self, known_seconds: float | None = None) -> None:
         self.stop_turn()
@@ -408,8 +406,7 @@ class Session:
             await asyncio.wait([self.warm_up_task])
         await self.listener.close()
         await self.time_limit.close()
-        if self.turn_tasks:
-            await asyncio.wait(self.turn_tasks)
+        await self.turn_tasks.wait()
         await self.drafts.close()
         await self.conversation.tool_runner.close()
         await self.conversation.compaction.close()
