@@ -92,6 +92,12 @@ class TalkOver:
         if is_agents_turn:
             self.is_over_question = self.is_agent_asking()
 
+    def start_typed_text(self) -> None:
+        """Typed words are never an echo or only a listening sound."""
+        self.agent_text = ""
+        self.has_started_over_agent = False
+        self.is_over_question = self.is_agent_asking()
+
     def update_agent_text(self) -> None:
         self.agent_text = self.find_agent_text()
 

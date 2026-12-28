@@ -35,6 +35,10 @@ class IdleClock:
         self.has_checked_in = False
         self.is_on_hold = False
 
+    def hold(self) -> None:
+        self.has_checked_in = False
+        self.is_on_hold = True
+
     async def wait(self) -> None:
         if self.has_checked_in:
             await asyncio.sleep(GOODBYE_AFTER)

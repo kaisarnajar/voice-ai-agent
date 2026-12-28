@@ -132,6 +132,15 @@ export function useVoiceAgent() {
     setTurnError("");
   }
 
+  function noteTyping() {
+    connection.sendMessage({ type: "typing" });
+  }
+
+  function sendText(text: string) {
+    const heard_seconds = stopPlayback();
+    connection.sendMessage({ type: "typed_text", text, heard_seconds });
+  }
+
   function retry() {
     setTurns([]);
     connection.retry();
@@ -147,6 +156,8 @@ export function useVoiceAgent() {
     allowSound,
     startListening,
     stop,
+    noteTyping,
+    sendText,
     readLoudness,
     retry,
   };

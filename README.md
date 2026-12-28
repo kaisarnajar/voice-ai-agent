@@ -8,6 +8,7 @@ An AI-powered voice agent that listens, understands, and responds to natural hum
 
 - Ask a question, and hear the agent answer. It notices by itself when you start and stop talking. It remembers the conversation.
 - Read everything you both said, and see how long each step of an answer took.
+- Type what is hard to hear, such as an email address. The agent still answers with its voice.
 - Talk over the agent, and it stops to listen.
 - Ask it to look things up and to do things for you. See [What it can do](#what-it-can-do).
 - The page connects to the voice server and shows the connection status.

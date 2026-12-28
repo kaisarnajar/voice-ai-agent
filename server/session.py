@@ -73,6 +73,8 @@ class Session:
         self.time_limit = TimeLimit(self.make_next_announcement, self.end_call)
         self.talk_over = TalkOver(self.page, self.conversation)
         self.state = State.LISTENING
+        self.user_lock = asyncio.Lock()  # for speech and typed text at the same time
+        self.is_speech_replaced = False  # the user typed before the sentence ended
         self.word_confidence: list[float | None] = []  # of the newest question
         self.reply_id = 0  # the newest reply
         self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
@@ -123,6 +125,13 @@ class Session:
         self.stopwatch.add(frame)
 
     async def follow_speech(self, event: FluxEvent) -> None:
+        async with self.user_lock:
+            if event.change is TurnChange.STARTED:
+                self.is_speech_replaced = False
+            if not self.is_speech_replaced:
+                await self.follow_event(event)
+
+    async def follow_event(self, event: FluxEvent) -> None:
         if event.change is TurnChange.STARTED:
             self.talk_over.start_speech(self.state is State.AGENT_TURN, self.is_ending)
         if self.state is not State.USER_SPEAKING:
@@ -140,6 +149,28 @@ class Session:
         if event.change is TurnChange.ENDED:
             self.word_confidence = event.word_confidence
             await self.finish_speech(event.text)
+
+    def wait_for_typing(self) -> None:
+        """Every key gives the user more time before the check-in."""
+        self.idle_clock.hold()
+        self.start_idle_clock()
+
+    async def answer_typed_text(self, text: str, heard_seconds: float) -> None:
+        """The page has stopped the agent's voice already."""
+        self.receive_heard_seconds(self.reply_id, heard_seconds)
+        async with self.user_lock:
+            if self.call_log.start_time is None:  # no call is running
+                return
+            self.is_speech_replaced = self.listener.is_in_turn
+            self.listener.forget_turn()
+            self.stopwatch.reset()  # the wait begins now, and not after a sound
+            self.word_confidence = []
+            self.drafts.drop()
+            self.idle_clock.reset()
+            self.talk_over.start_typed_text()
+            await self.handle(Event.INTERRUPTED, heard_seconds=heard_seconds)
+            await self.handle(Event.SPEECH_STARTED)
+            await self.finish_speech(text.strip())
 
     def update_draft(self, event: FluxEvent) -> None:
         if event.change in (TurnChange.STARTED, TurnChange.RESUMED):
@@ -211,7 +242,9 @@ class Session:
         if line:
             await self.handle(Event.ANNOUNCEMENT, line)
 
-    async def handle(self, event: Event, text: str = "") -> None:
+    async def handle(
+        self, event: Event, text: str = "", heard_seconds: float | None = None
+    ) -> None:
         self.state, action = get_next(self.state, event)
         if self.state is not State.LISTENING:
             self.idle_clock.stop()
@@ -221,7 +254,7 @@ class Session:
             case Action.FOLLOW_USER:
                 await self.page.show_state("user_speaking")
             case Action.INTERRUPT_AGENT:
-                await self.interrupt()
+                await self.interrupt(heard_seconds)
                 await self.page.show_state("user_speaking")
             case Action.START_TURN:
                 self.start_turn(question=text)
@@ -299,13 +332,15 @@ class Session:
             if not task.cancelling():  # it may be closing its connections already
                 task.cancel()
 
-    async def interrupt(self) -> None:
+    async def interrupt(self, known_seconds: float | None = None) -> None:
         self.stop_turn()
         trace = self.trace_log.take_trace(self.reply_id)
         heard_seconds = self.estimate_heard_seconds()
         try:
             if self.page.is_agent_speaking:
-                heard_seconds = await self.ask_heard_seconds()
+                if known_seconds is None:
+                    known_seconds = await self.ask_heard_seconds()
+                heard_seconds = known_seconds
         finally:  # a Stop or a closed page may end the wait
             if trace:
                 self.trace_log.save(trace, "interrupted", heard_seconds)

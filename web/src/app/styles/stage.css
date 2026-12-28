@@ -69,6 +69,28 @@
   min-height: 3.25rem; /* nothing jumps when there is no button */
 }
 
+.text-input {
+  display: flex;
+  flex: 1 1 16rem;
+  gap: 0.75rem;
+  max-width: 30rem;
+}
+
+.text-input input {
+  flex: 1;
+  width: 100%; /* so that it gets narrower on a phone */
+  padding: 0 1.25rem;
+  border: 1px solid var(--on-deep-soft);
+  border-radius: 99rem;
+  background: transparent;
+  color: var(--on-deep);
+  font: inherit;
+}
+
+.text-input input::placeholder {
+  color: var(--on-deep-soft);
+}
+
 .details {
   color: var(--on-deep-soft);
   font-size: 0.875rem;

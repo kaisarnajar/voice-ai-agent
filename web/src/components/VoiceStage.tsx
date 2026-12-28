@@ -1,6 +1,7 @@
 import { Controls } from "@/components/Controls";
 import { Details } from "@/components/Details";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TextInput } from "@/components/TextInput";
 import { Waveform, type WaveMood } from "@/components/Waveform";
 import { useMicrophone } from "@/hooks/useMicrophone";
 import type { Voice } from "@/hooks/useVoiceAgent";
@@ -53,6 +54,9 @@ export function VoiceStage({ voice }: { voice: Voice }) {
 
       <div className="stage-buttons">
         <Controls voice={voice} microphone={microphone} />
+        {microphone.state === "on" && (
+          <TextInput onType={voice.noteTyping} onSend={voice.sendText} />
+        )}
       </div>
 
       <Details speed={speed} roundTrip={roundTrip} />
