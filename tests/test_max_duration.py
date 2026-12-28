@@ -61,7 +61,7 @@ async def clock(session, services, monkeypatch):
     """The call is running."""
     clock = Clock()
     session.time_limit.sleep = clock.sleep
-    monkeypatch.setattr("server.call.session.TIME_FOR_LAST_WORDS", 0.01)
+    monkeypatch.setattr("server.call.goodbye.TIME_FOR_LAST_WORDS", 0.01)
     monkeypatch.setattr("server.call.page.LONGEST_WAIT_FOR_BROWSER", 0.01)
     services.canned_audio.save(WARNING, CLIP)
     services.canned_audio.save(GOODBYE, CLIP)

@@ -35,7 +35,7 @@ async def tea_call(browser, services, stand_in, monkeypatch):
         services.canned_audio.save(line, CLIP)
     for name in ("idle.CHECK_IN_AFTER", "idle.GOODBYE_AFTER"):
         monkeypatch.setattr(f"server.call.{name}", SILENCE)
-    monkeypatch.setattr("server.call.session.TIME_FOR_LAST_WORDS", SILENCE)
+    monkeypatch.setattr("server.call.goodbye.TIME_FOR_LAST_WORDS", SILENCE)
     session = Session(browser, services)
     session.start()
     yield session
@@ -70,7 +70,7 @@ async def test_its_other_lines_are_recognized(tea_call, browser):
 async def test_its_time_limit_ends_with_its_goodbye(tea_call, browser):
     tea_call.time_limit.line = LINES["goodbye"]
     await tea_call.make_next_announcement()
-    assert tea_call.ending_reason is EndReason.MAX_DURATION
+    assert tea_call.goodbye.reason is EndReason.MAX_DURATION
 
 
 @pytest.mark.asyncio

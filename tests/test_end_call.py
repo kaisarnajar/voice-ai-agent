@@ -31,7 +31,7 @@ ENDING = [GOODBYE, ToolRequest(GOODBYE, [END])]
 
 @pytest.fixture(autouse=True)
 def short_wait(monkeypatch):
-    monkeypatch.setattr("server.call.session.TIME_FOR_LAST_WORDS", SILENCE)
+    monkeypatch.setattr("server.call.goodbye.TIME_FOR_LAST_WORDS", SILENCE)
 
 
 @pytest_asyncio.fixture
@@ -120,11 +120,11 @@ async def test_a_draft_does_not_end_the_call(call, browser, reply_with):  # noqa
     await say(call, "Thanks", TurnChange.STARTED)
     await say(call, "Thanks, bye", TurnChange.PROBABLY_ENDED)
     await asyncio.sleep(0.02)
-    assert not call.is_ending
+    assert not call.goodbye.is_active
     await say(call, "Thanks, bye", TurnChange.RESUMED)
     await say(call, "Thanks, bye the way, a question.", TurnChange.ENDED)
     await finish_reply(call, browser)
-    assert not call.is_ending
+    assert not call.goodbye.is_active
 
 
 @pytest.mark.asyncio
@@ -157,7 +157,7 @@ async def test_an_open_question_is_not_forgotten(
     await finish_reply(call, browser)
     await say_everything(call, words)
     await browser.wait_for("turn_done")
-    assert call.is_ending is not is_refused
+    assert call.goodbye.is_active is not is_refused
     assert len(stand_in.requests) == (3 if is_refused else 2)
     assert saved == []
 

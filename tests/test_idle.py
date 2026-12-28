@@ -44,7 +44,7 @@ async def wait_long():
 async def say_goodbye(session, browser, monkeypatch, clip=CLIP):
     """The user says nothing after the check-in."""
     monkeypatch.setattr("server.call.idle.GOODBYE_AFTER", SILENCE)
-    monkeypatch.setattr("server.call.session.TIME_FOR_LAST_WORDS", SILENCE)
+    monkeypatch.setattr("server.call.goodbye.TIME_FOR_LAST_WORDS", SILENCE)
     if clip:
         session.conversation.services.canned_audio.save(GOODBYE, clip)
     await wait_long()
@@ -267,7 +267,7 @@ async def test_after_the_goodbye_the_user_can_start_again(goodbye, browser):
 
 @pytest.mark.asyncio
 async def test_the_call_ends_when_the_browser_says_nothing(call, browser, monkeypatch):
-    monkeypatch.setattr("server.call.session.LONGEST_WAIT_AFTER_GOODBYE", -0.6)
+    monkeypatch.setattr("server.call.goodbye.LONGEST_WAIT_AFTER_GOODBYE", -0.6)
     await say_goodbye(call, browser, monkeypatch)
     assert not has_ended(browser)
     await browser.wait_for("call_ended")

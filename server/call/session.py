@@ -7,6 +7,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from server.audio import FRAME_MS
 from server.call.conversation import Conversation
 from server.call.end_reason import EndReason
+from server.call.goodbye import Goodbye
 from server.call.idle import IdleClock
 from server.call.page import Page
 from server.call.state import Action, Event, State, get_next
@@ -26,8 +27,6 @@ from server.tasks import RunningTasks, stop_task
 from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 
-LONGEST_WAIT_AFTER_GOODBYE = 5.0  # seconds, the user may pause it for 3
-TIME_FOR_LAST_WORDS = 1.0  # seconds, a voice is noticed a moment late
 LONGEST_SOUND_DELAY = 5.0  # seconds, anything longer is a mistake
 LONGEST_WARM_UP = 5.0  # seconds
 
@@ -57,9 +56,6 @@ class Session:
         self.trace_log = TraceLog()
         self.call_log = CallLog(self.trace_log.call_id, self.usage, services.limits)
         self.has_greeted = False
-        # Only while the newest reply is a goodbye.
-        self.ending_reason: EndReason | None = None
-        self.goodbye_was_played = asyncio.Event()
         self.announcements: list[str] = []  # they wait until nobody talks
         self.received = ReceivedAudio()
         self.listener = Listener(
@@ -75,6 +71,7 @@ class Session:
         )
         self.is_muted = False
         self.talk_over = TalkOver(self.page, self.conversation)
+        self.goodbye = Goodbye(self.page, self.listener, self.talk_over)
         self.state = State.LISTENING
         self.user_lock = asyncio.Lock()  # for speech and typed text at the same time
         self.is_speech_replaced = False  # the user typed before the sentence ended
@@ -82,10 +79,6 @@ class Session:
         self.reply_id = 0  # the newest reply
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks = RunningTasks()
-
-    @property
-    def is_ending(self) -> bool:
-        return self.ending_reason is not None
 
     def start(self) -> None:
         self.call_log.start()
@@ -136,7 +129,9 @@ class Session:
 
     async def follow_event(self, event: FluxEvent) -> None:
         if event.change is TurnChange.STARTED:
-            self.talk_over.start_speech(self.state is State.AGENT_TURN, self.is_ending)
+            self.talk_over.start_speech(
+                self.state is State.AGENT_TURN, self.goodbye.is_active
+            )
         if self.state is not State.USER_SPEAKING:
             self.talk_over.update_agent_text()
         if self.talk_over.get_user_text(event.text):
@@ -220,8 +215,8 @@ class Session:
     async def finish_playback(self, reply_id: int) -> None:
         if reply_id != self.reply_id:
             return
-        if self.is_ending:  # finish_goodbye does the rest
-            self.goodbye_was_played.set()
+        if self.goodbye.is_active:  # finish_turn does the rest
+            self.goodbye.was_played.set()
         else:
             await self.end_reply()
 
@@ -258,7 +253,7 @@ class Session:
         if self.state is not State.LISTENING:
             self.idle_clock.stop()
         if self.state is State.USER_SPEAKING:
-            self.ending_reason = None
+            self.goodbye.cancel()
         match action:
             case Action.FOLLOW_USER:
                 await self.page.show_state("user_speaking")
@@ -279,7 +274,7 @@ class Session:
         self.drafts.drop()
         # What Flux heard during the agent's turn is not a new question.
         self.listener.forget_turn()
-        if self.is_ending:
+        if self.goodbye.is_active:
             await self.end_call()
             return
         await self.page.show_state("listening")
@@ -287,12 +282,12 @@ class Session:
         self.start_idle_clock()
 
     def start_ending(self, reason: str) -> None:
-        self.ending_reason = EndReason(reason)
+        self.goodbye.start(EndReason(reason))
 
     async def end_call(self) -> None:
         # A yes in the next call must not approve it.
         self.conversation.tool_runner.confirmation.forget()
-        reason = self.ending_reason or EndReason.MAX_DURATION
+        reason = self.goodbye.reason or EndReason.MAX_DURATION
         await self.page.show_call_end(reason)
         await self.stop(self.page.estimate_heard_seconds(), reason)
 
@@ -309,20 +304,17 @@ class Session:
             self.conversation.interrupt(self.reply_id, heard_seconds)
         self.finish_call_log(heard_seconds, reason)
         self.stopwatch.reset()
-        self.ending_reason = None
+        self.goodbye.cancel()
         self.state = State.LISTENING
         await self.page.show_state("listening")
         await self.make_next_announcement()
 
     def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
-        self.ending_reason = None
+        self.goodbye.cancel()
         if announcement == self.lines["goodbye"]:
             is_over = self.time_limit.is_over()
-            self.ending_reason = (
-                EndReason.MAX_DURATION if is_over else EndReason.SILENCE
-            )
-        self.goodbye_was_played.clear()
+            self.goodbye.start(EndReason.MAX_DURATION if is_over else EndReason.SILENCE)
         trace = Trace(turn_id=self.reply_id)
         self.talk_over.start_reply(trace)
         if question:
@@ -359,7 +351,7 @@ class Session:
         is_interrupting = self.page.heard_seconds is not None
         if self.state is State.AGENT_TURN or is_interrupting:
             self.record_reply(heard_seconds)
-        self.call_log.finish(self.ending_reason or reason)
+        self.call_log.finish(self.goodbye.reason or reason)
 
     def record_reply(self, heard_seconds: float) -> None:
         turn = self.conversation.turn
@@ -412,21 +404,9 @@ class Session:
     async def finish_turn(self, trace: Trace) -> None:
         needs_yes = self.conversation.needs_yes()
         await self.page.finish(trace.turn_id, trace.marks, needs_yes)
-        if self.is_ending:
-            await self.finish_goodbye()
-
-    async def finish_goodbye(self) -> None:
-        """An interruption cancels this, and then the call stays open."""
-        seconds_left = self.page.read_seconds_left()
-        try:
-            async with asyncio.timeout(seconds_left + LONGEST_WAIT_AFTER_GOODBYE):
-                await self.goodbye_was_played.wait()
-                await asyncio.sleep(TIME_FOR_LAST_WORDS)
-                while self.listener.is_in_turn or self.talk_over.is_paused:
-                    await asyncio.sleep(0.1)  # until we know the words
-        except TimeoutError:
-            logger.warning("The goodbye took too long")
-        await self.end_reply()
+        if self.goodbye.is_active:
+            await self.goodbye.wait_until_over()
+            await self.end_reply()
 
     async def show_turn_problem(self, trace: Trace, message: str) -> None:
         self.trace_log.end_turn(trace.turn_id, "failed")
@@ -435,7 +415,7 @@ class Session:
         if not is_newest or self.state is not State.AGENT_TURN:
             return  # the user has interrupted or stopped it
         try:
-            if not self.is_ending:  # its "try again" does not fit a goodbye
+            if not self.goodbye.is_active:  # its "try again" does not fit a goodbye
                 await self.conversation.turn.say_error()
             if self.page.is_agent_speaking:  # the browser says when it is done
                 await self.finish_turn(trace)
