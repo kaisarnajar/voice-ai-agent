@@ -1,5 +1,7 @@
 import re
 
+from server.code_blocks import FIRST_LINE, find_code_end
+
 # One of . ? ! (and maybe a closing quote) before a space, or a new line.
 POSSIBLE_END = re.compile(r"""[.?!]["'”’)\]]*\s|\n""")
 
@@ -34,7 +36,7 @@ def find_end(text: str) -> int | None:
     # A dot at the very end is not enough: "3." may still become "3.14".
     for match in POSSIBLE_END.finditer(text[:MAX_LENGTH]):
         if "\n" in match.group():
-            return match.end()
+            return find_line_end(text, match.end())
         words = text[: match.start() + 1].split()
         if not is_abbreviation_or_list_number(words):
             return match.end()
@@ -42,6 +44,15 @@ def find_end(text: str) -> int | None:
     if len(text) > MAX_LENGTH:
         return find_cut(text)
     return None
+
+
+def find_line_end(text: str, line_end: int) -> int | None:
+    code_start = FIRST_LINE.search(text[:line_end])
+    if code_start is None:
+        return line_end
+    if code_start.start() > 0:
+        return code_start.start()  # first the words before the code
+    return find_code_end(text, code_start)
 
 
 def is_abbreviation_or_list_number(words: list[str]) -> bool:

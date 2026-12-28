@@ -1,12 +1,24 @@
 import re
 
+from server.code_blocks import is_code_block
+
+CODE_LINE = "The code is on the screen."
+
 LINE_START = re.compile(r"^(?:(?:#{1,6}|>)\s+)+")  # as in "## Tea" or "> Tea"
+# A number stays, because it sounds right. "- 5 degrees" may be a minus.
+BULLET = re.compile(r"^(?:-\s+(?!\d)|[*•]\s+)")
+LIST_ITEM = re.compile(r"^(?:[-*•]|\d{1,2}[.)])\s+\S")
+END_MARK = re.compile(r"""[.?!:;,…]["'”’)\]]*$""")
 # As in "[tea](https://a.b/tea_(drink))", and with "!" in front for an image.
 LINK = re.compile(r"!?\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)")
-CODE = re.compile(r"`+([^`]+)`+")  # as in "`print`"
 # Only around whole words, so "snake_case", "2 * 3" and web addresses are safe.
 BOLD = re.compile(r"(?<![\w/=])(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1(?!\w)")
-ITALIC = re.compile(r"(?<![\w/=])([*_])(?=\S)(.+?)(?<=\S)\1(?!\w)")
+ITALIC = re.compile(r"(?<![\w/=*])([*_])(?=[^\s*])(.+?)(?<=[^\s*])\1(?![\w*])")
+# Left over when the bold part goes on in another sentence.
+LONE_START = re.compile(
+    r"(?<![\w/=*])(?:\*{2,3}(?!kwargs\b)|__|~~)(?=[^\W\d]|[\"'“‘(])"
+)
+LONE_END = re.compile(r"(?<=[^\s*])(?:\*{2,3}|__|~~)(?=[\s.,;:!?)]|$)")
 # Without the music signs, as in "C♯". The second part is left over from "1️⃣".
 EMOJI = re.compile(
     " ?[\U0001f000-\U0001fbff\u2600-\u266c\u2670-\u27bf\u2b00-\u2bff\u231a-\u23ff]"
@@ -17,18 +29,26 @@ SHARP = re.compile(r"\b([A-G])#(?!\w)")  # as in "C#" or "F# minor"
 
 def make_speakable(text: str) -> str:
     """Only for the voice. The page and the memory keep the written text."""
-    text = remove_markdown(text)
+    if is_code_block(text):
+        return CODE_LINE
+    text = LINE_START.sub("", text)
+    is_list_item = LIST_ITEM.match(text)
+    text = remove_markdown(BULLET.sub("", text))
     text = EMOJI.sub("", text)
     text = SHARP.sub(r"\1 sharp", text)
-    return text.strip()
+    text = text.strip()
+    if is_list_item and not END_MARK.search(text):
+        return f"{text}."
+    return text
 
 
 def remove_markdown(text: str) -> str:
-    text = LINE_START.sub("", text)
     text = LINK.sub(r"\1", text)
-    text = CODE.sub(r"\1", text)
+    text = text.replace("`", "")
     text = BOLD.sub(r"\2", text)
-    return ITALIC.sub(r"\2", text)
+    text = ITALIC.sub(r"\2", text)
+    text = LONE_START.sub("", text)
+    return LONE_END.sub("", text)
 
 
 def has_words(text: str) -> bool:

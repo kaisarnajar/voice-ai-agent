@@ -2,6 +2,7 @@ import math
 from collections.abc import Sequence
 from itertools import accumulate
 
+from server.code_blocks import is_code_block
 from server.speech_text import make_speakable
 
 INTERRUPTED = "[the user interrupted here]"
@@ -83,6 +84,8 @@ def keep_heard(
 
 
 def cut_sentence(sentence: str, heard_share: float) -> str:
+    if is_code_block(sentence):
+        return sentence  # all of it is on the screen
     words = sentence.split()
     heard_words = words[: round(len(words) * heard_share)]
     if len(heard_words) == len(words):

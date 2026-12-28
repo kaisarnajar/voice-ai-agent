@@ -4,6 +4,7 @@ from contextlib import aclosing
 from dataclasses import replace
 
 from server.audio import TTS_BYTES_PER_SECOND
+from server.code_blocks import is_code_block
 from server.errors import ServiceError
 from server.fillers import Fillers
 from server.llm import (
@@ -166,7 +167,9 @@ class Turn:
                         await self.hand_over(sentence)
             last_sentence = splitter.finish()
         except AnswerCutOff:
-            last_sentence = ""  # it stops in the middle, so we leave it out
+            last_sentence = splitter.finish()
+            if not is_code_block(last_sentence):
+                last_sentence = ""  # it stops in the middle, so we leave it out
 
         if last_sentence:
             await self.hand_over(last_sentence)

@@ -60,6 +60,7 @@
 }
 
 .bubble.agent {
+  white-space: pre-wrap; /* keeps the lines of code */
   border-radius: 1.25rem 1.25rem 1.25rem 0.3rem;
   background: var(--paper-raised);
 }

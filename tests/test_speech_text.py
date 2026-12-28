@@ -1,6 +1,7 @@
 import pytest
 
-from server.speech_text import has_words, make_speakable
+from server.llm import AnswerCutOff
+from server.speech_text import CODE_LINE, has_words, make_speakable
 from server.spoken_answer import INTERRUPTED, SpokenAnswer
 from server.turn import APOLOGY
 
@@ -119,3 +120,82 @@ async def test_positions_are_right_after_a_sentence_without_words(
     assert answer.get_text_between(1.5, 2) == "Two?"
     assert answer.is_asking(1.5)
     assert not answer.is_asking(0.5)
+
+
+@pytest.mark.parametrize(
+    ("written", "spoken"),
+    [
+        ("- Green tea", "Green tea."),
+        ("* **Tea**: hot", "Tea: hot."),
+        ("• Is it hot?", "Is it hot?"),
+        ('- He said "Hi."', 'He said "Hi."'),
+        ("1. Sit down", "1. Sit down."),
+        ("2) Rest!", "2) Rest!"),
+        ("- 5 degrees", "- 5 degrees."),
+        ("1.5 litres", "1.5 litres"),
+        ("2024. That was long ago", "2024. That was long ago"),
+        ("-5 degrees", "-5 degrees"),
+    ],
+)
+def test_a_list_item_is_a_sentence(written, spoken):
+    assert make_speakable(written) == spoken
+
+
+@pytest.mark.parametrize(
+    ("written", "spoken"),
+    [
+        ("**Hello there.", "Hello there."),
+        ("How are you?**", "How are you?"),
+        ("It is **very good.", "It is very good."),
+        ("Yes, it is**.", "Yes, it is."),
+        ("***Hello there.", "Hello there."),
+        ("__Hello ~~there.", "Hello there."),
+        ("Run `git status.", "Run git status."),
+        ("2 ** 3 is 8, and 2**3 too.", "2 ** 3 is 8, and 2**3 too."),
+        ("Use **kwargs.", "Use **kwargs."),
+        ("5 * 3 is 15.", "5 * 3 is 15."),
+    ],
+)
+def test_a_marker_without_its_partner_is_not_spoken(written, spoken):
+    assert make_speakable(written) == spoken
+
+
+CODE = "```python\nprint(1)\n\nprint(2)\n```"
+
+
+@pytest.mark.asyncio
+async def test_code_is_shown_and_remembered_but_not_spoken(
+    ask, conversation, page, reply_with
+):
+    reply_with(["Here it is:\n``", "`python\nprint(1)\n\npri", "nt(2)\n```\nOkay?"])
+    await ask()
+
+    played = [event[1].decode() for event in page.events if event[0] == "play"]
+    assert played == ["Here it is:", CODE_LINE, "Okay?"]
+    assert ("sentence", CODE) in page.events
+    memory = conversation.memory.messages[-1]["content"]
+    assert memory == f"Here it is: {CODE} Okay?"
+
+    answer = conversation.turn.answer  # each sentence sounds for 1 second
+    assert answer.get_heard_text(1.0) == f"Here it is: {INTERRUPTED}"
+    assert answer.get_heard_text(1.5) == f"Here it is: {CODE} {INTERRUPTED}"
+    assert answer.get_text_between(1.2, 1.8) == CODE_LINE
+    assert answer.is_asking(2.5)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("is_cut_off", [True, False])
+async def test_code_that_never_ends_is_shown(
+    ask, conversation, page, stand_in, monkeypatch, is_cut_off
+):
+    async def stream_reply(request):
+        yield "```python\nprint(1). pri"
+        if is_cut_off:
+            raise AnswerCutOff
+
+    monkeypatch.setattr(stand_in, "stream_reply", stream_reply)
+    await ask()
+
+    assert ("play", CODE_LINE.encode()) in page.events
+    memory = conversation.memory.messages[-1]["content"]
+    assert memory == "```python\nprint(1). pri"

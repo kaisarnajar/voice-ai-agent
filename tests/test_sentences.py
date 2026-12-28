@@ -42,6 +42,18 @@ def test_a_sentence_comes_out_as_soon_as_it_is_complete():
         ("I have 12. You have 3.", ["I have 12.", "You have 3."]),
         ("Two tips:\n\n- Drink\n- Sleep", ["Two tips:", "- Drink", "- Sleep"]),
         ("Ask the Dr.\nThen rest.", ["Ask the Dr.", "Then rest."]),
+        ("Hi:\n\n```py\na. b\n\nc\n```\nOk.", ["Hi:", "```py\na. b\n\nc\n```", "Ok."]),
+        ("Hi: ```\na\n```\n", ["Hi:", "```\na\n```"]),
+        ("Hi. ~~~ sh\n```\na\n~~~ \nOk.", ["Hi.", "~~~ sh\n```\na\n~~~", "Ok."]),
+        ("````\n```\na\n```\n````\nOk.", ["````\n```\na\n```\n````", "Ok."]),
+        (
+            "1. Run:\n   ```\n   a\n   ```\n2. Ok",
+            ["1. Run:", "```\n   a\n   ```", "2. Ok"],
+        ),
+        ("```\na\n```\n```\nb\n```\n", ["```\na\n```", "```\nb\n```"]),
+        ("```\nIt never. Ends", ["```\nIt never. Ends"]),
+        ("Use ```a``` here.\nOk.", ["Use ```a``` here.", "Ok."]),
+        ("Use ``` for code. Ok.", ["Use ``` for code.", "Ok."]),
     ],
 )
 def test_the_size_of_the_pieces_does_not_matter(text, sentences):
@@ -78,3 +90,9 @@ def test_text_without_any_space_is_cut_too():
     sentences = split(text)
     assert split(*text) == sentences
     assert [len(sentence) for sentence in sentences] == [MAX_LENGTH, MAX_LENGTH, 10]
+
+
+def test_a_long_code_block_is_not_cut():
+    code = "```python\n" + "print(1). \n" * 200 + "```"
+    text = f"Here it is: {code}\nDone."
+    assert split(text) == split(*text) == ["Here it is:", code, "Done."]
