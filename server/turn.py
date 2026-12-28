@@ -20,6 +20,7 @@ from server.prompts import ANSWER_NOW
 from server.sentences import SentenceSplitter
 from server.services import Services
 from server.speculation import Drafts
+from server.speech_text import make_speakable
 from server.spoken_answer import SpokenAnswer, estimate_ends
 from server.tools.runner import ToolRunner
 from server.trace import Trace
@@ -185,7 +186,7 @@ class Turn:
         self.trace.mark_first("first_sentence")
         self.has_new_sentence.set()
         # Before any waiting, so an answer and a filler keep their order.
-        self.sentences.put_nowait(sentence)
+        self.sentences.put_nowait(make_speakable(sentence))
         await self.page.show_sentence(sentence)
 
     async def speak(self) -> None:

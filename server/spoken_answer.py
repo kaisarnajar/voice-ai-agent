@@ -2,6 +2,8 @@ import math
 from collections.abc import Sequence
 from itertools import accumulate
 
+from server.speech_text import make_speakable
+
 INTERRUPTED = "[the user interrupted here]"
 
 
@@ -34,14 +36,14 @@ class SpokenAnswer:
         return keep_heard(self.get_final_sentences(), ends, heard_seconds - start)
 
     def get_text_between(self, start: float, end: float) -> str:
-        """Every sentence that is spoken in this part of the sound."""
+        """What the voice says in this part of the sound."""
         sentences = []
         sentence_start = 0.0
         # A sentence that is still being made has no end yet.
         sentence_ends = [*self.sentence_ends, math.inf]
         for sentence, sentence_end in zip(self.sentences, sentence_ends, strict=False):
             if sentence_start <= end and sentence_end >= start:
-                sentences.append(sentence)
+                sentences.append(make_speakable(sentence))
             sentence_start = sentence_end
         return " ".join(sentences)
 
