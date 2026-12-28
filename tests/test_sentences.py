@@ -36,6 +36,7 @@ def test_a_sentence_comes_out_as_soon_as_it_is_complete():
         ("One. ", ["One."]),
         ("", []),
         ("Ask Dr. Smith. He knows.", ["Ask Dr. Smith.", "He knows."]),
+        ("It costs Rs. 500. Buy it.", ["It costs Rs. 500.", "Buy it."]),
         ("Eat fruit (e.g. apples). Drink.", ["Eat fruit (e.g. apples).", "Drink."]),
         ("1. Sit down. 2. Rest.", ["1. Sit down.", "2. Rest."]),
         ("It was 1969. Then it ended.", ["It was 1969.", "Then it ended."]),

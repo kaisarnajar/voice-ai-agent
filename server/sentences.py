@@ -5,7 +5,9 @@ from server.code_blocks import FIRST_LINE, find_code_end
 # One of . ? ! (and maybe a closing quote) before a space, or a new line.
 POSSIBLE_END = re.compile(r"""[.?!]["'”’)\]]*\s|\n""")
 
-ABBREVIATIONS = {"dr.", "mr.", "mrs.", "ms.", "prof.", "st.", "vs.", "e.g.", "i.e."}
+ABBREVIATIONS = {
+    "dr.", "mr.", "mrs.", "ms.", "prof.", "st.", "vs.", "e.g.", "i.e.", "rs.",
+}  # fmt: skip
 
 LIST_NUMBER = re.compile(r"\d{1,2}\.")  # as in "1. Open the app"
 

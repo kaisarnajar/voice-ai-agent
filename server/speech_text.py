@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from server.code_blocks import is_code_block
 from server.dates import name_months
+from server.money import speak_amounts
 
 CODE_LINE = "The code is on the screen."
 
@@ -48,6 +49,7 @@ def make_speakable(text: str, rules: SpeechRules = DEFAULT_RULES) -> str:
     text = remove_markdown(BULLET.sub("", text))
     text = EMOJI.sub("", text)
     text = name_months(text, rules.date_order)
+    text = speak_amounts(text)
     text = SHARP.sub(r"\1 sharp", text)
     text = text.strip()
     if is_list_item and not END_MARK.search(text):
