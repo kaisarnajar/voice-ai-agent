@@ -114,6 +114,8 @@ async def handle_text_message(ws: WebSocket, session: Session, text: str) -> Non
             await session.finish_playback(message["reply_id"])
         case "playback_stopped":
             session.receive_heard_seconds(message["reply_id"], message["heard_seconds"])
+        case "mute":
+            session.set_muted(message["is_muted"])
         case "typing":
             session.wait_for_typing()
         case "typed_text":

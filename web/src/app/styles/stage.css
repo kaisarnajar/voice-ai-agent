@@ -19,6 +19,12 @@
   letter-spacing: -0.01em;
 }
 
+.call-time {
+  margin-left: auto;
+  color: var(--on-deep-soft);
+  font-variant-numeric: tabular-nums;
+}
+
 .stage-title {
   font-size: clamp(2.75rem, 6.5vw, 5.5rem);
   font-weight: 600;

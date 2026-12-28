@@ -132,6 +132,10 @@ export function useVoiceAgent() {
     setTurnError("");
   }
 
+  function noteMute(is_muted: boolean) {
+    connection.sendMessage({ type: "mute", is_muted });
+  }
+
   function noteTyping() {
     connection.sendMessage({ type: "typing" });
   }
@@ -156,6 +160,7 @@ export function useVoiceAgent() {
     allowSound,
     startListening,
     stop,
+    noteMute,
     noteTyping,
     sendText,
     readLoudness,

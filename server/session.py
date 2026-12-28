@@ -73,6 +73,7 @@ class Session:
         self.time_limit = TimeLimit(
             self.make_next_announcement, self.end_call, lines=self.lines
         )
+        self.is_muted = False
         self.talk_over = TalkOver(self.page, self.conversation)
         self.state = State.LISTENING
         self.user_lock = asyncio.Lock()  # for speech and typed text at the same time
@@ -89,6 +90,7 @@ class Session:
 
     def start(self) -> None:
         self.call_log.start()
+        self.is_muted = False
         self.talk_over.start_call()
         self.listener.start()
         self.time_limit.start()
@@ -102,8 +104,8 @@ class Session:
             await self.announce(self.lines["greeting"])
 
     def start_idle_clock(self) -> None:
-        # A user with a timer is silent on purpose.
-        is_waiting = self.state is State.LISTENING and not self.timers.timers
+        is_silent_on_purpose = self.is_muted or self.timers.timers
+        is_waiting = self.state is State.LISTENING and not is_silent_on_purpose
         if is_waiting and self.listener.is_running():
             self.idle_clock.start()
 
@@ -151,6 +153,12 @@ class Session:
         if event.change is TurnChange.ENDED:
             self.word_confidence = event.word_confidence
             await self.finish_speech(event.text)
+
+    def set_muted(self, is_muted: bool) -> None:
+        self.is_muted = is_muted
+        self.idle_clock.stop()
+        self.idle_clock.hear_user()
+        self.start_idle_clock()
 
     def wait_for_typing(self) -> None:
         """Every key gives the user more time before the check-in."""

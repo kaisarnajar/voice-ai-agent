@@ -10,6 +10,7 @@ NO_REPLY_ID = "playback_done needs a whole number in 'reply_id'"
 NO_HEARD_SECONDS = "stop needs a number in 'heard_seconds'"
 STOPPED_NO_REPLY_ID = "playback_stopped needs a whole number in 'reply_id'"
 STOPPED_NO_HEARD_SECONDS = "playback_stopped needs a number in 'heard_seconds'"
+NO_IS_MUTED = "mute needs true or false in 'is_muted'"
 NO_TEXT = "typed_text needs 1 to 500 characters"
 TYPED_NO_HEARD_SECONDS = "typed_text needs a number in 'heard_seconds'"
 
@@ -33,6 +34,7 @@ TYPED_NO_HEARD_SECONDS = "typed_text needs a number in 'heard_seconds'"
         ('{"type": "sound_started", "reply_id": 1}', NO_SOUND_START),
         ('{"type": "playback_done", "reply_id": "1"}', NO_REPLY_ID),
         ('{"type": "playback_done", "reply_id": true}', NO_REPLY_ID),
+        ('{"type": "mute", "is_muted": 1}', NO_IS_MUTED),
         ('{"type": "typed_text", "text": 5}', NO_TEXT),
         ('{"type": "typed_text", "text": "  "}', NO_TEXT),
         ('{"type": "typed_text", "text": "%s"}' % ("a" * 501), NO_TEXT),

@@ -426,3 +426,22 @@ async def test_no_task_is_left_after_the_call(call):
 )
 def test_some_words_only_say_that_the_user_is_there(text, is_present):
     assert is_only_present(text) is is_present
+
+
+@pytest.mark.asyncio
+async def test_a_muted_user_gets_no_check_in(call, browser):
+    call.set_muted(True)
+    await wait_long()
+    assert get_sentences(browser) == []
+    call.set_muted(False)
+    await wait_long()
+    assert get_sentences(browser) == [CHECK_IN]
+
+
+@pytest.mark.asyncio
+async def test_the_next_call_is_not_muted(call, browser):
+    call.set_muted(True)
+    await call.stop(0.0)
+    call.start()
+    await wait_long()
+    assert get_sentences(browser) == [CHECK_IN]

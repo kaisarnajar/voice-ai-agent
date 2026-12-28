@@ -1,3 +1,4 @@
+import { CallTime } from "@/components/CallTime";
 import { Controls } from "@/components/Controls";
 import { Details } from "@/components/Details";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -16,6 +17,7 @@ export function VoiceStage({ voice }: { voice: Voice }) {
   const microphone = useMicrophone(isConnected && voice.endReason === null, {
     onStart: voice.startListening,
     onFrame: sendFrame,
+    onMute: voice.noteMute,
     onLost: voice.stop,
   });
 
@@ -23,6 +25,7 @@ export function VoiceStage({ voice }: { voice: Voice }) {
     status,
     microphoneState: microphone.state,
     microphoneError: microphone.errorName,
+    isMuted: microphone.state === "on" && microphone.isMuted,
     turnState: voice.turnState,
     turnError: voice.turnError,
     endReason: voice.endReason,
@@ -37,6 +40,7 @@ export function VoiceStage({ voice }: { voice: Voice }) {
     <section className="stage">
       <header className="stage-header">
         <h1 className="stage-name">Voice AI Agent</h1>
+        {microphone.state === "on" && <CallTime />}
         <StatusBadge status={status} />
       </header>
 

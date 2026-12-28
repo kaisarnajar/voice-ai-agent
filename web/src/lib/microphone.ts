@@ -54,6 +54,13 @@ export class Microphone {
     return this.meter?.read() ?? 0;
   }
 
+  mute(isMuted: boolean) {
+    // A muted track goes on as silence, so the server still gets sound.
+    for (const track of this.stream?.getTracks() ?? []) {
+      track.enabled = !isMuted;
+    }
+  }
+
   stop() {
     if (this.isStopped) return;
     this.isStopped = true;

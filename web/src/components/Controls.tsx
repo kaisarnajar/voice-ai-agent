@@ -34,9 +34,14 @@ export function Controls({ voice, microphone }: ControlsProps) {
   }
   if (microphone.state === "on") {
     return (
-      <Button onClick={stop} isQuiet>
-        Stop
-      </Button>
+      <>
+        <Button onClick={stop} isQuiet>
+          Stop
+        </Button>
+        <Button onClick={microphone.toggleMute} isQuiet>
+          {microphone.isMuted ? "Unmute" : "Mute"}
+        </Button>
+      </>
     );
   }
   return null;

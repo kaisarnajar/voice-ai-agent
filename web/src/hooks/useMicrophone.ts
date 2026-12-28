@@ -9,15 +9,17 @@ export type MicrophoneControl = ReturnType<typeof useMicrophone>;
 type MicrophoneEvents = {
   onStart: () => void;
   onFrame: (frame: AudioFrame) => void;
+  onMute: (isMuted: boolean) => void;
   onLost: () => void;
 };
 
 export function useMicrophone(
   isAllowed: boolean,
-  { onStart, onFrame, onLost }: MicrophoneEvents,
+  { onStart, onFrame, onMute, onLost }: MicrophoneEvents,
 ) {
   const [state, setState] = useState<MicrophoneState>("off");
   const [errorName, setErrorName] = useState("");
+  const [isMuted, setIsMuted] = useState(false);
   const currentMicrophone = useRef<Microphone | null>(null);
 
   useEffect(() => {
@@ -34,6 +36,7 @@ export function useMicrophone(
     const microphone = new Microphone();
     currentMicrophone.current = microphone;
     setState("starting");
+    setIsMuted(false);
 
     function fail(name: string) {
       microphone.stop();
@@ -66,9 +69,15 @@ export function useMicrophone(
     setState("off");
   }
 
+  function toggleMute() {
+    currentMicrophone.current?.mute(!isMuted);
+    setIsMuted(!isMuted);
+    onMute(!isMuted);
+  }
+
   function readLoudness() {
     return currentMicrophone.current?.readLoudness() ?? 0;
   }
 
-  return { state, errorName, start, stop, readLoudness };
+  return { state, errorName, isMuted, start, stop, toggleMute, readLoudness };
 }

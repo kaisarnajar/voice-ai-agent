@@ -6,6 +6,7 @@ const ENDED = {
   status: "connected",
   microphoneState: "off",
   microphoneError: "",
+  isMuted: false,
   turnState: "listening",
   turnError: "",
   endReason: "silence",
@@ -42,4 +43,11 @@ test("a refused call gets a clear reason", () => {
   assert.match(busy.text, /Press Start again/);
   const spent = chooseMessage({ ...ENDED, endReason: "spending_limit" });
   assert.match(spent.text, /limit for today/);
+});
+
+test("a muted user learns how to go on", () => {
+  const muted = { ...ENDED, endReason: null, microphoneState: "on", isMuted: true } as const;
+  assert.match(chooseMessage(muted).text, /Press Unmute/);
+  const speaking = chooseMessage({ ...muted, turnState: "speaking" });
+  assert.doesNotMatch(speaking.text, /start talking/);
 });

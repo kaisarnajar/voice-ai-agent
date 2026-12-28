@@ -2,7 +2,7 @@ import json
 
 from server.audio import FRAME_BYTES, MIC_RATE
 
-PROTOCOL_VERSION = 19  # raise this when the messages change
+PROTOCOL_VERSION = 20  # raise this when the messages change
 LONGEST_TEXT = 500  # characters, as in TextInput.tsx
 
 ACCEPTED_FORMAT = {
@@ -44,6 +44,8 @@ def read_text_message(text: str) -> dict:
         case "typed_text":
             check_text(message)
             check_number(message, "heard_seconds")
+        case "mute":
+            check_yes_or_no(message, "is_muted")
         case "start" | "typing":
             pass
         case _:
@@ -65,6 +67,11 @@ def check_number(message: dict, name: str) -> None:
 
 def is_number(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def check_yes_or_no(message: dict, name: str) -> None:
+    if not isinstance(message.get(name), bool):
+        raise MessageError(f"{message['type']} needs true or false in '{name}'")
 
 
 def check_reply_id(message: dict) -> None:

@@ -7,6 +7,7 @@ type Situation = {
   status: Status;
   microphoneState: MicrophoneState;
   microphoneError: string;
+  isMuted: boolean;
   turnState: TurnState;
   turnError: string;
   endReason: string | null; // null: the call has not ended
@@ -47,11 +48,7 @@ export function chooseMessage(now: Situation) {
     return { title: "Let me think…", text: "The answer is on its way." };
   }
   if (now.turnState === "speaking") {
-    const canStop = now.microphoneState === "on";
-    return {
-      title: "Speaking.",
-      text: canStop ? "Press Stop to end the answer." : "",
-    };
+    return { title: "Speaking.", text: explainInterruption(now) };
   }
   if (now.turnError) return { title: "Sorry.", text: now.turnError };
 
@@ -64,8 +61,17 @@ export function chooseMessage(now: Situation) {
       text: `${endText} Press Start to go on.`,
     };
   }
+  if (now.isMuted) {
+    return { title: "You are muted.", text: "Press Unmute to talk, or type." };
+  }
   if (now.microphoneState === "on") {
     return { title: "Ask away.", text: "Just start talking." };
   }
   return STATUS_INFO.connected;
+}
+
+function explainInterruption(now: Situation) {
+  if (now.microphoneState !== "on") return "";
+  if (now.isMuted) return "Press Stop to end the call.";
+  return "Just start talking to interrupt me.";
 }
