@@ -4,7 +4,7 @@
 
 FastAPI · Next.js · Deepgram Flux and Aura-2 · Claude Haiku 5.5
 
-<img src="images/conversation.jpg" alt="The agent asks before it cancels an order, and cancels it after a spoken yes" width="900" />
+<img src="images/conversation.jpg" alt="The agent asks before it cancels an order, with buttons for yes and no" width="900" />
 
 ## What is Voice AI Agent?
 
@@ -18,7 +18,7 @@ Talk to an AI agent in your browser, and it answers with its voice. It hears whe
     <td width="50%"><b>It waits for you</b><br>It notices when your sentence sounds unfinished. Say "hold on", and it gives you more time.</td>
   </tr>
   <tr>
-    <td width="50%"><b>It asks first</b><br>It needs your spoken yes before it cancels an order, changes a file, runs a command or opens something.</td>
+    <td width="50%"><b>It asks first</b><br>It needs your yes, by voice or with a button, before it cancels an order, changes a file, runs a command or opens something.</td>
     <td width="50%"><b>It looks things up</b><br>Weather, orders, web search, timers and, if you allow it, files on your computer.</td>
   </tr>
   <tr>
