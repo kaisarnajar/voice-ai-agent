@@ -16,6 +16,7 @@ from server.page import Page
 from server.services import Services
 from server.state import Action, Event, State, get_next
 from server.talk_over import TalkOver
+from server.time_limit import TimeLimit
 from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 from server.trace import Trace
@@ -62,6 +63,7 @@ class Session:
         )
         self.stopwatch = SilenceStopwatch()
         self.idle_clock = IdleClock(self.say_idle_line)
+        self.time_limit = TimeLimit(self.make_next_announcement, self.end_call)
         self.talk_over = TalkOver(self.page, self.conversation)
         self.state = State.LISTENING
         self.word_confidence: list[float | None] = []  # of the newest question
@@ -73,6 +75,7 @@ class Session:
     def start(self) -> None:
         self.talk_over.start_call()
         self.listener.start()
+        self.time_limit.start()
         self.start_idle_clock()
         if self.warm_up_task is None or self.warm_up_task.done():
             self.warm_up_task = asyncio.create_task(self.warm_up())
@@ -184,8 +187,13 @@ class Session:
         await self.make_next_announcement()
 
     async def make_next_announcement(self) -> None:
-        if self.announcements and self.state is State.LISTENING:
-            await self.handle(Event.ANNOUNCEMENT, self.announcements.pop(0))
+        if self.state is not State.LISTENING:
+            return
+        line = self.time_limit.take_line()
+        if not line and self.announcements:
+            line = self.announcements.pop(0)
+        if line:
+            await self.handle(Event.ANNOUNCEMENT, line)
 
     async def handle(self, event: Event, text: str = "") -> None:
         self.state, action = get_next(self.state, event)
@@ -228,10 +236,11 @@ class Session:
         # A yes in the next call must not approve it.
         self.conversation.tool_runner.forget_waiting_call()
         await self.page.show_call_end()
-        await self.stop(heard_seconds=0)
+        await self.stop(self.estimate_heard_seconds())
 
     async def stop(self, heard_seconds: float) -> None:
         self.listener.stop()
+        self.time_limit.stop()
         self.idle_clock.stop()
         self.idle_clock.reset()  # it was the user who pressed Stop
         self.stop_turn()
@@ -305,6 +314,7 @@ class Session:
     async def close(self) -> None:
         self.timers.close()
         self.listener.stop()
+        self.time_limit.stop()
         await self.idle_clock.close()
         self.stop_turn()
         heard_seconds = self.estimate_heard_seconds()
@@ -313,6 +323,7 @@ class Session:
             self.warm_up_task.cancel()
             await asyncio.wait([self.warm_up_task])
         await self.listener.close()
+        await self.time_limit.close()
         if self.turn_tasks:
             await asyncio.wait(self.turn_tasks)
         await self.drafts.close()

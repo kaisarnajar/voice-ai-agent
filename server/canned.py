@@ -15,6 +15,7 @@ LINES = {
     "error": "Sorry, something went wrong. Please try again.",
     "check_in": "Are you still there?",
     "goodbye": "I'll let you go now. Goodbye!",
+    "one_minute_left": "Just so you know, we have about one minute left.",
     "take_your_time": "Sure, take your time.",
 }
 
