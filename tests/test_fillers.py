@@ -212,7 +212,7 @@ async def test_a_slow_action_after_a_yes_gets_a_line(
 
     tool = Tool("make_tea", "", {}, make_tea, make_question=lambda: "Shall I?")
     conversation.tool_runner.registry.tools["make_tea"] = tool
-    conversation.tool_runner.waiting_call = UNKNOWN_CALL
+    conversation.tool_runner.confirmation.waiting_call = UNKNOWN_CALL
     stand_in.question = "Yes."
     slow_model(0, ["The tea is ready."])
     await ask()

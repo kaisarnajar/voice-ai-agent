@@ -136,12 +136,12 @@ async def test_a_question_stopped_by_an_interruption_waits_for_no_yes(
 ):
     reply_with([ToolRequest("", [SELL])])
     asking = asyncio.create_task(ask())
-    while conversation.tool_runner.waiting_call is None:
+    while conversation.tool_runner.confirmation.waiting_call is None:
         await asyncio.sleep(0)
     asking.cancel()
     conversation.interrupt(reply_id=1, heard_seconds=0.0)
     await asyncio.sleep(0.01)
-    assert conversation.tool_runner.waiting_call is None
+    assert conversation.tool_runner.confirmation.waiting_call is None
 
 
 @pytest.mark.asyncio

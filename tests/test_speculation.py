@@ -117,12 +117,12 @@ async def test_a_drop_finishes_even_when_its_owner_is_cancelled(model):
 async def test_a_draft_changes_nothing_in_the_conversation(conversation, reply_with):
     reply_with(["Okay.", TOOL_REQUEST])
     waiting_call = ToolCall("call_0", "cancel_order", {})
-    conversation.tool_runner.waiting_call = waiting_call
+    conversation.tool_runner.confirmation.waiting_call = waiting_call
     conversation.draft_answer("Cancel another order.")
     draft = conversation.drafts.waiting
     assert [piece async for piece in draft.read()] == ["Okay.", TOOL_REQUEST]
 
-    assert conversation.tool_runner.waiting_call is waiting_call
-    assert conversation.tool_runner.question == ""
+    assert conversation.tool_runner.confirmation.waiting_call is waiting_call
+    assert conversation.tool_runner.confirmation.question == ""
     assert conversation.memory.messages == []
     assert conversation.turn is None

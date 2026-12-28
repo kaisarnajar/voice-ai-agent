@@ -84,8 +84,7 @@ class Turn:
             await self.voice.speak()
 
     async def write(self, request: LLMRequest) -> None:
-        self.tool_runner.corrections.start_question()
-        confirmed_call = self.tool_runner.take_confirmed_call(self.question)
+        confirmed_call = self.tool_runner.start_question(self.question)
         if confirmed_call:
             request = await self.run_confirmed(request, confirmed_call)
 
@@ -94,8 +93,8 @@ class Turn:
             self.answer.start_final_part()
             await self.introduce_lookup(tool_request.tool_calls)
             tool_round = await self.run_tools(tool_request)
-            if self.tool_runner.question:
-                await self.hand_over(self.tool_runner.question)
+            if self.tool_runner.confirmation.question:
+                await self.hand_over(self.tool_runner.confirmation.question)
                 break
             if self.tool_runner.has_ended_call:
                 self.keep_goodbye(goodbye_start)

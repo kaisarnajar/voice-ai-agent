@@ -27,6 +27,7 @@ class Conversation:
         self.fillers = Fillers(
             agent.lookup_lines, agent.waiting_lines, agent.progress_lines
         )
+        self.confirmation = self.tool_runner.confirmation
         self.drafts = Drafts(services.language_model, services.usage)
         self.memory = ConversationMemory(tools.get_all(), prompt=agent.prompt)
         self.compaction = Compaction(self.memory, services.language_model)
@@ -39,25 +40,25 @@ class Conversation:
     def draft_answer(self, question: str) -> None:
         if self.get_question_to_repeat(question):
             return
-        if not self.tool_runner.is_confirmation(question):  # it runs an action first
+        if not self.confirmation.is_yes(question):  # it runs an action first
             self.drafts.start(self.memory.build_draft_request(question))
 
     async def announce(self, text: str, page: Page, trace: Trace) -> None:
         """The agent speaks first, as in a greeting or when a timer ends."""
         names = ("check_in", "goodbye", "one_minute_left", "take_your_time")
         stored_lines = [self.lines[name] for name in names]
-        if text in (*stored_lines, self.tool_runner.question):
+        if text in (*stored_lines, self.confirmation.question):
             await self.say_aside(text, page, trace)
             return
         # An "okay" to this must not count as a yes to an older question.
-        self.tool_runner.forget_waiting_call()
+        self.confirmation.forget()
         note = CALL_NOTE if text == self.lines["greeting"] else TIMER_NOTE
         turn = self.start_turn(note, page, trace)
         await self.finish_turn(turn.announce(text))
 
     async def say_aside(self, text: str, page: Page, trace: Trace) -> None:
         """It is not remembered, and an action that waits for a yes goes on waiting."""
-        is_repeated = text == self.tool_runner.question
+        is_repeated = text == self.confirmation.question
         turn = self.start_turn(REPEATED if is_repeated else CHECK_IN, page, trace)
         turn.is_remembered = False
         await self.finish_turn(turn.announce(text))
@@ -65,13 +66,13 @@ class Conversation:
     def get_question_to_repeat(self, text: str) -> str:
         """A yes to the check-in is not a yes to the action that waits."""
         is_after_check_in = self.turn is not None and self.turn.question == CHECK_IN
-        is_yes = is_only_present(text) or self.tool_runner.is_confirmation(text)
-        return self.tool_runner.question if is_after_check_in and is_yes else ""
+        is_yes = is_only_present(text) or self.confirmation.is_yes(text)
+        return self.confirmation.question if is_after_check_in and is_yes else ""
 
     def needs_yes(self) -> bool:
         """Did the newest turn ask for the user's yes to an action?"""
         is_check_in = self.turn is not None and self.turn.question == CHECK_IN
-        return bool(self.tool_runner.waiting_call) and not is_check_in
+        return bool(self.confirmation.waiting_call) and not is_check_in
 
     def start_turn(self, question: str, page: Page, trace: Trace) -> Turn:
         self.turn = Turn(
@@ -97,7 +98,7 @@ class Conversation:
             answer = " ".join(turn.answer.get_final_sentences())
             self.remember(turn, answer)
         except ExceptionGroup as group:
-            self.tool_runner.forget_waiting_call()  # nobody heard the question
+            self.confirmation.forget()  # nobody heard the question
             raise find_first_error(group) from None
 
     def interrupt(self, reply_id: int, heard_seconds: float) -> None:
@@ -108,7 +109,7 @@ class Conversation:
             turn.question = CHECK_IN  # a yes over a repeated question answers this
             return
         if not turn.answer.is_asking(heard_seconds):
-            self.tool_runner.forget_waiting_call()  # its question was not heard
+            self.confirmation.forget()  # its question was not heard
         self.remember(turn, turn.answer.get_heard_text(heard_seconds))
 
     def remember(self, turn: Turn, answer: str) -> None:

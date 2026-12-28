@@ -84,7 +84,7 @@ async def test_other_commands_are_refused(tmp_path, command):
         assert result.content == {
             "error": "The input command must be one of: echo tea."
         }
-    assert runner.waiting_call is None
+    assert runner.confirmation.waiting_call is None
 
 
 @pytest.mark.asyncio
@@ -93,7 +93,7 @@ async def test_an_allowed_command_asks_and_then_runs(tmp_path):
     runner = ToolRunner(ToolRegistry([tool]))
     call = ToolCall("call_1", "run_command", {"command": "echo tea; ls"})
     await runner.run(call)
-    assert runner.question == "Shall I run the command echo tea; ls?"
+    assert runner.confirmation.question == "Shall I run the command echo tea; ls?"
     result = await runner.run(call, has_yes=True)
     assert result.content["output"] == "tea; ls"  # there is no shell
 

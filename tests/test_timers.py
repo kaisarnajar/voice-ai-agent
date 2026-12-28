@@ -119,9 +119,9 @@ async def test_two_announcements_wait_until_nobody_talks(session, browser):
 
 @pytest.mark.asyncio
 async def test_an_okay_to_a_reminder_is_no_yes_to_an_older_question(conversation, page):
-    conversation.tool_runner.waiting_call = "an older action"
+    conversation.tool_runner.confirmation.waiting_call = "an older action"
     await conversation.announce("Time is up: tea.", page, Trace(turn_id=1))
-    assert conversation.tool_runner.take_confirmed_call("Okay.") is None
+    assert conversation.tool_runner.confirmation.take_confirmed_call("Okay.") is None
 
 
 @pytest.mark.asyncio

@@ -194,7 +194,7 @@ async def test_an_action_runs_once_and_only_after_a_yes(
 ):
     model.answers = [[CANCEL], ["Your order is cancelled."]]
     await draft(session, "Cancel my order.")
-    assert session.conversation.tool_runner.waiting_call is None
+    assert session.conversation.tool_runner.confirmation.waiting_call is None
     await finish(session, browser, "Cancel my order.")
     await session.finish_playback(1)
     browser.messages.clear()

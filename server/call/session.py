@@ -293,7 +293,7 @@ class Session:
 
     async def end_call(self) -> None:
         # A yes in the next call must not approve it.
-        self.conversation.tool_runner.forget_waiting_call()
+        self.conversation.tool_runner.confirmation.forget()
         reason = self.ending_reason or EndReason.MAX_DURATION
         await self.page.show_call_end(reason)
         await self.stop(self.estimate_heard_seconds(), reason)
