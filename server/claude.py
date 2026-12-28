@@ -18,6 +18,7 @@ from server.log import logger
 from server.prompts import SUMMARY_PROMPT
 from server.summary import make_summary_input
 from server.tools.registry import Tool
+from server.usage import Usage
 
 TIMEOUT = 10.0  # seconds
 CONNECT_TIMEOUT = 3.0  # seconds
@@ -39,9 +40,15 @@ def create_client(api_key: str) -> anthropic.AsyncAnthropic:
 
 
 class ClaudeLanguageModel:
-    def __init__(self, model: str, client: anthropic.AsyncAnthropic):
+    def __init__(
+        self, model: str, client: anthropic.AsyncAnthropic, usage: Usage | None = None
+    ):
         self.model = model
         self.client = client
+        self.usage = usage or Usage()
+
+    def count_in(self, usage: Usage) -> "ClaudeLanguageModel":
+        return ClaudeLanguageModel(self.model, self.client, usage)
 
     async def stream_reply(
         self, request: LLMRequest
@@ -57,9 +64,14 @@ class ClaudeLanguageModel:
                 tool_choice={"type": "auto" if request.can_use_tools else "none"},
                 output_config={"effort": "low"},  # think little, answer fast
             ) as stream:
-                # text_stream skips the model's thinking.
-                async for piece in stream.text_stream:
-                    yield piece
+                async for event in stream:
+                    # Counted at once, because we may close the stream early.
+                    if event.type == "message_start":
+                        self.usage.input_tokens += event.message.usage.input_tokens
+                    elif event.type == "message_delta":
+                        self.usage.output_tokens += event.usage.output_tokens
+                    elif event.type == "text":
+                        yield event.text
                 message = await stream.get_final_message()
         except anthropic.APIError as error:
             raise explain_error(error) from None
@@ -88,6 +100,8 @@ class ClaudeLanguageModel:
         except anthropic.APIError as error:
             raise explain_error(error) from None
 
+        self.usage.input_tokens += message.usage.input_tokens
+        self.usage.output_tokens += message.usage.output_tokens
         summary = get_text(message)
         if message.stop_reason != "end_turn" or not summary:
             raise ServiceError("The AI model did not finish the summary.")

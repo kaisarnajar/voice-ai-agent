@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import httpx2
 
@@ -14,6 +14,7 @@ from server.tools.weather import WeatherService
 from server.tools.web import Web
 from server.tools.workspace import Workspace
 from server.tts import DeepgramTextToSpeech
+from server.usage import Usage
 
 
 @dataclass
@@ -27,6 +28,17 @@ class Services:
     workspace: Workspace | None = None  # None: no tools for this computer
     commands: list[str] = field(default_factory=list)
     speech_rules: SpeechRules = DEFAULT_RULES
+    usage: Usage = field(default_factory=Usage)
+
+    def for_one_call(self) -> "Services":
+        """All calls share the connections, but each one counts its own usage."""
+        usage = Usage()
+        return replace(
+            self,
+            language_model=self.language_model.count_in(usage),
+            web=self.web.count_in(usage),
+            usage=usage,
+        )
 
 
 def create_services(settings: Settings) -> Services:

@@ -24,7 +24,7 @@ class Conversation:
         self.services = services
         self.tool_runner = ToolRunner(tools)
         self.fillers = Fillers()
-        self.drafts = Drafts(services.language_model)
+        self.drafts = Drafts(services.language_model, services.usage)
         self.memory = ConversationMemory(tools.get_all())
         self.compaction = Compaction(self.memory, services.language_model)
         self.turn: Turn | None = None  # the newest one

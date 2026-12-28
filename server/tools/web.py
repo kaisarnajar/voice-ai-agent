@@ -2,6 +2,7 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 from server.tools.registry import Tool, ToolError
+from server.usage import Usage
 
 
 class Web(Protocol):
@@ -10,6 +11,8 @@ class Web(Protocol):
     async def search(self, question: str) -> dict: ...
 
     async def read_page(self, url: str, question: str) -> dict: ...
+
+    def count_in(self, usage: Usage) -> "Web": ...
 
 
 class WebVisitor:

@@ -96,6 +96,9 @@ class StandIn:
     async def warm_up(self):
         pass
 
+    def count_in(self, usage):
+        return self
+
     @asynccontextmanager
     async def open_stream(self):
         self.is_speech_open = True
@@ -117,6 +120,9 @@ class StandInWeb:
 
     async def read_page(self, url, question):
         return {"answer": "Tea is green.", "url": url}
+
+    def count_in(self, usage):
+        return self
 
 
 class StandInPage:

@@ -216,15 +216,19 @@ class Turn:
         async with self.services.text_to_speech.open_stream() as stream:
             self.answer.sentence_ends = stream.sentence_ends  # the stream fills it
             first_sentence = await self.sentences.get()
-            await stream.speak(first_sentence)
+            await self.speak_sentence(stream, first_sentence)
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(self.send_other_sentences(stream))
                 tasks.create_task(self.play_sound(stream))
 
     async def send_other_sentences(self, stream: SpeechStream) -> None:
         while (sentence := await self.sentences.get()) is not NO_MORE_SENTENCES:
-            await stream.speak(sentence)
+            await self.speak_sentence(stream, sentence)
         await stream.finish()
+
+    async def speak_sentence(self, stream: SpeechStream, sentence: str) -> None:
+        self.services.usage.spoken_characters += len(sentence)
+        await stream.speak(sentence)
 
     async def play_sound(self, stream: SpeechStream) -> None:
         has_sound = False

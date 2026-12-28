@@ -114,7 +114,7 @@ python -m benchmarks.analyze
 
 ## Your saved calls
 
-The server saves every call on your computer: one file in `calls/`, with the transcript and the reason why it ended. The files stay there, and you can delete them at any time.
+The server saves every call on your computer: one file in `calls/`, with the transcript, the reason why it ended, and what it used (speech, tokens and web searches). The files stay there, and you can delete them at any time.
 
 ## Run the checks
 

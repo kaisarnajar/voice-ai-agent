@@ -3,6 +3,7 @@ from anthropic.types import Message
 
 from server.claude import explain_error, get_text
 from server.tools.registry import ToolError
+from server.usage import Usage
 
 TIMEOUT = 20.0  # seconds
 MAX_TOKENS = 2048
@@ -26,9 +27,15 @@ READ_TOOL = {
 class ClaudeWeb:
     """Anthropic opens the pages, so they never reach this computer."""
 
-    def __init__(self, model: str, client: anthropic.AsyncAnthropic):
+    def __init__(
+        self, model: str, client: anthropic.AsyncAnthropic, usage: Usage | None = None
+    ):
         self.model = model
         self.client = client
+        self.usage = usage or Usage()
+
+    def count_in(self, usage: Usage) -> "ClaudeWeb":
+        return ClaudeWeb(self.model, self.client, usage)
 
     async def search(self, question: str) -> dict:
         message = await self.ask(f"Search the web: {question}", SEARCH_TOOL)
@@ -40,7 +47,7 @@ class ClaudeWeb:
 
     async def ask(self, text: str, tool: dict) -> Message:
         try:
-            return await self.client.messages.create(
+            message = await self.client.messages.create(
                 model=self.model,
                 max_tokens=MAX_TOKENS,
                 system=INSTRUCTIONS,
@@ -51,6 +58,12 @@ class ClaudeWeb:
             )
         except anthropic.APIError as error:
             raise ToolError(f"The web did not answer. {explain_error(error)}") from None
+
+        self.usage.input_tokens += message.usage.input_tokens
+        self.usage.output_tokens += message.usage.output_tokens
+        if message.usage.server_tool_use:
+            self.usage.web_searches += message.usage.server_tool_use.web_search_requests
+        return message
 
 
 def get_answer(message: Message) -> str:

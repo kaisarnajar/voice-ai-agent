@@ -9,6 +9,7 @@ from server.end_reason import EndReason
 from server.log import logger
 from server.spoken_answer import keep_heard
 from server.turn import Turn
+from server.usage import Usage
 
 CALL_FOLDER = Path("calls")
 
@@ -16,8 +17,9 @@ CALL_FOLDER = Path("calls")
 class CallLog:
     """Saves one file for each call, from Start to its end."""
 
-    def __init__(self, call_id: str, folder: Path = CALL_FOLDER):
+    def __init__(self, call_id: str, usage: Usage, folder: Path = CALL_FOLDER):
         self.call_id = call_id  # as in the traces
+        self.usage = usage
         self.folder = folder
         self.start_time: datetime | None = None  # None: no call is running
         self.started_at = 0.0  # the same moment, on the clock of the traces
@@ -65,6 +67,7 @@ class CallLog:
             "started": self.start_time.isoformat(timespec="seconds"),
             "seconds": round(time.perf_counter() - self.started_at, 1),
             "end_reason": reason,
+            "usage": self.usage.take(),
             "transcript": sorted(self.lines, key=lambda line: line["at"]),
         }
         # Two calls of one page can start in the same second.

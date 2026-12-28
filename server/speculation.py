@@ -6,6 +6,7 @@ from server.errors import OUR_MISTAKE, ServiceError
 from server.llm import AnswerCutOff, LanguageModel, LLMRequest, ToolRequest
 from server.log import logger
 from server.trace import Trace
+from server.usage import Usage
 
 type Piece = str | ToolRequest
 
@@ -48,8 +49,9 @@ class Draft:
 class Drafts:
     """Owns the drafts of a call, so that none of them stays open."""
 
-    def __init__(self, language_model: LanguageModel):
+    def __init__(self, language_model: LanguageModel, usage: Usage):
         self.language_model = language_model
+        self.usage = usage
         self.waiting: Draft | None = None  # until its turn is confirmed
         self.dropped = 0  # since the last request
         self.closing_tasks: set[asyncio.Task] = set()
@@ -67,6 +69,7 @@ class Drafts:
             task.add_done_callback(self.closing_tasks.discard)
             self.waiting = None
             self.dropped += 1
+            self.usage.wasted_drafts += 1
 
     async def close(self) -> None:
         self.drop()
@@ -91,6 +94,7 @@ class Drafts:
                 if trace.used_draft:  # the user may have heard its first words
                     raise
                 trace.dropped_drafts += 1
+                self.usage.wasted_drafts += 1
             finally:
                 await draft.drop()
 

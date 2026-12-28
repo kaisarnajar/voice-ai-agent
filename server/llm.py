@@ -3,6 +3,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 from server.tools.registry import Tool
+from server.usage import Usage
 
 
 @dataclass
@@ -59,6 +60,10 @@ class LanguageModel(Protocol):
     ) -> str: ...
 
     async def warm_up(self) -> None: ...
+
+    def count_in(self, usage: Usage) -> "LanguageModel":
+        """The same model, but it adds its tokens to this usage."""
+        ...
 
 
 class AnswerCutOff(Exception):

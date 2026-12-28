@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from server.audio import FRAME_MS
 from server.calls import CallLog
 from server.canned import LINES
 from server.conversation import Conversation
@@ -44,6 +45,8 @@ class ReceivedAudio:
 
 class Session:
     def __init__(self, ws: WebSocket, services: Services):
+        services = services.for_one_call()
+        self.usage = services.usage
         self.page = Page(ws)
         self.timers = Timers(on_end=self.announce)
         tools = create_tools(services, self.timers, self.start_ending)
@@ -52,7 +55,7 @@ class Session:
         self.language_model = services.language_model
         self.warm_up_task: asyncio.Task | None = None
         self.trace_log = TraceLog()
-        self.call_log = CallLog(self.trace_log.call_id)
+        self.call_log = CallLog(self.trace_log.call_id, self.usage)
         self.has_greeted = False
         # Only while the newest reply is a goodbye.
         self.ending_reason: EndReason | None = None
@@ -114,6 +117,8 @@ class Session:
 
     def add_audio(self, frame: bytes) -> None:
         self.received.add(frame)
+        if self.listener.is_running():
+            self.usage.sent_audio_seconds += FRAME_MS / 1000
         self.listener.add(frame)
         self.stopwatch.add(frame)
 
