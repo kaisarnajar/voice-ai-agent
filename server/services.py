@@ -2,6 +2,7 @@ from dataclasses import dataclass, field, replace
 
 import httpx2
 
+from server.agent import AGENT, Agent
 from server.canned import CannedAudio
 from server.claude import ClaudeLanguageModel, create_client
 from server.claude_web import ClaudeWeb
@@ -26,6 +27,7 @@ class Services:
     canned_audio: CannedAudio
     weather: WeatherService
     web: Web
+    agent: Agent = AGENT
     workspace: Workspace | None = None  # None: no tools for this computer
     commands: list[str] = field(default_factory=list)
     speech_rules: SpeechRules = DEFAULT_RULES
@@ -43,7 +45,7 @@ class Services:
         )
 
 
-def create_services(settings: Settings) -> Services:
+def create_services(settings: Settings, agent: Agent = AGENT) -> Services:
     settings.require_keys()
     deepgram = DeepgramClient(settings.deepgram_api_key)
     claude = create_client(settings.anthropic_api_key)
@@ -51,7 +53,9 @@ def create_services(settings: Settings) -> Services:
     if settings.has_local_tools:
         workspace = Workspace(settings.workspace_folder)
     voice_deepgram = DeepgramClient(settings.deepgram_api_key, settings.tts_host)
-    text_to_speech = DeepgramTextToSpeech(settings.tts_model, voice_deepgram)
+    text_to_speech = DeepgramTextToSpeech(
+        settings.tts_model or agent.voice, voice_deepgram
+    )
     return Services(
         speech_to_text=FluxSpeechToText(
             settings.flux_model,
@@ -62,9 +66,10 @@ def create_services(settings: Settings) -> Services:
         ),
         language_model=ClaudeLanguageModel(settings.llm_model, claude),
         text_to_speech=text_to_speech,
-        canned_audio=CannedAudio(text_to_speech),
+        canned_audio=CannedAudio(text_to_speech, agent.lines),
         weather=WeatherService(httpx2.AsyncClient()),
         web=ClaudeWeb(settings.llm_model, claude),
+        agent=agent,
         workspace=workspace,
         commands=settings.allowed_commands,
         speech_rules=SpeechRules(settings.date_order),

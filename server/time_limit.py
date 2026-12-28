@@ -16,10 +16,12 @@ class TimeLimit:
         speak: Callable[[], Awaitable[None]],
         end_call: Callable[[], Awaitable[None]],
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        lines: dict[str, str] = LINES,
     ):
         self.speak = speak
         self.end_call = end_call
         self.sleep = sleep
+        self.lines = lines
         self.line = ""  # it waits for the next moment when nobody talks
         self.task: asyncio.Task | None = None
 
@@ -35,16 +37,16 @@ class TimeLimit:
 
     async def run(self) -> None:
         await self.sleep(WARN_AFTER)
-        self.line = LINES["one_minute_left"]
+        self.line = self.lines["one_minute_left"]
         await self.speak()
         await self.sleep(GOODBYE_AFTER)
-        self.line = LINES["goodbye"]
+        self.line = self.lines["goodbye"]
         await self.speak()
         await self.sleep(LONGEST_EXTENSION)
         await self.end_call()
 
     def is_over(self) -> bool:
-        return self.line == LINES["goodbye"]
+        return self.line == self.lines["goodbye"]
 
     def take_line(self) -> str:
         line = self.line

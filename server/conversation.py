@@ -1,6 +1,5 @@
 from collections.abc import Awaitable
 
-from server.canned import LINES
 from server.compaction import Compaction
 from server.errors import find_first_error
 from server.fillers import Fillers
@@ -22,10 +21,14 @@ REPEATED = "[repeated question]"
 class Conversation:
     def __init__(self, services: Services, tools: ToolRegistry):
         self.services = services
+        agent = services.agent
+        self.lines = agent.lines
         self.tool_runner = ToolRunner(tools)
-        self.fillers = Fillers()
+        self.fillers = Fillers(
+            agent.lookup_lines, agent.waiting_lines, agent.progress_lines
+        )
         self.drafts = Drafts(services.language_model, services.usage)
-        self.memory = ConversationMemory(tools.get_all())
+        self.memory = ConversationMemory(tools.get_all(), prompt=agent.prompt)
         self.compaction = Compaction(self.memory, services.language_model)
         self.turn: Turn | None = None  # the newest one
 
@@ -42,13 +45,13 @@ class Conversation:
     async def announce(self, text: str, page: Page, trace: Trace) -> None:
         """The agent speaks first, as in a greeting or when a timer ends."""
         names = ("check_in", "goodbye", "one_minute_left", "take_your_time")
-        stored_lines = [LINES[name] for name in names]
+        stored_lines = [self.lines[name] for name in names]
         if text in (*stored_lines, self.tool_runner.question):
             await self.say_aside(text, page, trace)
             return
         # An "okay" to this must not count as a yes to an older question.
         self.tool_runner.forget_waiting_call()
-        note = CALL_NOTE if text == LINES["greeting"] else TIMER_NOTE
+        note = CALL_NOTE if text == self.lines["greeting"] else TIMER_NOTE
         turn = self.start_turn(note, page, trace)
         await self.finish_turn(turn.announce(text))
 

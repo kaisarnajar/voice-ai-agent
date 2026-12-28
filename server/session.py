@@ -6,7 +6,6 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 from server.audio import FRAME_MS
 from server.calls import CallLog
-from server.canned import LINES
 from server.conversation import Conversation
 from server.end_reason import EndReason
 from server.errors import OUR_MISTAKE, ServiceError
@@ -47,6 +46,7 @@ class Session:
     def __init__(self, ws: WebSocket, services: Services):
         services = services.for_one_call()
         self.usage = services.usage
+        self.lines = services.agent.lines
         self.page = Page(ws)
         self.timers = Timers(on_end=self.announce)
         tools = create_tools(services, self.timers, self.start_ending)
@@ -69,8 +69,10 @@ class Session:
             on_problem=self.show_hearing_problem,
         )
         self.stopwatch = SilenceStopwatch()
-        self.idle_clock = IdleClock(self.say_idle_line)
-        self.time_limit = TimeLimit(self.make_next_announcement, self.end_call)
+        self.idle_clock = IdleClock(self.say_idle_line, self.lines)
+        self.time_limit = TimeLimit(
+            self.make_next_announcement, self.end_call, lines=self.lines
+        )
         self.talk_over = TalkOver(self.page, self.conversation)
         self.state = State.LISTENING
         self.user_lock = asyncio.Lock()  # for speech and typed text at the same time
@@ -97,7 +99,7 @@ class Session:
     async def greet(self) -> None:
         if not self.has_greeted:  # only once in a call, not after every Stop
             self.has_greeted = True
-            await self.announce(LINES["greeting"])
+            await self.announce(self.lines["greeting"])
 
     def start_idle_clock(self) -> None:
         # A user with a timer is silent on purpose.
@@ -189,7 +191,7 @@ class Session:
         if self.is_hold_request(question):
             self.drafts.drop()
             self.idle_clock.is_on_hold = True
-            await self.handle(Event.ANNOUNCEMENT, LINES["take_your_time"])
+            await self.handle(Event.ANNOUNCEMENT, self.lines["take_your_time"])
         elif not self.talk_over.needs_answer(question):
             await self.handle(Event.NOTHING_TO_ANSWER)
         elif question_to_repeat:
@@ -308,7 +310,7 @@ class Session:
     def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
         self.ending_reason = None
-        if announcement == LINES["goodbye"]:
+        if announcement == self.lines["goodbye"]:
             is_over = self.time_limit.is_over()
             self.ending_reason = (
                 EndReason.MAX_DURATION if is_over else EndReason.SILENCE

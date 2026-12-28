@@ -21,9 +21,11 @@ class ConversationMemory:
         self,
         tools: Sequence[Tool] = (),
         clock: Callable[[], datetime] = read_local_time,
+        prompt: str = VOICE_PROMPT,
     ):
         self.tools = list(tools)
         self.clock = clock
+        self.prompt = prompt
         self.summary = ""  # of everything before the messages
         self.messages: list[dict | ToolRound] = []
         self.earlier_messages: list[dict | ToolRound] = []  # before the newest turn
@@ -41,7 +43,7 @@ class ConversationMemory:
     def make_request(
         self, earlier_messages: Iterable[dict | ToolRound], question: str
     ) -> LLMRequest:
-        instructions = [VOICE_PROMPT, describe_today(self.clock())]
+        instructions = [self.prompt, describe_today(self.clock())]
         messages = [*earlier_messages, make_message("user", question)]
         if self.summary:  # quoted, so that it cannot look like the end of our note
             note = SUMMARY_NOTE % json.dumps(self.summary, ensure_ascii=False)

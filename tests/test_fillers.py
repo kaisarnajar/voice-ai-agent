@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from server import turn
+from server.agent import APOLOGY
 from server.fillers import LOOKUP_LINES, PROGRESS_LINES, WAITING_LINES
 from server.llm import ToolCall, ToolRequest, ToolResult, ToolRound
 from server.spoken_answer import INTERRUPTED
@@ -180,7 +181,7 @@ async def test_no_answer_after_a_line_gives_an_apology(
 ):
     slow_model(0.05, [" "])
     await ask()
-    assert conversation.turn.answer.sentences == [WAITING_LINES[0], turn.APOLOGY]
+    assert conversation.turn.answer.sentences == [WAITING_LINES[0], APOLOGY]
 
 
 @pytest.mark.asyncio

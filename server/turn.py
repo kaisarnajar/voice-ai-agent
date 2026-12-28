@@ -4,7 +4,6 @@ from contextlib import aclosing
 from dataclasses import replace
 
 from server.audio import TTS_BYTES_PER_SECOND
-from server.canned import LINES
 from server.code_blocks import is_code_block
 from server.errors import ServiceError
 from server.fillers import Fillers
@@ -28,7 +27,6 @@ from server.tools.runner import ToolRunner
 from server.trace import Trace
 from server.tts import SpeechStream
 
-APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
 NO_MORE_SENTENCES = None
 NOT_STARTED = {"status": "Not done, because the user interrupted."}
 MOST_TOOL_ROUNDS = 3  # for one question
@@ -51,6 +49,7 @@ class Turn:
         self.reply_id = reply_id
         self.question = question
         self.services = services
+        self.agent = services.agent
         self.drafts = drafts
         self.tool_runner = tool_runner
         self.fillers = fillers
@@ -107,7 +106,9 @@ class Turn:
 
         if not self.answer.get_final_sentences():
             has_ended = self.tool_runner.has_ended_call
-            await self.hand_over(LINES["goodbye"] if has_ended else APOLOGY)
+            await self.hand_over(
+                self.agent.lines["goodbye"] if has_ended else self.agent.apology
+            )
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
 
@@ -255,7 +256,8 @@ class Turn:
     async def say_error(self) -> None:
         """From the stored clip, because the voice service may be down."""
         self.is_remembered = False
-        clip = self.services.canned_audio.get_clip(LINES["error"])
+        line = self.agent.lines["error"]
+        clip = self.services.canned_audio.get_clip(line)
         if clip is None:
             return
         if not self.page.is_agent_speaking:
@@ -265,7 +267,7 @@ class Turn:
         clock = self.page.playback_clock
         line_start = clock.sound_seconds
         await self.page.play(self.reply_id, clip)
-        self.answer.end_with(LINES["error"], line_start, clock.sound_seconds)
+        self.answer.end_with(line, line_start, clock.sound_seconds)
 
     async def time_answer(self) -> None:
         """Only for an answer that comes after a filler or another sentence."""

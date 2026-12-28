@@ -24,7 +24,7 @@ class Settings:
     anthropic_api_key: str = field(repr=False)
     flux_model: str
     llm_model: str
-    tts_model: str
+    tts_model: str  # empty: the voice of the agent
     tts_host: str
     date_order: str  # "dmy" or "mdy"
     end_of_turn_threshold: float
@@ -55,7 +55,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         anthropic_api_key=env.get("ANTHROPIC_API_KEY") or "",
         flux_model=env.get("FLUX_MODEL") or "flux-general-en-v1.5",
         llm_model=env.get("LLM_MODEL") or "claude-haiku-5-5",
-        tts_model=env.get("TTS_MODEL") or "aura-2-thalia-en",
+        tts_model=env.get("TTS_MODEL") or "",
         tts_host=env.get("TTS_HOST") or DEFAULT_HOST,
         date_order=read_date_order(env),
         end_of_turn_threshold=read_number(env, "END_OF_TURN_THRESHOLD", default=0.7),

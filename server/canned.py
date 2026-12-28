@@ -24,9 +24,13 @@ class CannedAudio:
     """Lines that never change are made once and kept on disk."""
 
     def __init__(
-        self, text_to_speech: DeepgramTextToSpeech, folder: Path = CLIP_FOLDER
+        self,
+        text_to_speech: DeepgramTextToSpeech,
+        lines: dict[str, str] = LINES,
+        folder: Path = CLIP_FOLDER,
     ):
         self.text_to_speech = text_to_speech
+        self.lines = lines
         self.folder = folder
 
     def get_clip(self, text: str) -> bytes | None:
@@ -37,7 +41,7 @@ class CannedAudio:
         return clip if is_complete(clip) else None
 
     async def make_missing_clips(self) -> None:
-        for name, text in LINES.items():
+        for name, text in self.lines.items():
             if self.get_clip(text) is None:
                 await self.make_clip(name, text)
 
