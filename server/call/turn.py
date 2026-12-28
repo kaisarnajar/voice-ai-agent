@@ -3,17 +3,15 @@ from collections.abc import Sequence
 from contextlib import aclosing
 from dataclasses import replace
 
-from server.audio import TTS_BYTES_PER_SECOND
+from server.call.answer_voice import AnswerVoice
 from server.call.page import Page
-from server.errors import ServiceError
 from server.records.trace import Trace
 from server.services import Services
 from server.speaking.code_blocks import is_code_block
 from server.speaking.fillers import Fillers
 from server.speaking.sentences import SentenceSplitter
 from server.speaking.speech_text import has_words, make_speakable
-from server.speaking.spoken_answer import SpokenAnswer, estimate_ends
-from server.speaking.tts import SpeechStream
+from server.speaking.spoken_answer import SpokenAnswer
 from server.thinking.llm import (
     AnswerCutOff,
     LLMRequest,
@@ -27,7 +25,6 @@ from server.thinking.prompts import ANSWER_NOW
 from server.thinking.speculation import Drafts
 from server.tools.runner import ToolRunner
 
-NO_MORE_SENTENCES = None
 NOT_STARTED = {"status": "Not done, because the user interrupted."}
 MOST_TOOL_ROUNDS = 3  # for one question
 FIRST_LINE_AFTER = 2.0  # seconds, so a quick lookup needs no line
@@ -35,6 +32,8 @@ NEXT_LINE_AFTER = 8.0  # seconds after the last sentence
 
 
 class Turn:
+    """Writes one answer, with the tools that it needs. AnswerVoice reads it aloud."""
+
     def __init__(
         self,
         reply_id: int,
@@ -55,10 +54,9 @@ class Turn:
         self.fillers = fillers
         self.page = page
         self.trace = trace
-        self.sentences: asyncio.Queue[str | None] = asyncio.Queue()
         self.has_new_sentence = asyncio.Event()
         self.answer = SpokenAnswer(services.speech_rules)
-        self.timed_start = 0  # the answer that starts here has its time already
+        self.voice = AnswerVoice(reply_id, self.answer, services, page, trace)
         self.tool_rounds: list[ToolRound] = []
         self.is_remembered = True
 
@@ -67,7 +65,7 @@ class Turn:
 
         # If one task fails, the other one stops too.
         async with asyncio.TaskGroup() as tasks:
-            tasks.create_task(self.speak())
+            tasks.create_task(self.voice.speak())
             silence_filler = tasks.create_task(self.fill_silence())
             await self.write(request)
             silence_filler.cancel()
@@ -80,10 +78,10 @@ class Turn:
 
         clip = self.services.canned_audio.get_clip(text)
         if clip:
-            await self.play_clip(clip)
+            await self.voice.play_clip(clip)
         else:
-            await self.sentences.put(NO_MORE_SENTENCES)
-            await self.speak()
+            self.voice.add_end()
+            await self.voice.speak()
 
     async def write(self, request: LLMRequest) -> None:
         self.tool_runner.corrections.start_question()
@@ -110,7 +108,7 @@ class Turn:
                 self.agent.lines["goodbye"] if has_ended else self.agent.apology
             )
         self.trace.mark("llm_done")
-        await self.sentences.put(NO_MORE_SENTENCES)
+        self.voice.add_end()
 
     def keep_goodbye(self, start: int) -> None:
         """The text before the tool call is the answer, and nothing comes after it."""
@@ -194,9 +192,8 @@ class Turn:
 
     async def hand_over(self, sentence: str) -> None:
         await self.page.show_activity("")  # the answer has begun
-        if not has_words(
-            make_speakable(sentence, self.services.speech_rules)
-        ):  # as in "---" or an emoji
+        speakable = make_speakable(sentence, self.services.speech_rules)
+        if not has_words(speakable):  # as in "---" or an emoji
             await self.page.show_sentence(sentence)
             return
         self.answer.sentences.append(sentence)
@@ -212,71 +209,13 @@ class Turn:
         self.trace.mark_first("first_sentence")
         self.has_new_sentence.set()
         # Before any waiting, so an answer and a filler keep their order.
-        self.sentences.put_nowait(make_speakable(sentence, self.services.speech_rules))
+        self.voice.add(sentence)
         await self.page.show_sentence(sentence)
-
-    async def speak(self) -> None:
-        # We connect while the first sentence is still being written.
-        async with self.services.text_to_speech.open_stream() as stream:
-            self.answer.sentence_ends = stream.sentence_ends  # the stream fills it
-            first_sentence = await self.sentences.get()
-            await self.speak_sentence(stream, first_sentence)
-            async with asyncio.TaskGroup() as tasks:
-                tasks.create_task(self.send_other_sentences(stream))
-                tasks.create_task(self.play_sound(stream))
-
-    async def send_other_sentences(self, stream: SpeechStream) -> None:
-        while (sentence := await self.sentences.get()) is not NO_MORE_SENTENCES:
-            await self.speak_sentence(stream, sentence)
-        await stream.finish()
-
-    async def speak_sentence(self, stream: SpeechStream, sentence: str) -> None:
-        self.services.usage.spoken_characters += len(sentence)
-        await stream.speak(sentence)
-
-    async def play_sound(self, stream: SpeechStream) -> None:
-        has_sound = False
-        async for piece in stream.listen():
-            if not has_sound:
-                has_sound = True
-                self.trace.mark("first_audio")
-                await self.page.start_sound(self.reply_id, self.trace.marks)
-            await self.time_answer()
-            await self.page.play(self.reply_id, piece)
-
-        if not has_sound:
-            raise ServiceError("Deepgram sent no sound.")
-        self.trace.mark("tts_done")
-
-    async def play_clip(self, clip: bytes) -> None:
-        seconds = len(clip) / TTS_BYTES_PER_SECOND
-        self.answer.sentence_ends = estimate_ends(self.answer.sentences, seconds)
-        self.trace.mark("first_audio")
-        await self.page.start_sound(self.reply_id, self.trace.marks)
-        await self.page.play(self.reply_id, clip)
-        self.trace.mark("tts_done")
 
     async def say_error(self) -> None:
         """From the stored clip, because the voice service may be down."""
         self.is_remembered = False
         line = self.agent.lines["error"]
         clip = self.services.canned_audio.get_clip(line)
-        if clip is None:
-            return
-        if not self.page.is_agent_speaking:
-            for name in ("first_words", "first_sentence", "first_audio"):
-                self.trace.mark_first(name)  # the page shows all of them
-            await self.page.start_sound(self.reply_id, self.trace.marks)
-        clock = self.page.playback_clock
-        line_start = clock.sound_seconds
-        await self.page.play(self.reply_id, clip)
-        self.answer.end_with(line, line_start, clock.sound_seconds)
-
-    async def time_answer(self) -> None:
-        """Only for an answer that comes after a filler or another sentence."""
-        start = self.answer.final_start
-        if start != self.timed_start and self.answer.is_sounding():
-            self.timed_start = start
-            # The browser may still be playing the sentence before it.
-            self.trace.mark("answer_audio", self.page.read_seconds_left())
-            await self.page.start_answer(self.trace.marks)
+        if clip:
+            await self.voice.play_error(line, clip)
