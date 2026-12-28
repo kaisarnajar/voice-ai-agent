@@ -12,13 +12,13 @@ export function TimingChart({ marks, slowest }: TimingChartProps) {
   const isComplete = marks.end_noticed !== undefined;
 
   return (
-    <div className="timing">
-      <p className="timing-total">
+    <details className="timing">
+      <summary className="timing-total">
         {hasLineFirst ? "First line in " : "Ready in "}
         {!isComplete && "more than "}
         {formatSeconds(marks.first_audio)}
         {hasLineFirst && `, answer in ${formatSeconds(getWait(marks))}`}
-      </p>
+      </summary>
       <div className="timing-bar" style={{ width: barWidth }} aria-hidden="true">
         {steps.map((step) => (
           <span
@@ -35,6 +35,6 @@ export function TimingChart({ marks, slowest }: TimingChartProps) {
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   );
 }

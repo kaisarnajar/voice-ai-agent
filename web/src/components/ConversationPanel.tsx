@@ -1,3 +1,4 @@
+import { Ideas } from "@/components/Ideas";
 import { Turns } from "@/components/Turns";
 import type { Turn } from "@/lib/turns";
 
@@ -7,20 +8,16 @@ type ConversationPanelProps = {
 };
 
 export function ConversationPanel({ turns, liveText }: ConversationPanelProps) {
-  const isEmpty = turns.length === 0 && !liveText;
+  // The greeting is a turn without a question.
+  const hasUserSpoken = liveText || turns.some((turn) => turn.question);
 
   return (
     <section className="conversation" aria-labelledby="conversation">
       <h2 id="conversation" className="conversation-heading">
         Conversation
       </h2>
-      {isEmpty ? (
-        <p className="conversation-empty">
-          What you say and what the agent answers will appear here.
-        </p>
-      ) : (
-        <Turns turns={turns} liveText={liveText} />
-      )}
+      <Turns turns={turns} liveText={liveText} />
+      {!hasUserSpoken && <Ideas />}
     </section>
   );
 }

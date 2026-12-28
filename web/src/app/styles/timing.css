@@ -5,13 +5,19 @@
 }
 
 .timing-total {
-  margin-bottom: 0.35rem;
+  width: fit-content;
+  cursor: pointer;
+}
+
+.timing-total:hover {
+  color: var(--ink);
 }
 
 .timing-bar {
   display: flex;
   gap: 2px;
   height: 0.5rem;
+  margin-top: 0.35rem;
 }
 
 .timing-step {
