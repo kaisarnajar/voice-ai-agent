@@ -1,16 +1,65 @@
 # Voice AI Agent
 
-Talk to an AI agent in your browser, and it answers with its voice. It can look things up, set timers and, if you allow it, work with files on your computer.
+**A voice agent you can interrupt, and that asks before it acts.**
 
-What a conversation is like:
+FastAPI · Next.js · Deepgram Flux and Aura-2 · Claude Haiku 5.5
 
-- **Interrupt it** at any time. An "okay" or "mm-hmm" during an answer does not stop it.
-- **Take a pause.** It waits when your sentence sounds unfinished. Say "hold on", and it gives you more time.
-- **Type** what is hard to hear, such as an email address. It still answers with its voice.
-- **Say yes first.** It asks you before it cancels an order, changes a file, runs a command or opens something.
-- **Say goodbye**, and it ends the call. If you are silent, it asks if you are still there, and then it says goodbye. A call ends after about 15 minutes.
+<img src="images/conversation.jpg" alt="The agent asks before it cancels an order, and cancels it after a spoken yes" width="900" />
 
-## Run it
+## What is Voice AI Agent?
+
+Talk to an AI agent in your browser, and it answers with its voice. It hears when you have finished, looks things up, and does small tasks for you. If you are silent, it asks if you are still there, and then it says goodbye. A call ends after about 15 minutes.
+
+## Highlights
+
+<table>
+  <tr>
+    <td width="50%"><b>Interrupt it</b><br>Speak over an answer, and it stops to listen. An "okay" or "mm-hmm" does not stop it.</td>
+    <td width="50%"><b>It waits for you</b><br>It notices when your sentence sounds unfinished. Say "hold on", and it gives you more time.</td>
+  </tr>
+  <tr>
+    <td width="50%"><b>It asks first</b><br>It needs your spoken yes before it cancels an order, changes a file, runs a command or opens something.</td>
+    <td width="50%"><b>It looks things up</b><br>Weather, orders, web search, timers and, if you allow it, files on your computer.</td>
+  </tr>
+  <tr>
+    <td width="50%"><b>Type when it is easier</b><br>Type an email address or a name. It still answers with its voice.</td>
+    <td width="50%"><b>You see every step</b><br>The page shows both sides of the conversation, and how long each step took.</td>
+  </tr>
+</table>
+
+## What it can do
+
+| Ask about | For example |
+| --- | --- |
+| The weather | "Is it warmer in Pune or in London?" |
+| An order (sample data: 1234 and 5678) | "Where is order 1234?" or "Cancel order 5678." |
+| The web | "What is in the news today?" |
+| The time, timers and reminders | "Remind me in ten minutes to call the doctor." |
+
+Timers and reminders work while the page is open.
+
+<details>
+<summary><b>Tools for your own computer</b></summary>
+
+These are **off** until you add this line to `.env` and restart the server. Use them only when the server runs on your own computer, and nobody else can reach it.
+
+```bash
+LOCAL_TOOLS=on
+```
+
+| Ask it to | For example | Asks for your yes |
+| --- | --- | --- |
+| List, find, read and search files | "What does my shopping list say?" | No |
+| Write and edit files | "Add butter to my shopping list." | Yes |
+| Run a command | "Show me the git status." | Yes |
+| Open an app or a web page (macOS) | "Open the calculator." | Yes |
+
+- The file tools use only **one folder**: `workspace/` in this project, or the folder in `WORKSPACE_FOLDER`. They never open hidden files there, such as `.env`, and they cannot delete files.
+- It can run only the commands in `ALLOWED_COMMANDS`.
+- What the agent reads is sent to Anthropic, because the language model needs it for the answer.
+</details>
+
+## Quick start
 
 You need Python 3.12, Node.js 24 or newer, Google Chrome, and two API keys:
 
@@ -46,41 +95,13 @@ npm run dev
 
 **4.** Put on headphones, open http://localhost:3000, press **Start** and allow the microphone. The agent greets you, and then you just start talking.
 
-### What it costs
+<details>
+<summary><b>What it costs</b></summary>
 
 You pay Deepgram and Anthropic for each call: about **0.034 US dollars per minute** in our few test calls. A call with web searches costs more. This is our own estimate, and we have not compared it with a bill.
 
 The server refuses a new call when 3 calls are running, or when the calls of the day have cost about 3 dollars. You can change both limits in `.env`. Please also set a spending limit in your Deepgram and Anthropic accounts.
-
-## What it can do
-
-| Ask about | For example |
-| --- | --- |
-| The weather | "Is it warmer in Pune or in London?" |
-| An order (sample data: 1234 and 5678) | "Where is order 1234?" or "Cancel order 5678." |
-| The web | "What is in the news today?" |
-| The time, timers and reminders | "Remind me in ten minutes to call the doctor." |
-
-Timers and reminders work while the page is open.
-
-### Tools for your own computer
-
-These are **off** until you add this line to `.env` and restart the server. Use them only when the server runs on your own computer, and nobody else can reach it.
-
-```bash
-LOCAL_TOOLS=on
-```
-
-| Ask it to | For example | Asks for your yes |
-| --- | --- | --- |
-| List, find, read and search files | "What does my shopping list say?" | No |
-| Write and edit files | "Add butter to my shopping list." | Yes |
-| Run a command | "Show me the git status." | Yes |
-| Open an app or a web page (macOS) | "Open the calculator." | Yes |
-
-- The file tools use only **one folder**: `workspace/` in this project, or the folder in `WORKSPACE_FOLDER`. They never open hidden files there, such as `.env`, and they cannot delete files.
-- It can run only the commands in `ALLOWED_COMMANDS`.
-- What the agent reads is sent to Anthropic, because the language model needs it for the answer.
+</details>
 
 ## How it works
 
@@ -98,6 +119,18 @@ flowchart LR
 The page and the server talk over one WebSocket. Silero runs on the server. When it hears you during an answer, the agent pauses. Your words then decide if it stops or goes on.
 
 The steps overlap, and that makes it fast: your words are recognized while you talk, and the voice starts after the first sentence of the answer. When you have probably finished, Claude already writes a draft. A Deepgram server close to you makes the voice start sooner: choose it with `TTS_HOST` in `.env`.
+
+<details>
+<summary><b>Change the agent</b></summary>
+
+`server/agent.py` holds what makes this agent: its prompt, voice, tools and fixed lines. `TTS_MODEL` in `.env` replaces the voice. `.env.example` explains all settings. Restart the server after a change.
+</details>
+
+<details>
+<summary><b>Your data</b></summary>
+
+Your voice and the text of the answers go to Deepgram, and the conversation goes to Anthropic. For the weather, the name of the place goes to Open-Meteo. The server also saves each call on your computer: one file in `calls/`, with the transcript, the reason why it ended, and what it used. `traces.jsonl` holds the times of every turn. You can delete all of them at any time. After a restart, the server knows the spending of the day only from the files in `calls/`.
+</details>
 
 ## Results
 
@@ -126,15 +159,17 @@ We did not measure all of them on the same day, so small differences mean little
 - **No sign-in:** anybody who can reach the server can use it and spend your credit. Do not put it on the internet as it is.
 - **Other browsers:** we tested only Chrome.
 
-## Your data
+## Project files
 
-Your voice and the text of the answers go to Deepgram, and the conversation goes to Anthropic. For the weather, the name of the place goes to Open-Meteo. The server also saves each call on your computer: one file in `calls/`, with the transcript, the reason why it ended, and what it used. `traces.jsonl` holds the times of every turn. You can delete all of them at any time. After a restart, the server knows the spending of the day only from the files in `calls/`.
+| Folder | What is inside |
+| --- | --- |
+| `server/`, `tests/` | The voice server (Python, FastAPI) and its tests |
+| `web/src/`, `web/tests/` | The page (Next.js, React, TypeScript) and its tests |
+| `web/public/` | The code that turns microphone sound into small pieces |
+| `benchmarks/` | A simulated caller, the results, and the cost script |
 
-## Change the agent
-
-`server/agent.py` holds what makes this agent: its prompt, voice, tools and fixed lines. `TTS_MODEL` in `.env` replaces the voice. `.env.example` explains all settings. Restart the server after a change.
-
-## Measure and check
+<details>
+<summary><b>Measure and check</b></summary>
 
 Run these from the main folder with `.venv` active:
 
@@ -165,14 +200,14 @@ npm run typecheck
 npm test
 npm run build
 ```
+</details>
 
-| Folder | What is inside |
-| --- | --- |
-| `server/`, `tests/` | The voice server (Python, FastAPI) and its tests |
-| `web/src/`, `web/tests/` | The page (Next.js, React, TypeScript) and its tests |
-| `web/public/` | The code that turns microphone sound into small pieces |
-| `benchmarks/` | A simulated caller, the results, and the cost script |
+## License
 
-## License and credits
+[MIT](LICENSE). [Weather data by Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-The code is under the [MIT License](LICENSE). [Weather data by Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+## Let's talk
+
+I'm **Kaisar Ahmad Najar**, and I built this agent end to end: the conversation, the tools, the speed work and the page. If you're building a voice or AI product and want someone who can take it from idea to a working, tested app, I'd love to hear from you.
+
+**[Open an issue](https://github.com/kaisarnajar/voice-ai-agent/issues)** or find me on **[GitHub](https://github.com/kaisarnajar)**.
