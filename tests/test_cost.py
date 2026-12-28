@@ -3,7 +3,8 @@ import sys
 
 import pytest
 
-from benchmarks.cost import PRICE_FILE, find_costs, main
+from benchmarks.cost import main
+from server.cost import find_costs, load_prices
 
 USAGE = {
     "sent_audio_seconds": 60.0,
@@ -94,7 +95,7 @@ def test_no_calls_are_explained(report):
 
 
 def test_every_real_price_says_where_it_comes_from():
-    settings = json.loads(PRICE_FILE.read_text())
+    settings = load_prices()
     assert settings["read_on"]
     for price in settings["prices"]:
         assert price["source"].startswith("https://") or price["price"] == 0

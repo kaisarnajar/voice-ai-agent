@@ -112,7 +112,7 @@ The server saves the times of every turn in `traces.jsonl`. This shows the usual
 python -m benchmarks.analyze
 ```
 
-To see what your saved calls have cost, and the cost per minute, run `python -m benchmarks.cost`. It is an estimate, with the prices in `benchmarks/prices.json`.
+To see what your saved calls have cost, and the cost per minute, run `python -m benchmarks.cost`. It is an estimate, with the prices in `server/prices.json`. The server uses the same estimate to refuse new calls when a day gets too expensive. `.env.example` explains this limit.
 
 ## Your saved calls
 

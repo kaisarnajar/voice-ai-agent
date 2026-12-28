@@ -1,52 +1,15 @@
 import argparse
-import json
-import math
 import sys
 from collections import Counter
 from pathlib import Path
 
-CALL_FOLDER = Path("calls")
-PRICE_FILE = Path(__file__).parent / "prices.json"
+from server.calls import CALL_FOLDER
+from server.cost import PRICE_FILE, load_prices, read_calls
+
 NOTE = """\
 This is an estimate. Tokens of answers and drafts that were stopped early are partly
 missing. Free credits, taxes and rounding are not included. If your .env file names
 other models than these, the real cost is different."""
-
-
-def read_calls(files: list[Path], prices: list[dict]) -> tuple[list[dict], Counter]:
-    calls = []
-    skipped = Counter()
-    for file in files:
-        try:
-            call = json.loads(file.read_text(encoding="utf-8"))
-            if call.get("usage") is None:
-                skipped["old"] += 1
-                continue
-            usage = call["usage"] | {"call_seconds": call["seconds"]}
-            check_numbers([usage[price["usage"]] for price in prices])
-            if call["seconds"] == 0:
-                skipped["empty"] += 1
-            else:
-                minutes = call["seconds"] / 60
-                costs = find_costs(usage, prices)
-                calls.append({"name": file.stem, "minutes": minutes, "costs": costs})
-        except (OSError, ValueError, TypeError, KeyError, AttributeError):
-            skipped["broken"] += 1
-    return calls, skipped
-
-
-def check_numbers(numbers: list) -> None:
-    for number in numbers:
-        if type(number) not in (int, float) or not 0 <= number < math.inf:
-            raise TypeError
-
-
-def find_costs(usage: dict, prices: list[dict]) -> Counter:
-    """How much each part of a call costs."""
-    costs = Counter()
-    for price in prices:
-        costs[price["part"]] += usage[price["usage"]] / price["per"] * price["price"]
-    return costs
 
 
 def make_row(name: str, minutes: float, cost: float) -> str:
@@ -86,7 +49,7 @@ def main() -> None:
 
     path = options.path
     files = sorted(path.glob("*.json")) if path.is_dir() else [path]
-    settings = json.loads(options.prices.read_text(encoding="utf-8"))
+    settings = load_prices(options.prices)
     calls, skipped = read_calls(files, settings["prices"])
     if not calls:
         sys.exit(f"There are no calls in {path} that we can count.")

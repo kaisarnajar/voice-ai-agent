@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from server.end_reason import EndReason
+from server.limits import Limits, Refusal
 from server.log import logger
 from server.spoken_answer import keep_heard
 from server.turn import Turn
@@ -17,9 +18,12 @@ CALL_FOLDER = Path("calls")
 class CallLog:
     """Saves one file for each call, from Start to its end."""
 
-    def __init__(self, call_id: str, usage: Usage, folder: Path = CALL_FOLDER):
+    def __init__(
+        self, call_id: str, usage: Usage, limits: Limits, folder: Path = CALL_FOLDER
+    ):
         self.call_id = call_id  # as in the traces
         self.usage = usage
+        self.limits = limits
         self.folder = folder
         self.start_time: datetime | None = None  # None: no call is running
         self.started_at = 0.0  # the same moment, on the clock of the traces
@@ -32,6 +36,11 @@ class CallLog:
             self.start_time = datetime.now().astimezone()
             self.started_at = time.perf_counter()
             self.lines = []
+            self.limits.start_call(self.call_id, self.start_time, self.usage)
+
+    def find_refusal(self) -> Refusal | None:
+        is_running = self.start_time is not None  # it has its place already
+        return None if is_running else self.limits.find_refusal()
 
     def add_user_text(self, text: str) -> None:
         if text:
@@ -61,6 +70,7 @@ class CallLog:
     def finish(self, reason: EndReason) -> None:
         if self.start_time is None:  # it has ended already
             return
+        self.limits.end_call(self.call_id)
         logger.info("The call has ended: %s", reason)
         call = {
             "call": self.call_id,

@@ -179,6 +179,8 @@ async def read_reply(ws, player: "Player", end_of_question: float) -> Reply:
             question = message["text"]
         if message["type"] == "sentence":
             answer = f"{answer} {message['text']}".strip()
+        if message["type"] == "call_ended":
+            raise CallError(f"The server ended the call: {message['reason']}")
         if message["type"] == "turn_done":
             return Reply(question, answer, delay_ms, message["marks"])
         if message["type"] in ("turn_failed", "error"):

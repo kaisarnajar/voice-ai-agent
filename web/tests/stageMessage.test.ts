@@ -35,3 +35,11 @@ test("a new start or a lost connection replaces the goodbye", () => {
   const offline = chooseMessage({ ...ENDED, status: "offline" });
   assert.equal(offline.title, "No connection.");
 });
+
+test("a refused call gets a clear reason", () => {
+  const busy = chooseMessage({ ...ENDED, endReason: "too_many_calls" });
+  assert.equal(busy.title, "Not right now.");
+  assert.match(busy.text, /Press Start again/);
+  const spent = chooseMessage({ ...ENDED, endReason: "spending_limit" });
+  assert.match(spent.text, /limit for today/);
+});

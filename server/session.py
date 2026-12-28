@@ -55,7 +55,7 @@ class Session:
         self.language_model = services.language_model
         self.warm_up_task: asyncio.Task | None = None
         self.trace_log = TraceLog()
-        self.call_log = CallLog(self.trace_log.call_id, self.usage)
+        self.call_log = CallLog(self.trace_log.call_id, self.usage, services.limits)
         self.has_greeted = False
         # Only while the newest reply is a goodbye.
         self.ending_reason: EndReason | None = None

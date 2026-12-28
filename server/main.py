@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from server.calls import CALL_FOLDER
 from server.config import load_settings
 from server.log import logger
 from server.messages import (
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI):
     settings = load_settings()
     app.state.allowed_pages = settings.allowed_pages
     app.state.services = create_services(settings)
+    app.state.services.limits.add_saved_calls(CALL_FOLDER)
     canned_audio = app.state.services.canned_audio
     clips_task = asyncio.create_task(canned_audio.make_missing_clips())
     yield
@@ -100,6 +102,10 @@ async def handle_text_message(ws: WebSocket, session: Session, text: str) -> Non
         case "ping":
             await ws.send_json({"type": "pong", "t": message["t"]})
         case "start":
+            if refusal := session.call_log.find_refusal():
+                logger.warning("Refused a call: %s", refusal)
+                await session.page.show_call_end(refusal)
+                return
             session.start()
             await session.greet()
         case "sound_started":

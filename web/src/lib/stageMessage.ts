@@ -19,6 +19,14 @@ const END_TEXTS: Record<string, string> = {
   max_duration: "We reached the time limit.",
 };
 
+// The names come from server/limits.py.
+const REFUSAL_TEXTS: Record<string, string> = {
+  too_many_calls:
+    "Too many people are talking to me right now. Press Start again a little later.",
+  spending_limit:
+    "I have reached my spending limit for today. Please come back tomorrow.",
+};
+
 export function chooseMessage(now: Situation) {
   if (now.status !== "connected") return STATUS_INFO[now.status];
 
@@ -48,6 +56,8 @@ export function chooseMessage(now: Situation) {
   if (now.turnError) return { title: "Sorry.", text: now.turnError };
 
   if (now.endReason !== null) {
+    const refusal = REFUSAL_TEXTS[now.endReason];
+    if (refusal) return { title: "Not right now.", text: refusal };
     const endText = END_TEXTS[now.endReason] ?? "The call has ended.";
     return {
       title: "Goodbye for now.",

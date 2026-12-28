@@ -74,3 +74,17 @@ def test_keys_are_accepted_and_never_printed():
     printed = repr(settings)
     assert "dg-test" not in printed
     assert "an-test" not in printed
+
+
+def test_the_limits_have_defaults_and_can_be_changed():
+    settings = load_settings({})
+    assert (settings.max_calls, settings.max_dollars_per_day) == (3, 3)
+    settings = load_settings({"MAX_CALLS": "1", "MAX_DOLLARS_PER_DAY": "0.5"})
+    assert (settings.max_calls, settings.max_dollars_per_day) == (1, 0.5)
+
+
+@pytest.mark.parametrize("name", ["MAX_CALLS", "MAX_DOLLARS_PER_DAY"])
+@pytest.mark.parametrize("text", ["0", "-1", "nan", "inf", "many"])
+def test_a_wrong_limit_is_explained(name, text):
+    with pytest.raises(ValueError, match=f"{name} must be"):
+        load_settings({name: text})

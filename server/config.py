@@ -1,3 +1,4 @@
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -33,6 +34,8 @@ class Settings:
     has_local_tools: bool
     workspace_folder: Path
     allowed_commands: list[str]
+    max_calls: int  # at the same time
+    max_dollars_per_day: float
 
     def require_keys(self) -> None:
         if not self.deepgram_api_key:
@@ -62,6 +65,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         has_local_tools=env.get("LOCAL_TOOLS") == "on",
         allowed_commands=read_list(env, "ALLOWED_COMMANDS") or DEFAULT_COMMANDS,
         workspace_folder=Path(env.get("WORKSPACE_FOLDER") or "workspace").expanduser(),
+        max_calls=int(read_limit(env, "MAX_CALLS", default=3, smallest=1)),
+        max_dollars_per_day=read_limit(
+            env, "MAX_DOLLARS_PER_DAY", default=3, smallest=0.01
+        ),
     )
 
 
@@ -85,6 +92,15 @@ def read_number(env: Mapping[str, str], name: str, default: float) -> float:
         return float(text)
     except ValueError:
         raise ValueError(f"{name} must be a number, for example {default}") from None
+
+
+def read_limit(
+    env: Mapping[str, str], name: str, default: float, smallest: float
+) -> float:
+    limit = read_number(env, name, default)
+    if not smallest <= limit < math.inf:
+        raise ValueError(f"{name} must be at least {smallest}")
+    return limit
 
 
 def read_list(env: Mapping[str, str], name: str) -> list[str]:

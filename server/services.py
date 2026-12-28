@@ -8,6 +8,7 @@ from server.claude_web import ClaudeWeb
 from server.config import Settings
 from server.deepgram import DeepgramClient
 from server.flux import FluxSpeechToText
+from server.limits import Limits
 from server.llm import LanguageModel
 from server.speech_text import DEFAULT_RULES, SpeechRules
 from server.tools.weather import WeatherService
@@ -29,6 +30,7 @@ class Services:
     commands: list[str] = field(default_factory=list)
     speech_rules: SpeechRules = DEFAULT_RULES
     usage: Usage = field(default_factory=Usage)
+    limits: Limits = field(default_factory=Limits)  # the same for all calls
 
     def for_one_call(self) -> "Services":
         """All calls share the connections, but each one counts its own usage."""
@@ -66,4 +68,5 @@ def create_services(settings: Settings) -> Services:
         workspace=workspace,
         commands=settings.allowed_commands,
         speech_rules=SpeechRules(settings.date_order),
+        limits=Limits(settings.max_calls, settings.max_dollars_per_day),
     )
