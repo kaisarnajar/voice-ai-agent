@@ -1,0 +1,55 @@
+{
+  "currency": "US dollars",
+  "plan": "pay as you go",
+  "read_on": "2026-12-28",
+  "prices": [
+    {
+      "part": "Hearing",
+      "product": "Deepgram Flux, English, without KEY_TERMS (0.0013 more), a promotion (before 0.0077)",
+      "source": "https://deepgram.com/pricing",
+      "usage": "sent_audio_seconds",
+      "price": 0.0065,
+      "per": 60
+    },
+    {
+      "part": "Claude",
+      "product": "Claude Haiku 5.5, input tokens, for prompts up to 100,000 tokens",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "usage": "input_tokens",
+      "price": 0.10,
+      "per": 1000000
+    },
+    {
+      "part": "Claude",
+      "product": "Claude Haiku 5.5, output tokens, for prompts up to 100,000 tokens",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "usage": "output_tokens",
+      "price": 0.50,
+      "per": 1000000
+    },
+    {
+      "part": "Web searches",
+      "product": "Claude web search",
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "usage": "web_searches",
+      "price": 10,
+      "per": 1000
+    },
+    {
+      "part": "Voice",
+      "product": "Deepgram Aura-2, characters",
+      "source": "https://deepgram.com/pricing",
+      "usage": "spoken_characters",
+      "price": 0.030,
+      "per": 1000
+    },
+    {
+      "part": "Phone and hosting",
+      "product": "nothing, because the server runs on your own computer",
+      "source": "",
+      "usage": "call_seconds",
+      "price": 0,
+      "per": 60
+    }
+  ]
+}

@@ -112,6 +112,8 @@ The server saves the times of every turn in `traces.jsonl`. This shows the usual
 python -m benchmarks.analyze
 ```
 
+To see what your saved calls have cost, and the cost per minute, run `python -m benchmarks.cost`. It is an estimate, with the prices in `benchmarks/prices.json`.
+
 ## Your saved calls
 
 The server saves every call on your computer: one file in `calls/`, with the transcript, the reason why it ended, and what it used (speech, tokens and web searches). The files stay there, and you can delete them at any time.
