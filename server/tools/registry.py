@@ -23,6 +23,7 @@ class Tool:
     time_limit: float = 5.0  # seconds
     only_reads: bool = True
     is_slow: bool = False  # then the agent says a short line first
+    ends_call: bool = False  # then the model is not asked again
     # With a question, the tool runs only after the user has said yes to it.
     make_question: Callable[..., str] | None = None
 

@@ -207,7 +207,7 @@ def session(browser, services):
 
 @pytest.fixture
 def conversation(services):
-    return Conversation(services, create_tools(services, Timers(None)))
+    return Conversation(services, create_tools(services, Timers(None), print))
 
 
 @pytest.fixture

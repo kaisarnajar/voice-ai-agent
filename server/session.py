@@ -43,7 +43,7 @@ class Session:
     def __init__(self, ws: WebSocket, services: Services):
         self.page = Page(ws)
         self.timers = Timers(on_end=self.announce)
-        tools = create_tools(services, self.timers)
+        tools = create_tools(services, self.timers, self.start_ending)
         self.conversation = Conversation(services, tools)
         self.drafts = self.conversation.drafts
         self.language_model = services.language_model
@@ -219,6 +219,10 @@ class Session:
         await self.page.show_state("listening")
         await self.make_next_announcement()
         self.start_idle_clock()
+
+    def start_ending(self, reason: str) -> None:
+        logger.info("The agent ends the call: %s", reason)
+        self.is_ending = True
 
     async def end_call(self) -> None:
         # A yes in the next call must not approve it.

@@ -1,7 +1,9 @@
 import sys
+from collections.abc import Callable
 
 from server.services import Services
 from server.tools.commands import create_command_tool
+from server.tools.end_call import create_end_call_tool
 from server.tools.files import create_reading_tools, create_writing_tools
 from server.tools.opener import create_open_tools
 from server.tools.orders import OrderBook, create_order_tools
@@ -11,7 +13,9 @@ from server.tools.weather import create_weather_tool
 from server.tools.web import create_web_tools
 
 
-def create_tools(services: Services, timers: Timers) -> ToolRegistry:
+def create_tools(
+    services: Services, timers: Timers, on_end_call: Callable[[str], None]
+) -> ToolRegistry:
     """Every call gets its own tools, because it has its own orders and timers."""
     tools = [
         create_weather_tool(services.weather),
@@ -27,4 +31,5 @@ def create_tools(services: Services, timers: Timers) -> ToolRegistry:
             tools.append(create_command_tool(services.commands, folder))
         if sys.platform == "darwin":
             tools += create_open_tools()
+    tools.append(create_end_call_tool(on_end_call))
     return ToolRegistry(tools)

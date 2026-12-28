@@ -3,6 +3,7 @@ from collections.abc import Sequence
 
 from server.llm import ToolCall, ToolResult
 from server.log import logger
+from server.overlap import split_into_words
 from server.tools.corrections import STOP_ASKING, Corrections
 from server.tools.registry import (
     TemporaryToolError,
@@ -15,6 +16,7 @@ from server.yes import is_clear_yes
 
 # Add a type here when a tool needs it.
 PYTHON_TYPES = {"string": str, "integer": int}
+NO_WORDS = {"no", "nope", "not", "don't", "never"}
 STILL_RUNNING = {"status": "It has started and is still running."}
 
 
@@ -25,10 +27,16 @@ class ToolRunner:
         self.waiting_call: ToolCall | None = None  # until the user says yes
         self.actions: set[asyncio.Task] = set()  # they are running now
         self.question = ""  # what we ask the user before the waiting call
+        self.is_unanswered = False  # the user said neither yes nor no to it
+        self.is_only_call = True  # of the round that runs now
+        self.has_ended_call = False  # with the newest question of the user
 
     def take_confirmed_call(self, user_text: str) -> ToolCall | None:
         """The very next thing that the user says decides."""
         call = self.waiting_call if self.is_confirmation(user_text) else None
+        is_no = not NO_WORDS.isdisjoint(split_into_words(user_text.lower()))
+        self.is_unanswered = bool(self.waiting_call) and not call and not is_no
+        self.has_ended_call = False
         self.forget_waiting_call()
         return call
 
@@ -117,11 +125,24 @@ class ToolRunner:
         check_inputs(tool, tool_call.inputs)
         if tool.make_question and not has_yes:
             return self.ask_first(tool, tool_call)
+        if tool.ends_call:
+            self.check_end()
+            self.has_ended_call = True
         try:
             async with asyncio.timeout(tool.time_limit):
                 return await self.try_tool(tool, tool_call.inputs)
         except TimeoutError:
             raise ToolError("The tool took too long.") from None
+
+    def check_end(self) -> None:
+        if not self.is_only_call:
+            raise ToolError("Not ended. First tell the user what the other tools did.")
+        if self.is_unanswered:
+            self.is_unanswered = False  # we refuse only once
+            raise ToolError(
+                "Not ended. The last action is not done, because the user did not say"
+                " yes. Tell them, and ask if they still want it."
+            )
 
     def ask_first(self, tool: Tool, tool_call: ToolCall) -> dict:
         if self.waiting_call:

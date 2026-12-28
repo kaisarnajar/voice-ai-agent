@@ -43,7 +43,7 @@ export function chooseMessage(now: Situation) {
   if (now.hasEnded) {
     return {
       title: "Goodbye for now.",
-      text: "It was quiet for a while. Press Start to go on.",
+      text: "The call has ended. Press Start to go on.",
     };
   }
   if (now.microphoneState === "on") {

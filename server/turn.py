@@ -93,18 +93,29 @@ class Turn:
             request = await self.run_confirmed(request, confirmed_call)
 
         while tool_request := await self.write_sentences(request):
+            goodbye_start = self.answer.final_start
             self.answer.start_final_part()
             await self.introduce_lookup(tool_request.tool_calls)
             tool_round = await self.run_tools(tool_request)
             if self.tool_runner.question:
                 await self.hand_over(self.tool_runner.question)
                 break
+            if self.tool_runner.has_ended_call:
+                self.keep_goodbye(goodbye_start)
+                break
             request = self.add_tool_round(request, tool_round)
 
         if not self.answer.get_final_sentences():
-            await self.hand_over(APOLOGY)
+            has_ended = self.tool_runner.has_ended_call
+            await self.hand_over(LINES["goodbye"] if has_ended else APOLOGY)
         self.trace.mark("llm_done")
         await self.sentences.put(NO_MORE_SENTENCES)
+
+    def keep_goodbye(self, start: int) -> None:
+        """The text before the tool call is the answer, and nothing comes after it."""
+        self.answer.final_start = start
+        request = self.tool_rounds[-1].request
+        request.text = ""  # so that it is not in the memory twice
 
     async def introduce_lookup(self, tool_calls: Sequence[ToolCall]) -> None:
         has_said_something = bool(self.answer.sentences)
@@ -135,6 +146,7 @@ class Turn:
 
     async def run_tools(self, request: ToolRequest, has_yes: bool = False) -> ToolRound:
         calls = request.tool_calls
+        self.tool_runner.is_only_call = len(calls) == 1
         if self.tool_runner.only_read(calls):
             tool_round = ToolRound(request, await self.tool_runner.run_all(calls))
             self.tool_rounds.append(tool_round)
