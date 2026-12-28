@@ -61,7 +61,7 @@ class Turn:
         self.answer = SpokenAnswer(services.speech_rules)
         self.timed_start = 0  # the answer that starts here has its time already
         self.tool_rounds: list[ToolRound] = []
-        self.has_failed = False
+        self.is_remembered = True
 
     async def run(self, request: LLMRequest) -> None:
         await self.page.show_question(self.question)
@@ -238,7 +238,7 @@ class Turn:
 
     async def say_error(self) -> None:
         """From the stored clip, because the voice service may be down."""
-        self.has_failed = True
+        self.is_remembered = False
         clip = self.services.canned_audio.get_clip(LINES["error"])
         if clip is None:
             return

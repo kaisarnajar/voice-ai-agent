@@ -3,6 +3,7 @@ from collections.abc import Awaitable
 from server.canned import LINES
 from server.errors import find_first_error
 from server.fillers import Fillers
+from server.idle import is_only_present
 from server.memory import ConversationMemory
 from server.page import Page
 from server.services import Services
@@ -15,6 +16,10 @@ from server.turn import Turn
 # In the memory, in place of a question.
 CALL_NOTE = "[the call has started]"
 TIMER_NOTE = "[a timer has ended]"
+
+# Only for us, these are never in the memory.
+CHECK_IN = "[check-in]"
+REPEATED = "[repeated question]"
 
 
 class Conversation:
@@ -31,16 +36,34 @@ class Conversation:
         await self.finish_turn(turn.run(self.memory.build_request(question)))
 
     def draft_answer(self, question: str) -> None:
+        if self.get_question_to_repeat(question):
+            return
         if not self.tool_runner.is_confirmation(question):  # it runs an action first
             self.drafts.start(self.memory.build_draft_request(question))
 
     async def announce(self, text: str, page: Page, trace: Trace) -> None:
         """The agent speaks first, as in a greeting or when a timer ends."""
+        if text in (LINES["check_in"], self.tool_runner.question):
+            await self.say_aside(text, page, trace)
+            return
         # An "okay" to this must not count as a yes to an older question.
         self.tool_runner.forget_waiting_call()
         note = CALL_NOTE if text == LINES["greeting"] else TIMER_NOTE
         turn = self.start_turn(note, page, trace)
         await self.finish_turn(turn.announce(text))
+
+    async def say_aside(self, text: str, page: Page, trace: Trace) -> None:
+        """It is not remembered, and an action that waits for a yes goes on waiting."""
+        is_check_in = text == LINES["check_in"]
+        turn = self.start_turn(CHECK_IN if is_check_in else REPEATED, page, trace)
+        turn.is_remembered = False
+        await self.finish_turn(turn.announce(text))
+
+    def get_question_to_repeat(self, text: str) -> str:
+        """A yes to the check-in is not a yes to the action that waits."""
+        is_after_check_in = self.turn is not None and self.turn.question == CHECK_IN
+        is_yes = is_only_present(text) or self.tool_runner.is_confirmation(text)
+        return self.tool_runner.question if is_after_check_in and is_yes else ""
 
     def start_turn(self, question: str, page: Page, trace: Trace) -> Turn:
         self.turn = Turn(
@@ -60,6 +83,8 @@ class Conversation:
         turn = self.turn
         try:
             await work
+            if not turn.is_remembered:
+                return
             # Remembered only now, so a failed turn leaves nothing behind.
             answer = " ".join(turn.answer.get_final_sentences())
             self.memory.remember(turn.question, answer, turn.tool_rounds)
@@ -71,7 +96,8 @@ class Conversation:
         turn = self.turn
         if turn is None or turn.reply_id != reply_id:  # that turn has not begun yet
             return
-        if turn.has_failed:  # it leaves nothing behind
+        if not turn.is_remembered:
+            turn.question = CHECK_IN  # a yes over a repeated question answers this
             return
         if not turn.answer.is_asking(heard_seconds):
             self.tool_runner.forget_waiting_call()  # its question was not heard

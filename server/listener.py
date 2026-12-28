@@ -36,8 +36,11 @@ class Listener:
         self.current_task.add_done_callback(self.tasks.discard)
 
     def add(self, frame: bytes) -> None:
-        if self.current_task and not self.current_task.done():
+        if self.is_running():
             self.frames.put_nowait(frame)
+
+    def is_running(self) -> bool:
+        return self.current_task is not None and not self.current_task.done()
 
     def forget_turn(self) -> None:
         if self.is_in_turn:

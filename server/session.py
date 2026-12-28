@@ -8,6 +8,7 @@ from server.canned import LINES
 from server.conversation import Conversation
 from server.errors import OUR_MISTAKE, ServiceError
 from server.flux import FluxEvent, TurnChange
+from server.idle import IdleClock
 from server.listener import Listener
 from server.log import logger
 from server.page import Page
@@ -55,6 +56,7 @@ class Session:
             on_problem=self.show_hearing_problem,
         )
         self.stopwatch = SilenceStopwatch()
+        self.idle_clock = IdleClock(self.check_in)
         self.talk_over = TalkOver(self.page, self.conversation)
         self.state = State.LISTENING
         self.word_confidence: list[float | None] = []  # of the newest question
@@ -66,6 +68,7 @@ class Session:
     def start(self) -> None:
         self.talk_over.start_call()
         self.listener.start()
+        self.start_idle_clock()
         if self.warm_up_task is None or self.warm_up_task.done():
             self.warm_up_task = asyncio.create_task(self.warm_up())
 
@@ -73,6 +76,15 @@ class Session:
         if not self.has_greeted:  # only once in a call, not after every Stop
             self.has_greeted = True
             await self.announce(LINES["greeting"])
+
+    def start_idle_clock(self) -> None:
+        # A user with a timer is silent on purpose.
+        is_waiting = self.state is State.LISTENING and not self.timers.timers
+        if is_waiting and self.listener.is_running():
+            self.idle_clock.start()
+
+    async def check_in(self) -> None:
+        await self.handle(Event.ANNOUNCEMENT, LINES["check_in"])
 
     async def warm_up(self) -> None:
         try:
@@ -93,6 +105,8 @@ class Session:
             self.talk_over.start_speech(self.state is State.AGENT_TURN)
         if self.state is not State.USER_SPEAKING:
             self.talk_over.update_agent_text()
+        if self.talk_over.hears_user(event.text):
+            self.idle_clock.hear_user()
         is_agents_turn = self.state is State.AGENT_TURN
         if is_agents_turn and await self.talk_over.is_interruption(event):
             await self.handle(Event.INTERRUPTED)
@@ -115,15 +129,19 @@ class Session:
             self.conversation.draft_answer(event.text)
 
     async def finish_speech(self, question: str) -> None:
-        if self.talk_over.needs_answer(question):
-            await self.handle(Event.SPEECH_ENDED, question)
-        else:
+        question_to_repeat = self.conversation.get_question_to_repeat(question)
+        if not self.talk_over.needs_answer(question):
             await self.handle(Event.NOTHING_TO_ANSWER)
+        elif question_to_repeat:
+            await self.handle(Event.ANNOUNCEMENT, question_to_repeat)
+        else:
+            await self.handle(Event.SPEECH_ENDED, question)
 
     async def drop_question(self) -> None:
         await self.handle(Event.HEARING_LOST)
 
     async def show_hearing_problem(self, message: str) -> None:
+        self.idle_clock.stop()  # we could not hear an answer
         await self.page.show_problem(f"{message} Press Stop, and then Start.")
 
     async def finish_playback(self, reply_id: int) -> None:
@@ -150,6 +168,8 @@ class Session:
 
     async def handle(self, event: Event, text: str = "") -> None:
         self.state, action = get_next(self.state, event)
+        if self.state is not State.LISTENING:
+            self.idle_clock.stop()
         match action:
             case Action.FOLLOW_USER:
                 await self.page.show_state("user_speaking")
@@ -172,9 +192,12 @@ class Session:
         self.listener.forget_turn()
         await self.page.show_state("listening")
         await self.make_next_announcement()
+        self.start_idle_clock()
 
     async def stop(self, heard_seconds: float) -> None:
         self.listener.stop()
+        self.idle_clock.stop()
+        self.idle_clock.hear_user()  # it was the user who pressed Stop
         self.stop_turn()
         self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
         if self.state is State.AGENT_TURN:
@@ -243,6 +266,7 @@ class Session:
     async def close(self) -> None:
         self.timers.close()
         self.listener.stop()
+        await self.idle_clock.close()
         self.stop_turn()
         heard_seconds = self.estimate_heard_seconds()
         self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)

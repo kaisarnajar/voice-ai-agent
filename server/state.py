@@ -30,6 +30,7 @@ class Action(Enum):
 RULES = {
     (State.LISTENING, Event.SPEECH_STARTED): (State.USER_SPEAKING, Action.FOLLOW_USER),
     (State.LISTENING, Event.ANNOUNCEMENT): (State.AGENT_TURN, Action.ANNOUNCE),
+    (State.USER_SPEAKING, Event.ANNOUNCEMENT): (State.AGENT_TURN, Action.ANNOUNCE),
     (State.USER_SPEAKING, Event.SPEECH_ENDED): (State.AGENT_TURN, Action.START_TURN),
     (State.USER_SPEAKING, Event.NOTHING_TO_ANSWER): (
         State.LISTENING,
