@@ -36,9 +36,8 @@
   .conversation {
     position: static;
     height: auto;
-    min-height: 13rem;
-    max-height: 32rem;
-    padding: 1.25rem 1.5rem;
+    min-height: 0; /* so that the turns scroll inside */
+    padding: 1rem 1.25rem;
   }
 }
 

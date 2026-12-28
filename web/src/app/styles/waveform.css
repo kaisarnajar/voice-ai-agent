@@ -58,3 +58,9 @@
     transition: none;
   }
 }
+
+@media (max-width: 56rem) {
+  .wave {
+    height: clamp(3.5rem, 12dvh, 8rem);
+  }
+}
