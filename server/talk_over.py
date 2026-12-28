@@ -120,11 +120,11 @@ class TalkOver:
             return Reason.ECHO  # all the words were the agent's own
         return Reason.NO_WORDS
 
-    def hears_user(self, text: str) -> bool:
-        return bool(remove_echo(text, self.agent_text))
+    def get_user_text(self, text: str) -> str:
+        return remove_echo(text, self.agent_text)
 
     def needs_answer(self, text: str) -> bool:
-        user_text = remove_echo(text, self.agent_text)
+        user_text = self.get_user_text(text)
         if not user_text or is_only_stop(user_text):
             return False
         if self.has_started_over_agent:

@@ -6,6 +6,7 @@ from server.overlap import YES_WORDS, split_into_words
 
 CHECK_IN_AFTER = 8.0  # seconds
 GOODBYE_AFTER = 8.0  # seconds after the check-in
+HOLD_FOR = 30.0  # seconds before the check-in, after "hold on"
 PRESENT_WORDS = YES_WORDS | {"am", "here", "i", "i'm", "still"}
 
 
@@ -15,6 +16,7 @@ class IdleClock:
     def __init__(self, speak: Callable[[str], Awaitable[None]]):
         self.speak = speak
         self.has_checked_in = False  # since the user spoke
+        self.is_on_hold = False  # the user has asked us to wait
         self.task: asyncio.Task | None = None
 
     def start(self) -> None:
@@ -29,12 +31,17 @@ class IdleClock:
     def hear_user(self) -> None:
         self.has_checked_in = False
 
+    def reset(self) -> None:
+        self.has_checked_in = False
+        self.is_on_hold = False
+
     async def wait(self) -> None:
         if self.has_checked_in:
             await asyncio.sleep(GOODBYE_AFTER)
             await self.speak(LINES["goodbye"])
         else:
-            await asyncio.sleep(CHECK_IN_AFTER)
+            await asyncio.sleep(HOLD_FOR if self.is_on_hold else CHECK_IN_AFTER)
+            self.is_on_hold = False
             self.has_checked_in = True
             await self.speak(LINES["check_in"])
 

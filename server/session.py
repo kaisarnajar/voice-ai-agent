@@ -8,6 +8,7 @@ from server.canned import LINES
 from server.conversation import Conversation
 from server.errors import OUR_MISTAKE, ServiceError
 from server.flux import FluxEvent, TurnChange
+from server.hold import is_hold_request
 from server.idle import IdleClock
 from server.listener import Listener
 from server.log import logger
@@ -109,7 +110,7 @@ class Session:
             self.talk_over.start_speech(self.state is State.AGENT_TURN, self.is_ending)
         if self.state is not State.USER_SPEAKING:
             self.talk_over.update_agent_text()
-        if self.talk_over.hears_user(event.text):
+        if self.talk_over.get_user_text(event.text):
             self.idle_clock.hear_user()
         is_agents_turn = self.state is State.AGENT_TURN
         if is_agents_turn and await self.talk_over.is_interruption(event):
@@ -129,17 +130,27 @@ class Session:
         if event.change is not TurnChange.PROBABLY_ENDED:
             return
         is_users_turn = self.state is State.USER_SPEAKING
-        if is_users_turn and self.talk_over.needs_answer(event.text):
+        if not is_users_turn or self.is_hold_request(event.text):
+            return
+        if self.talk_over.needs_answer(event.text):
             self.conversation.draft_answer(event.text)
 
     async def finish_speech(self, question: str) -> None:
         question_to_repeat = self.conversation.get_question_to_repeat(question)
-        if not self.talk_over.needs_answer(question):
+        if self.is_hold_request(question):
+            self.drafts.drop()
+            self.idle_clock.is_on_hold = True
+            await self.handle(Event.ANNOUNCEMENT, LINES["take_your_time"])
+        elif not self.talk_over.needs_answer(question):
             await self.handle(Event.NOTHING_TO_ANSWER)
         elif question_to_repeat:
             await self.handle(Event.ANNOUNCEMENT, question_to_repeat)
         else:
+            self.idle_clock.reset()
             await self.handle(Event.SPEECH_ENDED, question)
+
+    def is_hold_request(self, text: str) -> bool:
+        return is_hold_request(self.talk_over.get_user_text(text))
 
     async def drop_question(self) -> None:
         await self.handle(Event.HEARING_LOST)
@@ -218,7 +229,7 @@ class Session:
     async def stop(self, heard_seconds: float) -> None:
         self.listener.stop()
         self.idle_clock.stop()
-        self.idle_clock.hear_user()  # it was the user who pressed Stop
+        self.idle_clock.reset()  # it was the user who pressed Stop
         self.stop_turn()
         self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
         if self.state is State.AGENT_TURN:

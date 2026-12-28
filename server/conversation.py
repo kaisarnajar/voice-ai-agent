@@ -18,7 +18,7 @@ CALL_NOTE = "[the call has started]"
 TIMER_NOTE = "[a timer has ended]"
 
 # Only for us, these are never in the memory.
-CHECK_IN = "[check-in]"  # or the goodbye
+CHECK_IN = "[check-in]"  # or another stored line
 REPEATED = "[repeated question]"
 
 
@@ -43,8 +43,8 @@ class Conversation:
 
     async def announce(self, text: str, page: Page, trace: Trace) -> None:
         """The agent speaks first, as in a greeting or when a timer ends."""
-        asides = (LINES["check_in"], LINES["goodbye"], self.tool_runner.question)
-        if text in asides:
+        stored_lines = (LINES["check_in"], LINES["goodbye"], LINES["take_your_time"])
+        if text in (*stored_lines, self.tool_runner.question):
             await self.say_aside(text, page, trace)
             return
         # An "okay" to this must not count as a yes to an older question.
