@@ -1,9 +1,13 @@
+import asyncio
+
 from fastapi import WebSocket, WebSocketDisconnect
 
 from server.audio import TTS_BYTES_PER_SECOND, TTS_RATE
 from server.call.playback_clock import PlaybackClock
+from server.log import logger
 
 REPLY_ID_BYTES = 4  # in front of each piece of sound
+LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
 
 
 class Page:
@@ -12,6 +16,7 @@ class Page:
         self.is_agent_speaking = False
         self.playback_clock = PlaybackClock()
         self.activity = ""  # as in "Checking the weather…"
+        self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
 
     async def send_if_open(self, message: dict) -> None:
         try:
@@ -71,8 +76,25 @@ class Page:
         self.playback_clock.resume()
         await self.send_if_open({"type": "resume"})
 
-    async def stop_playback(self, reply_id: int) -> None:
+    async def stop_playback(self, reply_id: int) -> float:
+        """Asks the browser how many seconds of the reply the user has heard."""
+        estimate = self.playback_clock.read()
+        self.heard_seconds = asyncio.Future()
         await self.send_if_open({"type": "stop_playback", "reply_id": reply_id})
+        try:
+            return await asyncio.wait_for(self.heard_seconds, LONGEST_WAIT_FOR_BROWSER)
+        except TimeoutError:
+            logger.warning("The browser did not say how much was heard")
+            return estimate
+        finally:
+            self.heard_seconds = None
+
+    def receive_heard_seconds(self, seconds: float) -> None:
+        if self.heard_seconds and not self.heard_seconds.done():
+            self.heard_seconds.set_result(seconds)
+
+    def estimate_heard_seconds(self) -> float:
+        return self.playback_clock.read() if self.is_agent_speaking else 0.0
 
     async def finish(
         self, reply_id: int, marks: dict[str, int], needs_yes: bool = False

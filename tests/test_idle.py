@@ -30,7 +30,7 @@ def conversation(session):
 async def call(session, services, monkeypatch):
     """It is running, nobody talks, and the check-in comes very soon."""
     monkeypatch.setattr("server.call.idle.CHECK_IN_AFTER", SILENCE)
-    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
+    monkeypatch.setattr("server.call.page.LONGEST_WAIT_FOR_BROWSER", 0.01)
     services.canned_audio.save(CHECK_IN, CLIP)
     session.start()
     yield session

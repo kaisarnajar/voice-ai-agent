@@ -20,7 +20,7 @@ from server.hearing.flux import TurnChange
 @pytest_asyncio.fixture
 async def speaking_session(session, browser, reply_with, monkeypatch):
     """The agent says TWO_SENTENCES, and 0.9 s of them were heard."""
-    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
+    monkeypatch.setattr("server.call.page.LONGEST_WAIT_FOR_BROWSER", 0.01)
     reply_with([TWO_SENTENCES], ["Venus is hot."])
     await say_everything(session, "Hello.")
     await browser.wait_for("turn_done")
@@ -208,7 +208,7 @@ async def make_a_late_sound(session):
 async def test_what_happens_while_we_wait_for_the_heard_seconds(
     speaking_session, browser, stand_in, monkeypatch, act, heard_seconds
 ):
-    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.3)
+    monkeypatch.setattr("server.call.page.LONGEST_WAIT_FOR_BROWSER", 0.3)
     stand_in.question = QUESTION
     speaking_session.start()  # so that the words come from Flux, as in a real call
     for frame in SPOKEN_QUESTION:

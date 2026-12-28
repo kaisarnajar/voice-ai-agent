@@ -26,7 +26,6 @@ from server.tasks import RunningTasks, stop_task
 from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 
-LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
 LONGEST_WAIT_AFTER_GOODBYE = 5.0  # seconds, the user may pause it for 3
 TIME_FOR_LAST_WORDS = 1.0  # seconds, a voice is noticed a moment late
 LONGEST_SOUND_DELAY = 5.0  # seconds, anything longer is a mistake
@@ -81,7 +80,6 @@ class Session:
         self.is_speech_replaced = False  # the user typed before the sentence ended
         self.word_confidence: list[float | None] = []  # of the newest question
         self.reply_id = 0  # the newest reply
-        self.heard_seconds: asyncio.Future[float] | None = None  # while we wait for it
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks = RunningTasks()
 
@@ -296,7 +294,7 @@ class Session:
         self.conversation.tool_runner.confirmation.forget()
         reason = self.ending_reason or EndReason.MAX_DURATION
         await self.page.show_call_end(reason)
-        await self.stop(self.estimate_heard_seconds(), reason)
+        await self.stop(self.page.estimate_heard_seconds(), reason)
 
     async def stop(
         self, heard_seconds: float, reason: EndReason = EndReason.USER_PRESSED_STOP
@@ -343,11 +341,11 @@ class Session:
     async def interrupt(self, known_seconds: float | None = None) -> None:
         self.stop_turn()
         trace = self.trace_log.take_trace(self.reply_id)
-        heard_seconds = self.estimate_heard_seconds()
+        heard_seconds = self.page.estimate_heard_seconds()
         try:
             if self.page.is_agent_speaking:
                 if known_seconds is None:
-                    known_seconds = await self.ask_heard_seconds()
+                    known_seconds = await self.page.stop_playback(self.reply_id)
                 heard_seconds = known_seconds
         finally:  # a Stop or a closed page may end the wait
             if trace:
@@ -358,7 +356,7 @@ class Session:
         self.conversation.interrupt(self.reply_id, heard_seconds)
 
     def finish_call_log(self, heard_seconds: float, reason: EndReason) -> None:
-        is_interrupting = self.heard_seconds is not None
+        is_interrupting = self.page.heard_seconds is not None
         if self.state is State.AGENT_TURN or is_interrupting:
             self.record_reply(heard_seconds)
         self.call_log.finish(self.ending_reason or reason)
@@ -368,34 +366,16 @@ class Session:
         if turn and turn.reply_id == self.reply_id:  # otherwise it has not begun yet
             self.call_log.add_reply(turn, heard_seconds)
 
-    def estimate_heard_seconds(self) -> float:
-        if self.page.is_agent_speaking:
-            return self.page.playback_clock.read()
-        return 0.0
-
-    async def ask_heard_seconds(self) -> float:
-        estimate = self.page.playback_clock.read()
-        self.heard_seconds = asyncio.Future()
-        await self.page.stop_playback(self.reply_id)
-        try:
-            return await asyncio.wait_for(self.heard_seconds, LONGEST_WAIT_FOR_BROWSER)
-        except TimeoutError:
-            logger.warning("The browser did not say how much was heard")
-            return estimate
-        finally:
-            self.heard_seconds = None
-
     def receive_heard_seconds(self, reply_id: int, heard_seconds: float) -> None:
-        is_expected = self.heard_seconds and not self.heard_seconds.done()
-        if is_expected and reply_id == self.reply_id:
-            self.heard_seconds.set_result(heard_seconds)
+        if reply_id == self.reply_id:
+            self.page.receive_heard_seconds(heard_seconds)
 
     async def close(self) -> None:
         self.timers.close()
         self.listener.stop()
         self.time_limit.stop()
         self.stop_turn()
-        heard_seconds = self.estimate_heard_seconds()
+        heard_seconds = self.page.estimate_heard_seconds()
         self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
         self.finish_call_log(heard_seconds, EndReason.USER_HUNG_UP)
 

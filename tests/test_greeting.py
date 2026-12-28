@@ -91,7 +91,7 @@ async def test_a_reminder_waits_for_the_end_of_the_greeting(session, browser, cl
 async def test_the_user_can_talk_over_the_greeting(
     session, browser, stand_in, clip, monkeypatch, words, heard_seconds, remembered
 ):
-    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
+    monkeypatch.setattr("server.call.page.LONGEST_WAIT_FOR_BROWSER", 0.01)
     await session.greet()
     await browser.wait_for("turn_done")
     browser.messages.clear()
