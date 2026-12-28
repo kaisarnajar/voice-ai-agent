@@ -137,3 +137,16 @@ async def test_our_own_question_has_all_the_times(say, saved, page, reply_with):
     reply_with([ToolRequest("", [SAVE_TEA])])
     await say("Save tea.")
     assert {"first_words", "first_sentence", "first_audio"} <= page.marks.keys()
+
+
+@pytest.mark.asyncio
+async def test_the_page_offers_a_yes_only_after_the_question(
+    say, saved, conversation, reply_with
+):
+    reply_with(["Hi."], [ToolRequest("", [SAVE_TEA])], ["Done."])
+    await say("Hello.")
+    assert not conversation.needs_yes()
+    await say("Save tea.")
+    assert conversation.needs_yes()
+    await say("Yes.")
+    assert not conversation.needs_yes()

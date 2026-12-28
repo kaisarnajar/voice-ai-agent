@@ -10,7 +10,12 @@ export function VoiceAgent() {
   return (
     <>
       <VoiceStage voice={voice} />
-      <ConversationPanel turns={voice.turns} liveText={voice.liveText} />
+      <ConversationPanel
+        turns={voice.turns}
+        liveText={voice.liveText}
+        needsYes={voice.needsYes}
+        onAnswer={voice.sendText}
+      />
     </>
   );
 }

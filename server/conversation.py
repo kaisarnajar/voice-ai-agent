@@ -68,6 +68,11 @@ class Conversation:
         is_yes = is_only_present(text) or self.tool_runner.is_confirmation(text)
         return self.tool_runner.question if is_after_check_in and is_yes else ""
 
+    def needs_yes(self) -> bool:
+        """Did the newest turn ask for the user's yes to an action?"""
+        is_check_in = self.turn is not None and self.turn.question == CHECK_IN
+        return bool(self.tool_runner.waiting_call) and not is_check_in
+
     def start_turn(self, question: str, page: Page, trace: Trace) -> Turn:
         self.turn = Turn(
             trace.turn_id,

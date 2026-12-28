@@ -74,9 +74,16 @@ class Page:
     async def stop_playback(self, reply_id: int) -> None:
         await self.send_if_open({"type": "stop_playback", "reply_id": reply_id})
 
-    async def finish(self, reply_id: int, marks: dict[str, int]) -> None:
+    async def finish(
+        self, reply_id: int, marks: dict[str, int], needs_yes: bool = False
+    ) -> None:
         await self.ws.send_json(
-            {"type": "turn_done", "reply_id": reply_id, "marks": marks}
+            {
+                "type": "turn_done",
+                "reply_id": reply_id,
+                "marks": marks,
+                "needs_yes": needs_yes,
+            }
         )
 
     async def show_call_end(self, reason: str) -> None:

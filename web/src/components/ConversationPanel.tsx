@@ -1,13 +1,8 @@
 import { Ideas } from "@/components/Ideas";
-import { Turns } from "@/components/Turns";
-import type { Turn } from "@/lib/turns";
+import { Turns, type TurnsProps } from "@/components/Turns";
 
-type ConversationPanelProps = {
-  turns: Turn[];
-  liveText: string;
-};
-
-export function ConversationPanel({ turns, liveText }: ConversationPanelProps) {
+export function ConversationPanel(props: TurnsProps) {
+  const { turns, liveText } = props;
   // The greeting is a turn without a question.
   const hasUserSpoken = liveText || turns.some((turn) => turn.question);
 
@@ -16,7 +11,7 @@ export function ConversationPanel({ turns, liveText }: ConversationPanelProps) {
       <h2 id="conversation" className="conversation-heading">
         Conversation
       </h2>
-      <Turns turns={turns} liveText={liveText} />
+      <Turns {...props} />
       {!hasUserSpoken && <Ideas />}
     </section>
   );

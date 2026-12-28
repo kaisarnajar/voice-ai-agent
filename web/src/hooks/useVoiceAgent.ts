@@ -17,6 +17,7 @@ export function useVoiceAgent() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [liveText, setLiveText] = useState("");
   const [activity, setActivity] = useState("");
+  const [needsYes, setNeedsYes] = useState(false);
 
   const speaker = useRef<Speaker | null>(null);
 
@@ -38,6 +39,7 @@ export function useVoiceAgent() {
         setActivity(message.text);
         break;
       case "question":
+        setNeedsYes(false);
         setLiveText("");
         setTurns((turns) => addTurn(turns, message.text));
         break;
@@ -66,9 +68,11 @@ export function useVoiceAgent() {
         break;
       case "turn_done":
         speaker.current?.finish(message.reply_id);
+        setNeedsYes(message.needs_yes);
         break;
       case "call_ended":
         setEndReason(message.reason);
+        setNeedsYes(false);
         setTurnError("");
         break;
       case "turn_failed":
@@ -113,6 +117,7 @@ export function useVoiceAgent() {
     speaker.current = null;
     setLiveText("");
     setActivity("");
+    setNeedsYes(false);
     setTurnState("listening");
     setTurnError("");
     setEndReason(null);
@@ -135,6 +140,7 @@ export function useVoiceAgent() {
   function stop() {
     connection.sendMessage({ type: "stop", heard_seconds: stopPlayback() });
     setTurnError("");
+    setNeedsYes(false);
   }
 
   function noteMute(is_muted: boolean) {
@@ -163,6 +169,7 @@ export function useVoiceAgent() {
     turns,
     liveText,
     activity,
+    needsYes,
     allowSound,
     startListening,
     stop,

@@ -433,7 +433,8 @@ class Session:
             await self.show_turn_problem(trace, OUR_MISTAKE)
 
     async def finish_turn(self, trace: Trace) -> None:
-        await self.page.finish(trace.turn_id, trace.marks)
+        needs_yes = self.conversation.needs_yes()
+        await self.page.finish(trace.turn_id, trace.marks, needs_yes)
         if self.is_ending:
             await self.finish_goodbye()
 
