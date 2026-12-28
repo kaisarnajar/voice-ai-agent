@@ -3,9 +3,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from server.llm import ToolRequest, ToolResult, ToolRound
-from server.memory import ConversationMemory
-from server.prompts import VOICE_PROMPT
+from server.thinking.llm import ToolRequest, ToolResult, ToolRound
+from server.thinking.memory import ConversationMemory
+from server.thinking.prompts import VOICE_PROMPT
 
 EVENING = datetime(2026, 12, 27, 23, 50, tzinfo=ZoneInfo("Asia/Kolkata"))
 TODAY = (

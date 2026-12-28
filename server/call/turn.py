@@ -4,10 +4,17 @@ from contextlib import aclosing
 from dataclasses import replace
 
 from server.audio import TTS_BYTES_PER_SECOND
-from server.code_blocks import is_code_block
+from server.call.page import Page
 from server.errors import ServiceError
-from server.fillers import Fillers
-from server.llm import (
+from server.records.trace import Trace
+from server.services import Services
+from server.speaking.code_blocks import is_code_block
+from server.speaking.fillers import Fillers
+from server.speaking.sentences import SentenceSplitter
+from server.speaking.speech_text import has_words, make_speakable
+from server.speaking.spoken_answer import SpokenAnswer, estimate_ends
+from server.speaking.tts import SpeechStream
+from server.thinking.llm import (
     AnswerCutOff,
     LLMRequest,
     ToolCall,
@@ -15,17 +22,10 @@ from server.llm import (
     ToolResult,
     ToolRound,
 )
-from server.memory import make_message
-from server.page import Page
-from server.prompts import ANSWER_NOW
-from server.sentences import SentenceSplitter
-from server.services import Services
-from server.speculation import Drafts
-from server.speech_text import has_words, make_speakable
-from server.spoken_answer import SpokenAnswer, estimate_ends
+from server.thinking.memory import make_message
+from server.thinking.prompts import ANSWER_NOW
+from server.thinking.speculation import Drafts
 from server.tools.runner import ToolRunner
-from server.trace import Trace
-from server.tts import SpeechStream
 
 NO_MORE_SENTENCES = None
 NOT_STARTED = {"status": "Not done, because the user interrupted."}

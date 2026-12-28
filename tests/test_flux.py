@@ -6,7 +6,7 @@ import pytest
 from local_deepgram import connect_to
 
 from server.errors import ServiceError
-from server.flux import FluxEvent, FluxSpeechToText, TurnChange
+from server.hearing.flux import FluxEvent, FluxSpeechToText, TurnChange
 
 FRAME = bytes(640)  # 20 ms
 

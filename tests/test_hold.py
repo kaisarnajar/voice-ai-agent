@@ -14,11 +14,11 @@ from test_idle import (  # noqa: F401
     wait_long,
 )
 
-from server.canned import LINES
-from server.flux import TurnChange
-from server.hold import is_hold_request
-from server.llm import ToolRequest
-from server.state import State
+from server.call.state import State
+from server.hearing.flux import TurnChange
+from server.hearing.hold import is_hold_request
+from server.speaking.canned import LINES
+from server.thinking.llm import ToolRequest
 
 TAKE_YOUR_TIME = LINES["take_your_time"]
 
@@ -61,8 +61,8 @@ def test_a_request_with_these_words_is_not_lost(text):
 
 @pytest.fixture
 def hold(call, services, monkeypatch):  # noqa: F811
-    monkeypatch.setattr("server.idle.HOLD_FOR", SILENCE * 6)
-    monkeypatch.setattr("server.idle.GOODBYE_AFTER", SILENCE)
+    monkeypatch.setattr("server.call.idle.HOLD_FOR", SILENCE * 6)
+    monkeypatch.setattr("server.call.idle.GOODBYE_AFTER", SILENCE)
     services.canned_audio.save(TAKE_YOUR_TIME, CLIP)
     return call
 

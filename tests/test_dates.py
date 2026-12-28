@@ -1,7 +1,7 @@
 import pytest
 
-from server.dates import name_months
-from server.speech_text import SpeechRules
+from server.speaking.dates import name_months
+from server.speaking.speech_text import SpeechRules
 
 
 @pytest.mark.parametrize(

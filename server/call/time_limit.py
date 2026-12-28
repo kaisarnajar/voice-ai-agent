@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 
-from server.canned import LINES
+from server.speaking.canned import LINES
 
 WARN_AFTER = 14 * 60.0  # seconds
 GOODBYE_AFTER = 60.0  # seconds after the warning

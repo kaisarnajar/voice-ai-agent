@@ -1,6 +1,6 @@
 import pytest
 
-from server.sentences import MAX_LENGTH, SentenceSplitter
+from server.speaking.sentences import MAX_LENGTH, SentenceSplitter
 
 
 def split(*pieces):

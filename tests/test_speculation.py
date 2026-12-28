@@ -4,8 +4,8 @@ import gc
 import pytest
 
 from server.errors import OUR_MISTAKE, ServiceError
-from server.llm import AnswerCutOff, LLMRequest, ToolCall, ToolRequest
-from server.speculation import Draft
+from server.thinking.llm import AnswerCutOff, LLMRequest, ToolCall, ToolRequest
+from server.thinking.speculation import Draft
 
 REQUEST = LLMRequest([], [])
 TOOL_REQUEST = ToolRequest("", [ToolCall("call_1", "cancel_order", {})])

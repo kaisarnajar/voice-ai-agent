@@ -3,17 +3,17 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from server.calls import CALL_FOLDER
-from server.config import load_settings
-from server.log import logger
-from server.messages import (
+from server.call.messages import (
     PROTOCOL_VERSION,
     MessageError,
     check_audio_frame,
     read_text_message,
 )
+from server.call.session import ReceivedAudio, Session
+from server.config import load_settings
+from server.log import logger
+from server.records.calls import CALL_FOLDER
 from server.services import create_services
-from server.session import ReceivedAudio, Session
 
 STATS_INTERVAL = 1.0  # seconds
 

@@ -2,7 +2,7 @@ import pytest
 import pytest_asyncio
 from voice import QUESTION
 
-from server.state import State
+from server.call.state import State
 
 
 @pytest_asyncio.fixture

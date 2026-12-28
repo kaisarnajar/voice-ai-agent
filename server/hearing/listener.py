@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from server.errors import OUR_MISTAKE, ServiceError, find_first_error
-from server.flux import FluxEvent, FluxSpeechToText, FluxStream, TurnChange
+from server.hearing.flux import FluxEvent, FluxSpeechToText, FluxStream, TurnChange
 from server.log import logger
 
 END_TURN = None

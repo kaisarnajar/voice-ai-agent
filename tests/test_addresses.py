@@ -1,6 +1,6 @@
 import pytest
 
-from server.speech_text import make_speakable
+from server.speaking.speech_text import make_speakable
 
 
 @pytest.mark.parametrize(

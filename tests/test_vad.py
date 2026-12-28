@@ -6,7 +6,7 @@ import pytest
 
 from benchmarks.caller import QUESTION_FILE, read_sound, split_into_frames
 from server.audio import MIC_RATE, ms_to_bytes, ms_to_samples
-from server.vad import SilenceStopwatch
+from server.hearing.vad import SilenceStopwatch
 
 QUESTION = read_sound(QUESTION_FILE)
 

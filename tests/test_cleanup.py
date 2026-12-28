@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 import pytest
 from voice import QUESTION
 
+from server.call.session import Session
 from server.main import voice_connection
-from server.session import Session
 
 
 class StandInSocket:

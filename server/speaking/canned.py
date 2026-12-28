@@ -6,7 +6,7 @@ from pathlib import Path
 from server.audio import BYTES_PER_SAMPLE, TTS_BYTES_PER_SECOND
 from server.errors import ServiceError
 from server.log import logger
-from server.tts import DeepgramTextToSpeech
+from server.speaking.tts import DeepgramTextToSpeech
 
 CLIP_FOLDER = Path("clips")
 LINES = {

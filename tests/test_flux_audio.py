@@ -1,8 +1,8 @@
 import pytest
 from local_deepgram import connect_to, wait_until
 
-from server.flux import FluxSpeechToText
-from server.state import State
+from server.call.state import State
+from server.hearing.flux import FluxSpeechToText
 
 FRAME = bytes(640)  # 20 ms
 

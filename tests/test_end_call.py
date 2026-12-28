@@ -14,13 +14,13 @@ from test_idle import (  # noqa: F401
     wait_long,
 )
 
-from server.canned import LINES
-from server.claude import make_messages
+from server.call.state import State
 from server.errors import ServiceError
-from server.flux import TurnChange
-from server.llm import ToolCall, ToolRequest
-from server.spoken_answer import INTERRUPTED
-from server.state import State
+from server.hearing.flux import TurnChange
+from server.speaking.canned import LINES
+from server.speaking.spoken_answer import INTERRUPTED
+from server.thinking.claude import make_messages
+from server.thinking.llm import ToolCall, ToolRequest
 from server.tools.end_call import STATUS, create_end_call_tool
 
 END = ToolCall("call_9", "end_call", {"reason": "user_said_goodbye"})
@@ -31,7 +31,7 @@ ENDING = [GOODBYE, ToolRequest(GOODBYE, [END])]
 
 @pytest.fixture(autouse=True)
 def short_wait(monkeypatch):
-    monkeypatch.setattr("server.session.TIME_FOR_LAST_WORDS", SILENCE)
+    monkeypatch.setattr("server.call.session.TIME_FOR_LAST_WORDS", SILENCE)
 
 
 @pytest_asyncio.fixture

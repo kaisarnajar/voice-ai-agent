@@ -7,11 +7,11 @@ from test_barge_in import get_types, say, say_everything, set_heard_seconds
 from traces import read_traces
 
 from server.audio import TTS_BYTES_PER_SECOND
-from server.canned import LINES
+from server.call.state import State
 from server.errors import ServiceError
-from server.flux import TurnChange
-from server.spoken_answer import SpokenAnswer
-from server.state import State
+from server.hearing.flux import TurnChange
+from server.speaking.canned import LINES
+from server.speaking.spoken_answer import SpokenAnswer
 
 CLIP = b"\1\2" * TTS_BYTES_PER_SECOND  # 2 seconds
 PROBLEM = "Claude took too long."

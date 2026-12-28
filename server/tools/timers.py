@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from server.memory import read_local_time
+from server.thinking.memory import read_local_time
 from server.tools.registry import Tool, ToolError
 
 LONGEST_SECONDS = 24 * 60 * 60

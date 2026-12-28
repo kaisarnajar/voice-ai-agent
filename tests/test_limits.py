@@ -7,10 +7,10 @@ from fastapi.testclient import TestClient
 from test_end_call import ending, short_wait  # noqa: F401
 from test_idle import call, conversation, finish_reply  # noqa: F401
 
-from server.limits import Limits, Refusal
+from server.call.limits import Limits, Refusal
+from server.call.session import Session
 from server.main import app
-from server.session import Session
-from server.usage import Usage
+from server.records.usage import Usage
 
 NOW = datetime.now().astimezone()
 YESTERDAY = NOW - timedelta(days=1)

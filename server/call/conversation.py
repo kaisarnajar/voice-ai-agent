@@ -1,17 +1,17 @@
 from collections.abc import Awaitable
 
-from server.compaction import Compaction
+from server.call.idle import is_only_present
+from server.call.page import Page
+from server.call.turn import Turn
 from server.errors import find_first_error
-from server.fillers import Fillers
-from server.idle import is_only_present
-from server.memory import CALL_NOTE, TIMER_NOTE, ConversationMemory
-from server.page import Page
+from server.records.trace import Trace
 from server.services import Services
-from server.speculation import Drafts
+from server.speaking.fillers import Fillers
+from server.thinking.compaction import Compaction
+from server.thinking.memory import CALL_NOTE, TIMER_NOTE, ConversationMemory
+from server.thinking.speculation import Drafts
 from server.tools.registry import ToolRegistry
 from server.tools.runner import ToolRunner
-from server.trace import Trace
-from server.turn import Turn
 
 # Only for us, these are never in the memory.
 CHECK_IN = "[check-in]"  # or another stored line

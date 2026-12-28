@@ -4,9 +4,9 @@ import math
 import pytest
 import pytest_asyncio
 
-from server.flux import FluxEvent, TurnChange
-from server.spoken_answer import INTERRUPTED
-from server.state import State
+from server.call.state import State
+from server.hearing.flux import FluxEvent, TurnChange
+from server.speaking.spoken_answer import INTERRUPTED
 
 QUESTION = "What about Mars?"
 TWO_SENTENCES = "Mars is red. Do you want to hear more?"
@@ -193,7 +193,7 @@ async def asking_session(session, browser, stand_in, monkeypatch):
         yield TWO_SENTENCES
 
     monkeypatch.setattr(stand_in, "stream_reply", ask_back)
-    monkeypatch.setattr("server.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
+    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
     await say_everything(session, "Hello.")
     await browser.wait_for("turn_done")
     monkeypatch.setattr(stand_in, "stream_reply", normal_reply)

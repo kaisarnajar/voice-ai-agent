@@ -18,11 +18,11 @@ from test_summary import make_reply
 from test_web import TEXT, make_message
 
 from server.audio import FRAME_BYTES
-from server.claude import ClaudeLanguageModel
-from server.claude_web import ClaudeWeb
-from server.flux import TurnChange
-from server.llm import LLMRequest
-from server.usage import Usage
+from server.hearing.flux import TurnChange
+from server.records.usage import Usage
+from server.thinking.claude import ClaudeLanguageModel
+from server.thinking.claude_web import ClaudeWeb
+from server.thinking.llm import LLMRequest
 
 SILENT_FRAME = bytes(FRAME_BYTES)
 REQUEST = LLMRequest(["Be friendly."], [{"role": "user", "content": "Hello."}])

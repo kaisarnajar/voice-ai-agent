@@ -1,9 +1,9 @@
 import anthropic
 from anthropic.types import Message
 
-from server.claude import explain_error, get_text
+from server.records.usage import Usage
+from server.thinking.claude import explain_error, get_text
 from server.tools.registry import ToolError
-from server.usage import Usage
 
 TIMEOUT = 20.0  # seconds
 MAX_TOKENS = 2048

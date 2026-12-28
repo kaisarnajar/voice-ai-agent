@@ -2,19 +2,19 @@ import math
 import time
 
 from server.audio import FRAME_MS
-from server.conversation import Conversation
-from server.echo import remove_echo
-from server.flux import FluxEvent, TurnChange
-from server.overlap import (
+from server.call.conversation import Conversation
+from server.call.page import Page
+from server.hearing.echo import remove_echo
+from server.hearing.flux import FluxEvent, TurnChange
+from server.hearing.overlap import (
     Overlap,
     classify_overlap,
     is_only_stop,
     split_into_words,
 )
-from server.page import Page
-from server.talk_over_notes import Reason, TalkOverNotes
-from server.trace import Trace
-from server.vad import SpeechChange, SpeechWatcher
+from server.hearing.talk_over_notes import Reason, TalkOverNotes
+from server.hearing.vad import SpeechChange, SpeechWatcher
+from server.records.trace import Trace
 
 LONGEST_PAUSE_MS = 3000
 LATE_ECHO_SECONDS = 0.5  # Flux may notice the last words after they have ended

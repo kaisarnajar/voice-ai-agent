@@ -13,11 +13,11 @@ from test_idle import (  # noqa: F401
     has_ended,
 )
 
-from server.canned import LINES
-from server.flux import TurnChange
-from server.llm import ToolRequest
-from server.state import State
-from server.time_limit import TimeLimit
+from server.call.state import State
+from server.call.time_limit import TimeLimit
+from server.hearing.flux import TurnChange
+from server.speaking.canned import LINES
+from server.thinking.llm import ToolRequest
 
 WARNING = LINES["one_minute_left"]
 
@@ -61,8 +61,8 @@ async def clock(session, services, monkeypatch):
     """The call is running."""
     clock = Clock()
     session.time_limit.sleep = clock.sleep
-    monkeypatch.setattr("server.session.TIME_FOR_LAST_WORDS", 0.01)
-    monkeypatch.setattr("server.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
+    monkeypatch.setattr("server.call.session.TIME_FOR_LAST_WORDS", 0.01)
+    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
     services.canned_audio.save(WARNING, CLIP)
     services.canned_audio.save(GOODBYE, CLIP)
     session.start()

@@ -8,7 +8,7 @@ from local_deepgram import connect_to
 
 from server.deepgram import DeepgramClient
 from server.errors import ServiceError
-from server.tts import DeepgramTextToSpeech
+from server.speaking.tts import DeepgramTextToSpeech
 
 
 @asynccontextmanager

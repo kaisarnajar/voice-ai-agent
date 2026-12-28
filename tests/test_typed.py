@@ -20,11 +20,11 @@ from test_idle import (  # noqa: F401
 )
 from traces import read_traces
 
-from server.flux import TurnChange
-from server.llm import ToolRequest
+from server.call.state import State
+from server.hearing.flux import TurnChange
 from server.main import app
-from server.spoken_answer import INTERRUPTED
-from server.state import State
+from server.speaking.spoken_answer import INTERRUPTED
+from server.thinking.llm import ToolRequest
 
 EMAIL = "tea.lover@mail.example"
 
@@ -152,7 +152,7 @@ async def test_hold_on_and_stop_work_as_when_spoken(call, browser, stand_in):  #
 
 @pytest.mark.asyncio
 async def test_no_check_in_while_the_user_is_typing(call, browser, monkeypatch):  # noqa: F811
-    monkeypatch.setattr("server.idle.HOLD_FOR", SILENCE * 2)
+    monkeypatch.setattr("server.call.idle.HOLD_FOR", SILENCE * 2)
     for _ in range(6):
         call.wait_for_typing()
         await asyncio.sleep(SILENCE)

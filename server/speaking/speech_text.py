@@ -1,12 +1,12 @@
 import re
 from dataclasses import dataclass
 
-from server.addresses import speak_addresses
-from server.code_blocks import is_code_block
-from server.dates import name_months
-from server.ids import speak_ids
-from server.money import speak_amounts
-from server.pronounce import fix_names
+from server.speaking.addresses import speak_addresses
+from server.speaking.code_blocks import is_code_block
+from server.speaking.dates import name_months
+from server.speaking.ids import speak_ids
+from server.speaking.money import speak_amounts
+from server.speaking.pronounce import fix_names
 
 CODE_LINE = "The code is on the screen."
 

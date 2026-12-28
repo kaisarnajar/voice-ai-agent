@@ -5,11 +5,11 @@ import pytest_asyncio
 from fastapi.testclient import TestClient
 from voice import QUESTION
 
+from server.call.playback_clock import PlaybackClock
+from server.call.session import Session
+from server.call.state import State
 from server.main import app
-from server.playback_clock import PlaybackClock
-from server.session import Session
-from server.spoken_answer import INTERRUPTED
-from server.state import State
+from server.speaking.spoken_answer import INTERRUPTED
 
 USER = {"role": "user", "content": "Hello?"}
 
@@ -152,7 +152,7 @@ async def test_the_browser_says_how_much_was_heard(
 async def test_a_silent_browser_does_not_block_us(
     ask_out_loud, session, interruption, monkeypatch
 ):
-    monkeypatch.setattr("server.session.LONGEST_WAIT_FOR_BROWSER", 0.02)
+    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.02)
     await ask_out_loud(wait_for="turn_done")
     monkeypatch.setattr(session.page.playback_clock, "read", lambda: 0.4)
 

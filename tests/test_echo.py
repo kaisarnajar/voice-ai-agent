@@ -1,6 +1,6 @@
 import pytest
 
-from server.echo import is_echo, remove_echo
+from server.hearing.echo import is_echo, remove_echo
 
 MOON = (
     "The moon is Earth's only natural satellite, and it orbits our planet about "

@@ -4,7 +4,7 @@ import sys
 import pytest
 
 from benchmarks.cost import main
-from server.cost import find_costs, load_prices
+from server.records.cost import find_costs, load_prices
 
 USAGE = {
     "sent_audio_seconds": 60.0,

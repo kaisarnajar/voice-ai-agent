@@ -1,6 +1,6 @@
 import pytest
 
-from server.yes import is_clear_yes
+from server.hearing.yes import is_clear_yes
 
 
 @pytest.mark.parametrize(

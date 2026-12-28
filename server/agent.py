@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
-from server.canned import LINES
-from server.fillers import LOOKUP_LINES, PROGRESS_LINES, WAITING_LINES
-from server.prompts import VOICE_PROMPT
+from server.speaking.canned import LINES
+from server.speaking.fillers import LOOKUP_LINES, PROGRESS_LINES, WAITING_LINES
+from server.thinking.prompts import VOICE_PROMPT
 
 APOLOGY = "Sorry, I don't have an answer to that. Could you ask it another way?"
 

@@ -7,9 +7,9 @@ from traces import read_traces
 from voice import QUESTION
 
 from server.errors import ServiceError
-from server.flux import FluxEvent, TurnChange
-from server.trace import Trace
-from server.trace_log import TraceLog
+from server.hearing.flux import FluxEvent, TurnChange
+from server.records.trace import Trace
+from server.records.trace_log import TraceLog
 
 
 @pytest_asyncio.fixture

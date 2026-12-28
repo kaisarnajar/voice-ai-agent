@@ -14,13 +14,13 @@ from test_pause import cut_speech, make_long_voice, make_silence, talk_over
 from traces import read_traces
 from voice import QUESTION as SPOKEN_QUESTION
 
-from server.flux import TurnChange
+from server.hearing.flux import TurnChange
 
 
 @pytest_asyncio.fixture
 async def speaking_session(session, browser, reply_with, monkeypatch):
     """The agent says TWO_SENTENCES, and 0.9 s of them were heard."""
-    monkeypatch.setattr("server.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
+    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
     reply_with([TWO_SENTENCES], ["Venus is hot."])
     await say_everything(session, "Hello.")
     await browser.wait_for("turn_done")
@@ -129,7 +129,7 @@ async def test_words_that_come_after_the_agent_went_on(
 
 @pytest.mark.asyncio
 async def test_an_old_noise_does_not_belong_to_new_words(speaking_session, monkeypatch):
-    monkeypatch.setattr("server.talk_over_notes.WORDS_COME_AFTER_MS", -1)
+    monkeypatch.setattr("server.hearing.talk_over_notes.WORDS_COME_AFTER_MS", -1)
     await talk_over(speaking_session, cut_speech(600) + make_silence(1000))
     await say(speaking_session, QUESTION, TurnChange.STARTED)
 
@@ -208,7 +208,7 @@ async def make_a_late_sound(session):
 async def test_what_happens_while_we_wait_for_the_heard_seconds(
     speaking_session, browser, stand_in, monkeypatch, act, heard_seconds
 ):
-    monkeypatch.setattr("server.session.LONGEST_WAIT_FOR_BROWSER", 0.3)
+    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.3)
     stand_in.question = QUESTION
     speaking_session.start()  # so that the words come from Flux, as in a real call
     for frame in SPOKEN_QUESTION:

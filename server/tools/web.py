@@ -1,8 +1,8 @@
 from typing import Protocol
 from urllib.parse import urlsplit
 
+from server.records.usage import Usage
 from server.tools.registry import Tool, ToolError
-from server.usage import Usage
 
 
 class Web(Protocol):

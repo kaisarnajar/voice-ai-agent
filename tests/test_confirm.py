@@ -1,7 +1,7 @@
 import pytest
 
 from server.errors import ServiceError
-from server.llm import ToolCall, ToolRequest, ToolResult, ToolRound
+from server.thinking.llm import ToolCall, ToolRequest, ToolResult, ToolRound
 from server.tools.registry import Tool, ToolError, ToolRegistry
 
 NAME = {"name": {"type": "string"}}

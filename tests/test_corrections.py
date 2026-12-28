@@ -1,6 +1,6 @@
 import pytest
 
-from server.llm import ToolCall, ToolRequest
+from server.thinking.llm import ToolCall, ToolRequest
 from server.tools.corrections import STOP_ASKING
 
 

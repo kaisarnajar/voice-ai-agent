@@ -4,10 +4,10 @@ import anthropic
 import httpx2
 import pytest
 
-from server.claude import ClaudeLanguageModel
 from server.errors import ServiceError
-from server.llm import ToolCall, ToolRequest, ToolResult, ToolRound
-from server.summary import MOST_LETTERS, make_summary_input
+from server.thinking.claude import ClaudeLanguageModel
+from server.thinking.llm import ToolCall, ToolRequest, ToolResult, ToolRound
+from server.thinking.summary import MOST_LETTERS, make_summary_input
 
 QUESTION = {"role": "user", "content": "Cancel order 5678."}
 ANSWER = {"role": "assistant", "content": "Shall I cancel it?"}

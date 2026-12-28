@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from server.llm import ToolCall, ToolRequest, ToolResult
+from server.thinking.llm import ToolCall, ToolRequest, ToolResult
 
 SEARCH = ToolRequest("", [ToolCall("call_1", "search_web", {"question": "Tea?"})])
 WEATHER = ToolRequest("", [ToolCall("call_2", "get_weather", {"city": "Pune"})])

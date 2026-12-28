@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from voice import QUESTION
 
-from server import session as session_module
+from server.call import session as session_module
 from server.errors import ServiceError
 
 

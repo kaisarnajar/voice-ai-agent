@@ -8,12 +8,12 @@ from test_canned import StandInVoice
 from test_idle import CLIP, SILENCE, finish_reply, get_sentences, wait_long
 
 from server.agent import AGENT
-from server.canned import CannedAudio
+from server.call.end_reason import EndReason
+from server.call.session import Session
 from server.config import load_settings
-from server.end_reason import EndReason
-from server.memory import CALL_NOTE
 from server.services import create_services
-from server.session import Session
+from server.speaking.canned import CannedAudio
+from server.thinking.memory import CALL_NOTE
 
 LINES = {name: f"Tea line {name}." for name in AGENT.lines}
 TEA_AGENT = replace(
@@ -34,8 +34,8 @@ async def tea_call(browser, services, stand_in, monkeypatch):
     for line in LINES.values():
         services.canned_audio.save(line, CLIP)
     for name in ("idle.CHECK_IN_AFTER", "idle.GOODBYE_AFTER"):
-        monkeypatch.setattr(f"server.{name}", SILENCE)
-    monkeypatch.setattr("server.session.TIME_FOR_LAST_WORDS", SILENCE)
+        monkeypatch.setattr(f"server.call.{name}", SILENCE)
+    monkeypatch.setattr("server.call.session.TIME_FOR_LAST_WORDS", SILENCE)
     session = Session(browser, services)
     session.start()
     yield session

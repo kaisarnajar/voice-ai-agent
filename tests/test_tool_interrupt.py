@@ -2,10 +2,10 @@ import asyncio
 
 import pytest
 
-from server.llm import ToolCall, ToolRequest, ToolResult
+from server.call.turn import NOT_STARTED
+from server.thinking.llm import ToolCall, ToolRequest, ToolResult
 from server.tools.registry import Tool, ToolRegistry
 from server.tools.runner import STILL_RUNNING
-from server.turn import NOT_STARTED
 
 LOOK = ToolCall("call_1", "look", {})
 BREW = ToolCall("call_2", "brew", {})

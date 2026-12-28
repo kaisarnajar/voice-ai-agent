@@ -2,8 +2,8 @@ import math
 from collections.abc import Sequence
 from itertools import accumulate
 
-from server.code_blocks import is_code_block
-from server.speech_text import DEFAULT_RULES, SpeechRules, make_speakable
+from server.speaking.code_blocks import is_code_block
+from server.speaking.speech_text import DEFAULT_RULES, SpeechRules, make_speakable
 
 INTERRUPTED = "[the user interrupted here]"
 

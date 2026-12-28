@@ -4,7 +4,7 @@ import anthropic
 import httpx2
 import pytest
 
-from server.claude_web import ClaudeWeb
+from server.thinking.claude_web import ClaudeWeb
 from server.tools.registry import ToolError
 from server.tools.web import WebVisitor, is_home_page
 

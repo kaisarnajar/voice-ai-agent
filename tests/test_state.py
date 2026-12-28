@@ -2,7 +2,7 @@ from itertools import product
 
 import pytest
 
-from server.state import Action, Event, State, get_next
+from server.call.state import Action, Event, State, get_next
 
 # Written out again on purpose: a wrong change in the rules must fail here.
 EXPECTED = {

@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 import pytest
 from local_deepgram import connect_to, wait_until
 
-from server.flux import FluxSpeechToText
-from server.state import State
+from server.call.state import State
+from server.hearing.flux import FluxSpeechToText
 
 FRAMES = [bytes([number]) * 640 for number in range(4)]  # one chunk for Flux
 

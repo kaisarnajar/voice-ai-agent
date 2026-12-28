@@ -1,4 +1,4 @@
-from server.trace import Trace
+from server.records.trace import Trace
 
 
 class FakeClock:

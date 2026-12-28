@@ -6,7 +6,9 @@ import httpx2
 from anthropic.types import Message
 
 from server.errors import ServiceError
-from server.llm import (
+from server.log import logger
+from server.records.usage import Usage
+from server.thinking.llm import (
     AnswerCutOff,
     LLMRequest,
     ToolCall,
@@ -14,11 +16,9 @@ from server.llm import (
     ToolResult,
     ToolRound,
 )
-from server.log import logger
-from server.prompts import SUMMARY_PROMPT
-from server.summary import make_summary_input
+from server.thinking.prompts import SUMMARY_PROMPT
+from server.thinking.summary import make_summary_input
 from server.tools.registry import Tool
-from server.usage import Usage
 
 TIMEOUT = 10.0  # seconds
 CONNECT_TIMEOUT = 3.0  # seconds

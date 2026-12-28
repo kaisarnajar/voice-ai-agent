@@ -3,20 +3,20 @@ from dataclasses import dataclass, field, replace
 import httpx2
 
 from server.agent import AGENT, Agent
-from server.canned import CannedAudio
-from server.claude import ClaudeLanguageModel, create_client
-from server.claude_web import ClaudeWeb
+from server.call.limits import Limits
 from server.config import Settings
 from server.deepgram import DeepgramClient
-from server.flux import FluxSpeechToText
-from server.limits import Limits
-from server.llm import LanguageModel
-from server.speech_text import DEFAULT_RULES, SpeechRules
+from server.hearing.flux import FluxSpeechToText
+from server.records.usage import Usage
+from server.speaking.canned import CannedAudio
+from server.speaking.speech_text import DEFAULT_RULES, SpeechRules
+from server.speaking.tts import DeepgramTextToSpeech
+from server.thinking.claude import ClaudeLanguageModel, create_client
+from server.thinking.claude_web import ClaudeWeb
+from server.thinking.llm import LanguageModel
 from server.tools.weather import WeatherService
 from server.tools.web import Web
 from server.tools.workspace import Workspace
-from server.tts import DeepgramTextToSpeech
-from server.usage import Usage
 
 
 @dataclass

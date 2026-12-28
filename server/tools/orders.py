@@ -1,4 +1,4 @@
-from server.ids import DIGIT_WORDS
+from server.speaking.ids import DIGIT_WORDS
 from server.tools.registry import Tool, ToolError, WrongInputError
 
 # Sample data, until we have a database.

@@ -2,8 +2,8 @@ from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
+from server.records.usage import Usage
 from server.tools.registry import Tool
-from server.usage import Usage
 
 
 @dataclass

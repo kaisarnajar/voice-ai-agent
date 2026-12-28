@@ -1,9 +1,10 @@
 import asyncio
 from collections.abc import Sequence
 
-from server.llm import ToolCall, ToolResult
+from server.hearing.overlap import split_into_words
+from server.hearing.yes import is_clear_yes
 from server.log import logger
-from server.overlap import split_into_words
+from server.thinking.llm import ToolCall, ToolResult
 from server.tools.corrections import STOP_ASKING, Corrections
 from server.tools.registry import (
     TemporaryToolError,
@@ -12,7 +13,6 @@ from server.tools.registry import (
     ToolRegistry,
     WrongInputError,
 )
-from server.yes import is_clear_yes
 
 # Add a type here when a tool needs it.
 PYTHON_TYPES = {"string": str, "integer": int}

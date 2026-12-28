@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from server.log import logger
-from server.trace import Trace
+from server.records.trace import Trace
 
 TRACE_FILE = Path("traces.jsonl")
 

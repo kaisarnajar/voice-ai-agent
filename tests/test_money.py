@@ -1,7 +1,7 @@
 import pytest
 
-from server.money import speak_amounts
-from server.speech_text import make_speakable
+from server.speaking.money import speak_amounts
+from server.speaking.speech_text import make_speakable
 
 
 @pytest.mark.parametrize(

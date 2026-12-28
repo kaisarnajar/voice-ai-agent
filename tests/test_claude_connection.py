@@ -7,9 +7,9 @@ import pytest_asyncio
 from local_deepgram import wait_until
 from test_claude import INSTRUCTIONS, QUESTION, make_end, make_start, make_text
 
-from server.claude import ClaudeLanguageModel, create_client
-from server.llm import LLMRequest
-from server.speculation import Draft
+from server.thinking.claude import ClaudeLanguageModel, create_client
+from server.thinking.llm import LLMRequest
+from server.thinking.speculation import Draft
 
 
 class LocalAnthropic:

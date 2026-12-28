@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 
-const LONGEST_TEXT = 500; // characters, as in server/messages.py
+const LONGEST_TEXT = 500; // characters, as in server/call/messages.py
 
 type TextInputProps = {
   onType: () => void;

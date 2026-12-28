@@ -5,11 +5,11 @@ from fastapi.testclient import TestClient
 from test_barge_in import say_everything, set_heard_seconds
 
 from server.audio import TTS_BYTES_PER_SECOND
-from server.canned import LINES
-from server.conversation import CALL_NOTE
+from server.call.conversation import CALL_NOTE
+from server.call.state import State
 from server.main import app
-from server.spoken_answer import INTERRUPTED, estimate_ends
-from server.state import State
+from server.speaking.canned import LINES
+from server.speaking.spoken_answer import INTERRUPTED, estimate_ends
 
 GREETING = LINES["greeting"]
 CLIP = b"\1\2" * (TTS_BYTES_PER_SECOND * 3)  # 6 seconds
@@ -91,7 +91,7 @@ async def test_a_reminder_waits_for_the_end_of_the_greeting(session, browser, cl
 async def test_the_user_can_talk_over_the_greeting(
     session, browser, stand_in, clip, monkeypatch, words, heard_seconds, remembered
 ):
-    monkeypatch.setattr("server.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
+    monkeypatch.setattr("server.call.session.LONGEST_WAIT_FOR_BROWSER", 0.01)
     await session.greet()
     await browser.wait_for("turn_done")
     browser.messages.clear()

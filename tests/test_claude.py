@@ -5,9 +5,9 @@ import anthropic
 import httpx2
 import pytest
 
-from server.claude import ClaudeLanguageModel
 from server.errors import ServiceError
-from server.llm import (
+from server.thinking.claude import ClaudeLanguageModel
+from server.thinking.llm import (
     AnswerCutOff,
     LLMRequest,
     ToolCall,

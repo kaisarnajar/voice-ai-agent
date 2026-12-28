@@ -1,6 +1,6 @@
 import json
 
-from server.llm import ToolRound
+from server.thinking.llm import ToolRound
 
 MOST_LETTERS = 1500  # of the inputs or the result of one tool
 

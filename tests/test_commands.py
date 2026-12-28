@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from server.llm import ToolCall
+from server.thinking.llm import ToolCall
 from server.tools.commands import create_command_tool
 from server.tools.programs import MOST_LETTERS, run_program
 from server.tools.registry import ToolRegistry

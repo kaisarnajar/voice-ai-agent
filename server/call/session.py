@@ -5,25 +5,25 @@ from dataclasses import dataclass
 from fastapi import WebSocket, WebSocketDisconnect
 
 from server.audio import FRAME_MS
-from server.calls import CallLog
-from server.conversation import Conversation
-from server.end_reason import EndReason
+from server.call.conversation import Conversation
+from server.call.end_reason import EndReason
+from server.call.idle import IdleClock
+from server.call.page import Page
+from server.call.state import Action, Event, State, get_next
+from server.call.time_limit import TimeLimit
 from server.errors import OUR_MISTAKE, ServiceError
-from server.flux import FluxEvent, TurnChange
-from server.hold import is_hold_request
-from server.idle import IdleClock
-from server.listener import Listener
+from server.hearing.flux import FluxEvent, TurnChange
+from server.hearing.hold import is_hold_request
+from server.hearing.listener import Listener
+from server.hearing.talk_over import TalkOver
+from server.hearing.vad import SilenceStopwatch
 from server.log import logger
-from server.page import Page
+from server.records.calls import CallLog
+from server.records.trace import Trace
+from server.records.trace_log import TraceLog
 from server.services import Services
-from server.state import Action, Event, State, get_next
-from server.talk_over import TalkOver
-from server.time_limit import TimeLimit
 from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
-from server.trace import Trace
-from server.trace_log import TraceLog
-from server.vad import SilenceStopwatch
 
 LONGEST_WAIT_FOR_BROWSER = 0.5  # seconds
 LONGEST_WAIT_AFTER_GOODBYE = 5.0  # seconds, the user may pause it for 3

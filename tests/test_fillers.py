@@ -2,11 +2,11 @@ import asyncio
 
 import pytest
 
-from server import turn
 from server.agent import APOLOGY
-from server.fillers import LOOKUP_LINES, PROGRESS_LINES, WAITING_LINES
-from server.llm import ToolCall, ToolRequest, ToolResult, ToolRound
-from server.spoken_answer import INTERRUPTED
+from server.call import turn
+from server.speaking.fillers import LOOKUP_LINES, PROGRESS_LINES, WAITING_LINES
+from server.speaking.spoken_answer import INTERRUPTED
+from server.thinking.llm import ToolCall, ToolRequest, ToolResult, ToolRound
 from server.tools.registry import Tool
 
 SEARCH_CALL = ToolCall("call_1", "search_web", {"question": "Is tea popular?"})

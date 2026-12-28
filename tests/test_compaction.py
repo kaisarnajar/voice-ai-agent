@@ -4,11 +4,11 @@ import logging
 import pytest
 from conftest import StandInPage
 
-from server.compaction import KEPT_TURNS, MOST_TURNS, RETRY_AFTER, START_AT
 from server.errors import ServiceError
-from server.llm import ToolCall, ToolRequest, ToolResult, ToolRound
-from server.memory import CALL_NOTE, TIMER_NOTE, make_message
-from server.trace import Trace
+from server.records.trace import Trace
+from server.thinking.compaction import KEPT_TURNS, MOST_TURNS, RETRY_AFTER, START_AT
+from server.thinking.llm import ToolCall, ToolRequest, ToolResult, ToolRound
+from server.thinking.memory import CALL_NOTE, TIMER_NOTE, make_message
 
 LOOK = ToolRequest("", [ToolCall("call_1", "get_time", {})])
 

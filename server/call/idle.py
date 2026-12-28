@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 
-from server.overlap import YES_WORDS, split_into_words
+from server.hearing.overlap import YES_WORDS, split_into_words
 
 CHECK_IN_AFTER = 8.0  # seconds
 GOODBYE_AFTER = 8.0  # seconds after the check-in

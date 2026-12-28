@@ -1,9 +1,9 @@
 import pytest
 
 from server.agent import APOLOGY
-from server.llm import AnswerCutOff
-from server.speech_text import CODE_LINE, has_words, make_speakable
-from server.spoken_answer import INTERRUPTED, SpokenAnswer
+from server.speaking.speech_text import CODE_LINE, has_words, make_speakable
+from server.speaking.spoken_answer import INTERRUPTED, SpokenAnswer
+from server.thinking.llm import AnswerCutOff
 
 
 @pytest.mark.parametrize(

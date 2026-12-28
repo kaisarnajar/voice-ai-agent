@@ -2,9 +2,9 @@ import asyncio
 
 import pytest
 
-from server.llm import ToolCall, ToolRequest, ToolResult, ToolRound
-from server.prompts import ANSWER_NOW
-from server.spoken_answer import INTERRUPTED
+from server.speaking.spoken_answer import INTERRUPTED
+from server.thinking.llm import ToolCall, ToolRequest, ToolResult, ToolRound
+from server.thinking.prompts import ANSWER_NOW
 
 QUESTION = {"role": "user", "content": "Hello?"}
 WEATHER_CALL = ToolCall("call_1", "get_weather", {"city": "Pune"})

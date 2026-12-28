@@ -4,16 +4,16 @@ from itertools import count
 
 import pytest
 
-from server.canned import CannedAudio
-from server.conversation import Conversation
-from server.flux import FluxEvent, TurnChange
+from server.call.conversation import Conversation
+from server.call.session import Session
+from server.hearing.flux import FluxEvent, TurnChange
 from server.main import app
+from server.records.trace import Trace
 from server.services import Services
-from server.session import Session
+from server.speaking.canned import CannedAudio
 from server.tools.timers import Timers
 from server.tools.toolbox import create_tools
 from server.tools.workspace import Workspace
-from server.trace import Trace
 
 SILENCE_MS = 700
 PAGE_ADDRESS = "http://localhost:3000"

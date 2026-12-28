@@ -1,6 +1,6 @@
 import pytest
 
-from server.llm import ToolCall
+from server.thinking.llm import ToolCall
 from server.tools.files import create_reading_tools, create_writing_tools
 from server.tools.registry import ToolError, ToolRegistry
 from server.tools.runner import ToolRunner

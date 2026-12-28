@@ -1,10 +1,10 @@
 import pytest
 
-from server.claude import ClaudeLanguageModel
 from server.config import load_settings
-from server.flux import FluxSpeechToText
+from server.hearing.flux import FluxSpeechToText
 from server.services import create_services
-from server.tts import DeepgramTextToSpeech
+from server.speaking.tts import DeepgramTextToSpeech
+from server.thinking.claude import ClaudeLanguageModel
 
 
 def test_all_services_are_created():

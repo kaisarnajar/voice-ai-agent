@@ -4,12 +4,12 @@ from contextlib import asynccontextmanager
 import pytest
 from fastapi.testclient import TestClient
 
-from server.canned import LINES, CannedAudio
 from server.config import load_settings
 from server.deepgram import NOT_REACHED, DeepgramClient
 from server.errors import ServiceError
 from server.main import app
-from server.tts import DeepgramTextToSpeech
+from server.speaking.canned import LINES, CannedAudio
+from server.speaking.tts import DeepgramTextToSpeech
 
 GREETING = LINES["greeting"]
 SOUND = b"\1\2" * 100

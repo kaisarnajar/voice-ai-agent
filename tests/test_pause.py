@@ -4,9 +4,9 @@ from voice import QUESTION, SILENCE
 
 from benchmarks.caller import QUESTION_FILE, read_sound, split_into_frames
 from server.audio import FRAME_MS
-from server.flux import FluxEvent, TurnChange
+from server.call.state import State
+from server.hearing.flux import FluxEvent, TurnChange
 from server.main import app
-from server.state import State
 
 RECORDING = split_into_frames(read_sound(QUESTION_FILE))
 PAUSE = {"type": "pause"}

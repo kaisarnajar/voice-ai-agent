@@ -5,8 +5,8 @@ from test_barge_in import say
 from traces import read_traces
 
 from server.errors import ServiceError
-from server.flux import TurnChange
-from server.llm import ToolCall, ToolRequest
+from server.hearing.flux import TurnChange
+from server.thinking.llm import ToolCall, ToolRequest
 from server.tools.registry import Tool, ToolRegistry
 
 QUESTION = "What about Mars?"

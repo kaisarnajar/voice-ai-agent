@@ -164,6 +164,12 @@ We did not measure all of them on the same day, so small differences mean little
 | Folder | What is inside |
 | --- | --- |
 | `server/`, `tests/` | The voice server (Python, FastAPI) and its tests |
+| `server/call/` | One call from start to end: the session, its state and its turns |
+| `server/hearing/` | What the user says: the words, the end of a turn, interruptions and echoes |
+| `server/thinking/` | The answer: Claude, the prompts and the memory |
+| `server/speaking/` | The voice: sentences, and how numbers and dates are read aloud |
+| `server/tools/` | What the agent can do, such as the weather and orders |
+| `server/records/` | What is saved: times, transcripts and costs |
 | `web/src/`, `web/tests/` | The page (Next.js, React, TypeScript) and its tests |
 | `web/public/` | The code that turns microphone sound into small pieces |
 | `benchmarks/` | A simulated caller, the results, and the cost script |

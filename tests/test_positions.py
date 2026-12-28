@@ -5,7 +5,7 @@ import pytest
 from local_deepgram import connect_to
 
 from server.errors import ServiceError
-from server.tts import DeepgramTextToSpeech
+from server.speaking.tts import DeepgramTextToSpeech
 
 HALF_A_SECOND = bytes(24_000)
 SENTENCE_END = json.dumps({"type": "Flushed"})

@@ -16,10 +16,10 @@ from test_idle import (  # noqa: F401
 from test_max_duration import clock  # noqa: F401
 from test_turn_ws import talk
 
-from server.flux import TurnChange
-from server.llm import ToolCall, ToolRequest
+from server.hearing.flux import TurnChange
 from server.main import app
-from server.spoken_answer import INTERRUPTED
+from server.speaking.spoken_answer import INTERRUPTED
+from server.thinking.llm import ToolCall, ToolRequest
 
 TIME = ToolCall("call_1", "get_time", {})
 

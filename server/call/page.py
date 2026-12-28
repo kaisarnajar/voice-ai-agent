@@ -1,7 +1,7 @@
 from fastapi import WebSocket, WebSocketDisconnect
 
 from server.audio import TTS_BYTES_PER_SECOND, TTS_RATE
-from server.playback_clock import PlaybackClock
+from server.call.playback_clock import PlaybackClock
 
 REPLY_ID_BYTES = 4  # in front of each piece of sound
 

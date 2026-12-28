@@ -1,6 +1,6 @@
 import pytest
 
-from server.llm import ToolCall, ToolRequest
+from server.thinking.llm import ToolCall, ToolRequest
 from server.tools.orders import OrderBook, create_order_tools
 from server.tools.registry import ToolError, WrongInputError
 

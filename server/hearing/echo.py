@@ -1,6 +1,6 @@
 from difflib import SequenceMatcher
 
-from server.overlap import is_only_stop, split_into_words
+from server.hearing.overlap import is_only_stop, split_into_words
 
 ECHO_SIMILARITY = 0.82  # from 0 to 1, chosen with recorded echoes
 FEWEST_ECHO_WORDS = 3  # in front of the user's own words

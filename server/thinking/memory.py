@@ -3,8 +3,8 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import datetime
 
-from server.llm import LLMRequest, ToolRound
-from server.prompts import SUMMARY_NOTE, VOICE_PROMPT
+from server.thinking.llm import LLMRequest, ToolRound
+from server.thinking.prompts import SUMMARY_NOTE, VOICE_PROMPT
 from server.tools.registry import Tool
 
 # In place of a question.

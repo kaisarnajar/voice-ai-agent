@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from server.llm import ToolCall, ToolResult
+from server.thinking.llm import ToolCall, ToolResult
 from server.tools.registry import TemporaryToolError, Tool, ToolError, ToolRegistry
 from server.tools.runner import ToolRunner
 

@@ -1,6 +1,6 @@
 import re
 
-from server.code_blocks import FIRST_LINE, find_code_end
+from server.speaking.code_blocks import FIRST_LINE, find_code_end
 
 # One of . ? ! (and maybe a closing quote) before a space, or a new line.
 POSSIBLE_END = re.compile(r"""[.?!]["'”’)\]]*\s|\n""")

@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from server.end_reason import EndReason
+from server.call.end_reason import EndReason
 from server.tools.registry import Tool
 
 REASONS = [EndReason.USER_SAID_GOODBYE, EndReason.TASK_DONE, EndReason.ABUSIVE]

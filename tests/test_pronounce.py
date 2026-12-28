@@ -1,7 +1,7 @@
 import pytest
 
-from server.pronounce import SPOKEN_NAMES, fix_names, make_pattern
-from server.speech_text import make_speakable
+from server.speaking.pronounce import SPOKEN_NAMES, fix_names, make_pattern
+from server.speaking.speech_text import make_speakable
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 import re
 
-from server.overlap import split_into_words
+from server.hearing.overlap import split_into_words
 
 YES = re.compile(
     r"\b(yes|yeah|yep|yup|sure|ok|okay|alright|absolutely|definitely|of course"

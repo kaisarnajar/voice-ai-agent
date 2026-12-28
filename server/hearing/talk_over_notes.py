@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from server.trace import TalkOverNote, Trace
+from server.records.trace import TalkOverNote, Trace
 
 WORDS_COME_AFTER_MS = 1500  # at most, so a pause may be over before its words come
 

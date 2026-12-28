@@ -1,9 +1,9 @@
 import asyncio
 
 from server.errors import ServiceError
-from server.llm import LanguageModel
 from server.log import logger
-from server.memory import ConversationMemory
+from server.thinking.llm import LanguageModel
+from server.thinking.memory import ConversationMemory
 
 START_AT = 12  # user turns
 KEPT_TURNS = 6

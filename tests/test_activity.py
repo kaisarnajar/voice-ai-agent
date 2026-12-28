@@ -1,7 +1,7 @@
 import pytest
 
-from server.llm import ToolCall, ToolRequest
-from server.page import Page
+from server.call.page import Page
+from server.thinking.llm import ToolCall, ToolRequest
 
 WEATHER_CALL = ToolCall("call_1", "get_weather", {"city": "Pune"})
 CANCEL_CALL = ToolCall("call_2", "cancel_order", {"order_id": "5678"})

@@ -14,14 +14,14 @@ type Situation = {
   endReason: string | null; // null: the call has not ended
 };
 
-// The names come from server/end_reason.py.
+// The names come from server/call/end_reason.py.
 const END_TEXTS: Record<string, string> = {
   user_said_goodbye: "Thank you for talking with me.",
   silence: "It was quiet for a while.",
   max_duration: "We reached the time limit.",
 };
 
-// The names come from server/limits.py.
+// The names come from server/call/limits.py.
 const REFUSAL_TEXTS: Record<string, string> = {
   too_many_calls:
     "Too many people are talking to me right now. Press Start again a little later.",

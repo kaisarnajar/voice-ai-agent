@@ -1,6 +1,6 @@
 import pytest
 
-from server.spoken_answer import INTERRUPTED, keep_heard
+from server.speaking.spoken_answer import INTERRUPTED, keep_heard
 
 SENTENCES = [
     "The moon orbits Earth.",

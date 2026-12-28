@@ -1,6 +1,11 @@
 import pytest
 
-from server.overlap import Overlap, classify_overlap, find_real_words, is_only_stop
+from server.hearing.overlap import (
+    Overlap,
+    classify_overlap,
+    find_real_words,
+    is_only_stop,
+)
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 import re
 
-from server.overlap import split_into_words
+from server.hearing.overlap import split_into_words
 
 TIME = r"(?:sec|secs|second|seconds|moment|moments|minute|minutes|min|mins)"
 HOLD_PHRASES = re.compile(
