@@ -54,6 +54,10 @@ class LanguageModel(Protocol):
         self, request: LLMRequest
     ) -> AsyncGenerator[str | ToolRequest]: ...
 
+    async def summarize(
+        self, messages: list[dict | ToolRound], older_summary: str = ""
+    ) -> str: ...
+
     async def warm_up(self) -> None: ...
 
 

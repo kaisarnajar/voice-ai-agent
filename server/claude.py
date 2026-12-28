@@ -15,12 +15,16 @@ from server.llm import (
     ToolRound,
 )
 from server.log import logger
+from server.prompts import SUMMARY_PROMPT
+from server.summary import make_summary_input
 from server.tools.registry import Tool
 
 TIMEOUT = 10.0  # seconds
 CONNECT_TIMEOUT = 3.0  # seconds
 LONGEST_IDLE = 300.0  # seconds without a request; the default is only 5
 MAX_TOKENS = 1024  # for the answer and the thinking before it
+SUMMARY_TIMEOUT = 15.0  # seconds; nobody waits for it
+SUMMARY_MAX_TOKENS = 2048  # a summary uses about 300, but sometimes twice as many
 STOPPED_EARLY = "The AI model stopped in the middle of its answer."
 
 
@@ -67,6 +71,27 @@ class ClaudeLanguageModel:
         tool_request = make_tool_request(message)
         if tool_request.tool_calls:
             yield tool_request
+
+    async def summarize(
+        self, messages: list[dict | ToolRound], older_summary: str = ""
+    ) -> str:
+        client = self.client.with_options(timeout=SUMMARY_TIMEOUT, max_retries=0)
+        summary_input = make_summary_input(messages, older_summary)
+        try:
+            message = await client.messages.create(
+                model=self.model,
+                max_tokens=SUMMARY_MAX_TOKENS,
+                system=SUMMARY_PROMPT,
+                messages=[{"role": "user", "content": summary_input}],
+                output_config={"effort": "low"},
+            )
+        except anthropic.APIError as error:
+            raise explain_error(error) from None
+
+        summary = get_text(message)
+        if message.stop_reason != "end_turn" or not summary:
+            raise ServiceError("The AI model did not finish the summary.")
+        return summary
 
     async def warm_up(self) -> None:
         # This free request leaves an open connection for the first question.
@@ -137,6 +162,11 @@ def make_tool_request(message: Message) -> ToolRequest:
         if block.type == "tool_use"
     ]
     return ToolRequest(" ".join(texts), tool_calls, original=message.content)
+
+
+def get_text(message: Message) -> str:
+    texts = [block.text for block in message.content if block.type == "text"]
+    return "".join(texts).strip()
 
 
 def make_broken_tool_request(message: Message) -> ToolRequest:

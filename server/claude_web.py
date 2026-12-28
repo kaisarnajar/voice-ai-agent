@@ -1,7 +1,7 @@
 import anthropic
 from anthropic.types import Message
 
-from server.claude import explain_error
+from server.claude import explain_error, get_text
 from server.tools.registry import ToolError
 
 TIMEOUT = 20.0  # seconds
@@ -32,11 +32,11 @@ class ClaudeWeb:
 
     async def search(self, question: str) -> dict:
         message = await self.ask(f"Search the web: {question}", SEARCH_TOOL)
-        return {"answer": get_text(message), "sources": get_sources(message)}
+        return {"answer": get_answer(message), "sources": get_sources(message)}
 
     async def read_page(self, url: str, question: str) -> dict:
         message = await self.ask(f"Read {url} and answer: {question}", READ_TOOL)
-        return {"answer": get_text(message), "url": url}
+        return {"answer": get_answer(message), "url": url}
 
     async def ask(self, text: str, tool: dict) -> Message:
         try:
@@ -53,9 +53,8 @@ class ClaudeWeb:
             raise ToolError(f"The web did not answer. {explain_error(error)}") from None
 
 
-def get_text(message: Message) -> str:
-    texts = [block.text for block in message.content if block.type == "text"]
-    text = "".join(texts).strip()
+def get_answer(message: Message) -> str:
+    text = get_text(message)
     if message.stop_reason != "end_turn" or not text:
         raise ToolError("The search ended without an answer.")
     return text
