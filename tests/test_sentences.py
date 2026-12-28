@@ -97,3 +97,11 @@ def test_a_long_code_block_is_not_cut():
     code = "```python\n" + "print(1). \n" * 200 + "```"
     text = f"Here it is: {code}\nDone."
     assert split(text) == split(*text) == ["Here it is:", code, "Done."]
+
+
+def test_an_address_is_not_cut():
+    link = f"https://example.com/{'long_path/' * 50}?id=5"
+    text = f"Write to a.b@example.com. Open {link} now. Bye."
+    sentences = split(text)
+    assert split(*text) == sentences
+    assert sentences == ["Write to a.b@example.com.", "Open", link, "now.", "Bye."]

@@ -68,7 +68,7 @@ def test_the_voice_gets_no_markdown(written, spoken):
         "5 > 3 and 2 * 3 = 6 and 2 * 3 * 4 = 24.",
         "2*3*4 is 24, and 2**3 is 8.",
         "It takes *args and **kwargs.",
-        "Open https://a.b/my_page#top or https://a.b/_new_/*x*.",
+        "Open a.b/my_page#top or a.b/_new_/*x*.",
         "#1 costs $5* at 20°C.",
         "Play a C♯ now.",
         "यह क्‍या है?",

@@ -64,7 +64,7 @@ def is_abbreviation_or_list_number(words: list[str]) -> bool:
     return last_word.lower() in ABBREVIATIONS
 
 
-def find_cut(text: str) -> int:
+def find_cut(text: str) -> int | None:
     # A comma in the first half would make a very short part.
     comma = text.rfind(", ", MAX_LENGTH // 2, MAX_LENGTH)
     if comma != -1:
@@ -72,4 +72,7 @@ def find_cut(text: str) -> int:
     space = text.rfind(" ", 1, MAX_LENGTH)
     if space != -1:
         return space
+    if "://" in text[:MAX_LENGTH]:  # a long link stays in one piece
+        link_end = re.search(r"(?<=\S)\s", text)
+        return link_end.start() if link_end else None
     return MAX_LENGTH

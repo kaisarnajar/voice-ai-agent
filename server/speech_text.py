@@ -1,8 +1,10 @@
 import re
 from dataclasses import dataclass
 
+from server.addresses import speak_addresses
 from server.code_blocks import is_code_block
 from server.dates import name_months
+from server.ids import speak_ids
 from server.money import speak_amounts
 
 CODE_LINE = "The code is on the screen."
@@ -46,10 +48,14 @@ def make_speakable(text: str, rules: SpeechRules = DEFAULT_RULES) -> str:
         return CODE_LINE
     text = LINE_START.sub("", text)
     is_list_item = LIST_ITEM.match(text)
-    text = remove_markdown(BULLET.sub("", text))
+    text = LINK.sub(r"\1", BULLET.sub("", text))
+    text = text.replace("`", "")
+    text = speak_addresses(text)  # first, so no other rule can change them
+    text = remove_markdown(text)
     text = EMOJI.sub("", text)
     text = name_months(text, rules.date_order)
     text = speak_amounts(text)
+    text = speak_ids(text)
     text = SHARP.sub(r"\1 sharp", text)
     text = text.strip()
     if is_list_item and not END_MARK.search(text):
@@ -58,8 +64,6 @@ def make_speakable(text: str, rules: SpeechRules = DEFAULT_RULES) -> str:
 
 
 def remove_markdown(text: str) -> str:
-    text = LINK.sub(r"\1", text)
-    text = text.replace("`", "")
     text = BOLD.sub(r"\2", text)
     text = ITALIC.sub(r"\2", text)
     text = LONE_START.sub("", text)

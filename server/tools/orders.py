@@ -1,3 +1,4 @@
+from server.ids import DIGIT_WORDS
 from server.tools.registry import Tool, ToolError, WrongInputError
 
 # Sample data, until we have a database.
@@ -10,18 +11,6 @@ SAMPLE_ORDERS = {
     },
 }
 ORDER_DIGITS = 4
-DIGIT_WORDS = [
-    "zero",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-]
 
 
 class OrderBook:
