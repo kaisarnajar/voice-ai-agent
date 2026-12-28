@@ -16,8 +16,8 @@ from server.audio import (
     MIC_RATE,
     TTS_BYTES_PER_SECOND,
 )
-from server.page import REPLY_ID_BYTES
-from server.playback_clock import PlaybackClock
+from server.call.page import REPLY_ID_BYTES
+from server.call.playback_clock import PlaybackClock
 
 FRAMES_BETWEEN_TURNS = 25  # half a second, like a real person
 QUESTION_FILE = Path(__file__).parent / "question.wav"

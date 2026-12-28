@@ -3,8 +3,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from server.calls import CALL_FOLDER
-from server.cost import PRICE_FILE, load_prices, read_calls
+from server.records.calls import CALL_FOLDER
+from server.records.cost import PRICE_FILE, load_prices, read_calls
 
 NOTE = """\
 This is an estimate. Tokens of answers and drafts that were stopped early are partly
