@@ -90,6 +90,9 @@ class StandIn:
         yield "Answer to: "
         yield request.messages[-1]["content"]
 
+    async def summarize(self, messages, older_summary=""):
+        return "A summary."
+
     async def warm_up(self):
         pass
 

@@ -362,6 +362,7 @@ class Session:
             await asyncio.wait(self.turn_tasks)
         await self.drafts.close()
         await self.conversation.tool_runner.close()
+        await self.conversation.compaction.close()
         await self.trace_log.close()
         await self.call_log.close()
 

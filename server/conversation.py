@@ -1,10 +1,11 @@
 from collections.abc import Awaitable
 
 from server.canned import LINES
+from server.compaction import Compaction
 from server.errors import find_first_error
 from server.fillers import Fillers
 from server.idle import is_only_present
-from server.memory import ConversationMemory
+from server.memory import CALL_NOTE, TIMER_NOTE, ConversationMemory
 from server.page import Page
 from server.services import Services
 from server.speculation import Drafts
@@ -12,10 +13,6 @@ from server.tools.registry import ToolRegistry
 from server.tools.runner import ToolRunner
 from server.trace import Trace
 from server.turn import Turn
-
-# In the memory, in place of a question.
-CALL_NOTE = "[the call has started]"
-TIMER_NOTE = "[a timer has ended]"
 
 # Only for us, these are never in the memory.
 CHECK_IN = "[check-in]"  # or another stored line
@@ -29,6 +26,7 @@ class Conversation:
         self.fillers = Fillers()
         self.drafts = Drafts(services.language_model)
         self.memory = ConversationMemory(tools.get_all())
+        self.compaction = Compaction(self.memory, services.language_model)
         self.turn: Turn | None = None  # the newest one
 
     async def run_turn(self, question: str, page: Page, trace: Trace) -> None:
@@ -89,7 +87,7 @@ class Conversation:
                 return
             # Remembered only now, so a failed turn leaves nothing behind.
             answer = " ".join(turn.answer.get_final_sentences())
-            self.memory.remember(turn.question, answer, turn.tool_rounds)
+            self.remember(turn, answer)
         except ExceptionGroup as group:
             self.tool_runner.forget_waiting_call()  # nobody heard the question
             raise find_first_error(group) from None
@@ -103,5 +101,8 @@ class Conversation:
             return
         if not turn.answer.is_asking(heard_seconds):
             self.tool_runner.forget_waiting_call()  # its question was not heard
-        answer = turn.answer.get_heard_text(heard_seconds)
+        self.remember(turn, turn.answer.get_heard_text(heard_seconds))
+
+    def remember(self, turn: Turn, answer: str) -> None:
         self.memory.remember(turn.question, answer, turn.tool_rounds)
+        self.compaction.check(is_action_running=bool(self.tool_runner.actions))

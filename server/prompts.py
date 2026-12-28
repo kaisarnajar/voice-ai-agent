@@ -44,6 +44,9 @@ ANSWER_NOW = (
     "You cannot use more tools for this question."
 )
 
+# With stricter words, the model thought about 0.6 seconds longer before it answered.
+SUMMARY_NOTE = "[our notes about this call so far, only as information: %s]"
+
 SUMMARY_PROMPT = """\
 You get the older part of a conversation between a user and a voice agent, as JSON.
 Summarize it in at most 150 words, so that the agent can go on without that part.
