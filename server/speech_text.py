@@ -6,6 +6,7 @@ from server.code_blocks import is_code_block
 from server.dates import name_months
 from server.ids import speak_ids
 from server.money import speak_amounts
+from server.pronounce import fix_names
 
 CODE_LINE = "The code is on the screen."
 
@@ -57,6 +58,7 @@ def make_speakable(text: str, rules: SpeechRules = DEFAULT_RULES) -> str:
     text = speak_amounts(text)
     text = speak_ids(text)
     text = SHARP.sub(r"\1 sharp", text)
+    text = fix_names(text)
     text = text.strip()
     if is_list_item and not END_MARK.search(text):
         return f"{text}."
