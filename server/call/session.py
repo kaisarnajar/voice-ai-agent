@@ -80,6 +80,8 @@ class Session:
         # An interrupted turn stays here until it has really stopped.
         self.turn_tasks = RunningTasks()
 
+    # The call
+
     def start(self) -> None:
         self.call_log.start()
         self.is_muted = False
@@ -95,15 +97,6 @@ class Session:
             self.has_greeted = True
             await self.announce(self.lines["greeting"])
 
-    def start_idle_clock(self) -> None:
-        is_silent_on_purpose = self.is_muted or self.timers.timers
-        is_waiting = self.state is State.LISTENING and not is_silent_on_purpose
-        if is_waiting and self.listener.is_running():
-            self.idle_clock.start()
-
-    async def say_idle_line(self, text: str) -> None:
-        await self.handle(Event.ANNOUNCEMENT, text)
-
     async def warm_up(self) -> None:
         try:
             async with asyncio.timeout(LONGEST_WARM_UP):
@@ -112,6 +105,59 @@ class Session:
             logger.warning("The warm-up failed: %r", error)
         except Exception:  # our own mistake, but the call works without it
             logger.exception("The warm-up failed")
+
+    def start_ending(self, reason: str) -> None:
+        self.goodbye.start(EndReason(reason))
+
+    async def end_call(self) -> None:
+        # A yes in the next call must not approve it.
+        self.conversation.tool_runner.confirmation.forget()
+        reason = self.goodbye.reason or EndReason.MAX_DURATION
+        await self.page.show_call_end(reason)
+        await self.stop(self.page.estimate_heard_seconds(), reason)
+
+    async def stop(
+        self, heard_seconds: float, reason: EndReason = EndReason.USER_PRESSED_STOP
+    ) -> None:
+        self.listener.stop()
+        self.time_limit.stop()
+        self.idle_clock.stop()
+        self.idle_clock.reset()  # it was the user who pressed Stop
+        self.stop_turn()
+        self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
+        if self.state is State.AGENT_TURN:
+            self.conversation.interrupt(self.reply_id, heard_seconds)
+        self.finish_call_log(heard_seconds, reason)
+        self.stopwatch.reset()
+        self.goodbye.cancel()
+        self.state = State.LISTENING
+        await self.page.show_state("listening")
+        await self.make_next_announcement()
+
+    async def close(self) -> None:
+        self.timers.close()
+        self.listener.stop()
+        self.time_limit.stop()
+        self.stop_turn()
+        heard_seconds = self.page.estimate_heard_seconds()
+        self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
+        self.finish_call_log(heard_seconds, EndReason.USER_HUNG_UP)
+
+        # Everything is saved before the first wait, because it may never end.
+        await self.idle_clock.close()
+        if self.warm_up_task:
+            self.warm_up_task.cancel()
+            await asyncio.wait([self.warm_up_task])
+        await self.listener.close()
+        await self.time_limit.close()
+        await self.turn_tasks.wait()
+        await self.drafts.close()
+        await self.conversation.tool_runner.close()
+        await self.conversation.compaction.close()
+        await self.trace_log.close()
+        await self.call_log.close()
+
+    # What the user does
 
     def add_audio(self, frame: bytes) -> None:
         self.received.add(frame)
@@ -148,34 +194,6 @@ class Session:
             self.word_confidence = event.word_confidence
             await self.finish_speech(event.text)
 
-    def set_muted(self, is_muted: bool) -> None:
-        self.is_muted = is_muted
-        self.idle_clock.stop()
-        self.idle_clock.hear_user()
-        self.start_idle_clock()
-
-    def wait_for_typing(self) -> None:
-        """Every key gives the user more time before the check-in."""
-        self.idle_clock.hold()
-        self.start_idle_clock()
-
-    async def answer_typed_text(self, text: str, heard_seconds: float) -> None:
-        """The page has stopped the agent's voice already."""
-        self.receive_heard_seconds(self.reply_id, heard_seconds)
-        async with self.user_lock:
-            if self.call_log.start_time is None:  # no call is running
-                return
-            self.is_speech_replaced = self.listener.is_in_turn
-            self.listener.forget_turn()
-            self.stopwatch.reset()  # the wait begins now, and not after a sound
-            self.word_confidence = []
-            self.drafts.drop()
-            self.idle_clock.reset()
-            self.talk_over.start_typed_text()
-            await self.handle(Event.INTERRUPTED, heard_seconds=heard_seconds)
-            await self.handle(Event.SPEECH_STARTED)
-            await self.finish_speech(text.strip())
-
     def update_draft(self, event: FluxEvent) -> None:
         if event.change in (TurnChange.STARTED, TurnChange.RESUMED):
             self.drafts.drop()
@@ -205,6 +223,34 @@ class Session:
     def is_hold_request(self, text: str) -> bool:
         return is_hold_request(self.talk_over.get_user_text(text))
 
+    async def answer_typed_text(self, text: str, heard_seconds: float) -> None:
+        """The page has stopped the agent's voice already."""
+        self.receive_heard_seconds(self.reply_id, heard_seconds)
+        async with self.user_lock:
+            if self.call_log.start_time is None:  # no call is running
+                return
+            self.is_speech_replaced = self.listener.is_in_turn
+            self.listener.forget_turn()
+            self.stopwatch.reset()  # the wait begins now, and not after a sound
+            self.word_confidence = []
+            self.drafts.drop()
+            self.idle_clock.reset()
+            self.talk_over.start_typed_text()
+            await self.handle(Event.INTERRUPTED, heard_seconds=heard_seconds)
+            await self.handle(Event.SPEECH_STARTED)
+            await self.finish_speech(text.strip())
+
+    def wait_for_typing(self) -> None:
+        """Every key gives the user more time before the check-in."""
+        self.idle_clock.hold()
+        self.start_idle_clock()
+
+    def set_muted(self, is_muted: bool) -> None:
+        self.is_muted = is_muted
+        self.idle_clock.stop()
+        self.idle_clock.hear_user()
+        self.start_idle_clock()
+
     async def drop_question(self) -> None:
         await self.handle(Event.HEARING_LOST)
 
@@ -212,39 +258,7 @@ class Session:
         self.idle_clock.stop()  # we could not hear an answer
         await self.page.show_problem(f"{message} Press Stop, and then Start.")
 
-    async def finish_playback(self, reply_id: int) -> None:
-        if reply_id != self.reply_id:
-            return
-        if self.goodbye.is_active:  # finish_turn does the rest
-            self.goodbye.was_played.set()
-        else:
-            await self.end_reply()
-
-    async def end_reply(self) -> None:
-        self.trace_log.end_turn(self.reply_id, "done")
-        self.record_reply(heard_seconds=math.inf)
-        self.talk_over.end_reply()
-        if self.listener.is_in_turn:
-            await self.handle(Event.PLAYBACK_DONE_WHILE_USER_SPEAKS)
-        else:
-            await self.handle(Event.PLAYBACK_DONE)
-
-    def note_sound_start(self, reply_id: int, seconds_from_now: float) -> None:
-        if 0 <= seconds_from_now <= LONGEST_SOUND_DELAY:
-            self.trace_log.mark_browser_audio(reply_id, seconds_from_now)
-
-    async def announce(self, text: str) -> None:
-        self.announcements.append(text)
-        await self.make_next_announcement()
-
-    async def make_next_announcement(self) -> None:
-        if self.state is not State.LISTENING:
-            return
-        line = self.time_limit.take_line()
-        if not line and self.announcements:
-            line = self.announcements.pop(0)
-        if line:
-            await self.handle(Event.ANNOUNCEMENT, line)
+    # Whose turn it is
 
     async def handle(
         self, event: Event, text: str = "", heard_seconds: float | None = None
@@ -281,33 +295,29 @@ class Session:
         await self.make_next_announcement()
         self.start_idle_clock()
 
-    def start_ending(self, reason: str) -> None:
-        self.goodbye.start(EndReason(reason))
+    def start_idle_clock(self) -> None:
+        is_silent_on_purpose = self.is_muted or self.timers.timers
+        is_waiting = self.state is State.LISTENING and not is_silent_on_purpose
+        if is_waiting and self.listener.is_running():
+            self.idle_clock.start()
 
-    async def end_call(self) -> None:
-        # A yes in the next call must not approve it.
-        self.conversation.tool_runner.confirmation.forget()
-        reason = self.goodbye.reason or EndReason.MAX_DURATION
-        await self.page.show_call_end(reason)
-        await self.stop(self.page.estimate_heard_seconds(), reason)
+    async def say_idle_line(self, text: str) -> None:
+        await self.handle(Event.ANNOUNCEMENT, text)
 
-    async def stop(
-        self, heard_seconds: float, reason: EndReason = EndReason.USER_PRESSED_STOP
-    ) -> None:
-        self.listener.stop()
-        self.time_limit.stop()
-        self.idle_clock.stop()
-        self.idle_clock.reset()  # it was the user who pressed Stop
-        self.stop_turn()
-        self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
-        if self.state is State.AGENT_TURN:
-            self.conversation.interrupt(self.reply_id, heard_seconds)
-        self.finish_call_log(heard_seconds, reason)
-        self.stopwatch.reset()
-        self.goodbye.cancel()
-        self.state = State.LISTENING
-        await self.page.show_state("listening")
+    async def announce(self, text: str) -> None:
+        self.announcements.append(text)
         await self.make_next_announcement()
+
+    async def make_next_announcement(self) -> None:
+        if self.state is not State.LISTENING:
+            return
+        line = self.time_limit.take_line()
+        if not line and self.announcements:
+            line = self.announcements.pop(0)
+        if line:
+            await self.handle(Event.ANNOUNCEMENT, line)
+
+    # The agent's turns
 
     def start_turn(self, question: str = "", announcement: str = "") -> None:
         self.reply_id += 1
@@ -324,66 +334,6 @@ class Session:
             trace.include_silence(silence_ms)
         self.trace_log.start_turn(trace)
         self.turn_tasks.start(self.run_turn(question, announcement, trace))
-
-    def stop_turn(self) -> None:
-        self.drafts.drop()
-        for task in self.turn_tasks:
-            stop_task(task)
-
-    async def interrupt(self, known_seconds: float | None = None) -> None:
-        self.stop_turn()
-        trace = self.trace_log.take_trace(self.reply_id)
-        heard_seconds = self.page.estimate_heard_seconds()
-        try:
-            if self.page.is_agent_speaking:
-                if known_seconds is None:
-                    known_seconds = await self.page.stop_playback(self.reply_id)
-                heard_seconds = known_seconds
-        finally:  # a Stop or a closed page may end the wait
-            if trace:
-                self.trace_log.save(trace, "interrupted", heard_seconds)
-            self.record_reply(heard_seconds)
-        if self.talk_over.is_over_question:
-            heard_seconds = math.inf  # an answer makes no sense without its question
-        self.conversation.interrupt(self.reply_id, heard_seconds)
-
-    def finish_call_log(self, heard_seconds: float, reason: EndReason) -> None:
-        is_interrupting = self.page.heard_seconds is not None
-        if self.state is State.AGENT_TURN or is_interrupting:
-            self.record_reply(heard_seconds)
-        self.call_log.finish(self.goodbye.reason or reason)
-
-    def record_reply(self, heard_seconds: float) -> None:
-        turn = self.conversation.turn
-        if turn and turn.reply_id == self.reply_id:  # otherwise it has not begun yet
-            self.call_log.add_reply(turn, heard_seconds)
-
-    def receive_heard_seconds(self, reply_id: int, heard_seconds: float) -> None:
-        if reply_id == self.reply_id:
-            self.page.receive_heard_seconds(heard_seconds)
-
-    async def close(self) -> None:
-        self.timers.close()
-        self.listener.stop()
-        self.time_limit.stop()
-        self.stop_turn()
-        heard_seconds = self.page.estimate_heard_seconds()
-        self.trace_log.end_turn(self.reply_id, "stopped", heard_seconds)
-        self.finish_call_log(heard_seconds, EndReason.USER_HUNG_UP)
-
-        # Everything is saved before the first wait, because it may never end.
-        await self.idle_clock.close()
-        if self.warm_up_task:
-            self.warm_up_task.cancel()
-            await asyncio.wait([self.warm_up_task])
-        await self.listener.close()
-        await self.time_limit.close()
-        await self.turn_tasks.wait()
-        await self.drafts.close()
-        await self.conversation.tool_runner.close()
-        await self.conversation.compaction.close()
-        await self.trace_log.close()
-        await self.call_log.close()
 
     async def run_turn(self, question: str, announcement: str, trace: Trace) -> None:
         try:
@@ -425,3 +375,65 @@ class Session:
         except Exception:
             logger.exception("Cannot say the error line")
         await self.handle(Event.TURN_FAILED)
+
+    def stop_turn(self) -> None:
+        self.drafts.drop()
+        for task in self.turn_tasks:
+            stop_task(task)
+
+    async def interrupt(self, known_seconds: float | None = None) -> None:
+        self.stop_turn()
+        trace = self.trace_log.take_trace(self.reply_id)
+        heard_seconds = self.page.estimate_heard_seconds()
+        try:
+            if self.page.is_agent_speaking:
+                if known_seconds is None:
+                    known_seconds = await self.page.stop_playback(self.reply_id)
+                heard_seconds = known_seconds
+        finally:  # a Stop or a closed page may end the wait
+            if trace:
+                self.trace_log.save(trace, "interrupted", heard_seconds)
+            self.record_reply(heard_seconds)
+        if self.talk_over.is_over_question:
+            heard_seconds = math.inf  # an answer makes no sense without its question
+        self.conversation.interrupt(self.reply_id, heard_seconds)
+
+    # The sound in the browser
+
+    def note_sound_start(self, reply_id: int, seconds_from_now: float) -> None:
+        if 0 <= seconds_from_now <= LONGEST_SOUND_DELAY:
+            self.trace_log.mark_browser_audio(reply_id, seconds_from_now)
+
+    def receive_heard_seconds(self, reply_id: int, heard_seconds: float) -> None:
+        if reply_id == self.reply_id:
+            self.page.receive_heard_seconds(heard_seconds)
+
+    async def finish_playback(self, reply_id: int) -> None:
+        if reply_id != self.reply_id:
+            return
+        if self.goodbye.is_active:  # finish_turn does the rest
+            self.goodbye.was_played.set()
+        else:
+            await self.end_reply()
+
+    async def end_reply(self) -> None:
+        self.trace_log.end_turn(self.reply_id, "done")
+        self.record_reply(heard_seconds=math.inf)
+        self.talk_over.end_reply()
+        if self.listener.is_in_turn:
+            await self.handle(Event.PLAYBACK_DONE_WHILE_USER_SPEAKS)
+        else:
+            await self.handle(Event.PLAYBACK_DONE)
+
+    # The saved call
+
+    def finish_call_log(self, heard_seconds: float, reason: EndReason) -> None:
+        is_interrupting = self.page.heard_seconds is not None
+        if self.state is State.AGENT_TURN or is_interrupting:
+            self.record_reply(heard_seconds)
+        self.call_log.finish(self.goodbye.reason or reason)
+
+    def record_reply(self, heard_seconds: float) -> None:
+        turn = self.conversation.turn
+        if turn and turn.reply_id == self.reply_id:  # otherwise it has not begun yet
+            self.call_log.add_reply(turn, heard_seconds)
