@@ -121,19 +121,28 @@ export class Speaker {
   }
 
   private dropSound() {
+    if (this.playing.size > 0) this.fadeOut();
+    this.replyId = null;
+    this.schedule = new Schedule();
+  }
+
+  private fadeOut() {
     const now = this.audio.currentTime;
     const silentAt = this.isPaused() ? now : now + FADE_SECONDS;
 
-    this.volume.gain.setValueAtTime(1, now);
-    this.volume.gain.linearRampToValueAtTime(0, silentAt);
+    const oldVolume = this.volume;
+    oldVolume.gain.setValueAtTime(1, now);
+    oldVolume.gain.linearRampToValueAtTime(0, silentAt);
     for (const piece of this.playing) {
       piece.onended = null; // it did not reach its end
       piece.stop(silentAt);
     }
 
-    this.replyId = null;
+    // Only after the fade, because an earlier cut would make a click.
+    const lastPiece = [...this.playing].at(-1);
+    if (lastPiece) lastPiece.onended = () => oldVolume.disconnect();
+
     this.playing.clear();
-    this.schedule = new Schedule();
-    this.volume = this.makeVolume(); // the old one stays silent
+    this.volume = this.makeVolume();
   }
 }

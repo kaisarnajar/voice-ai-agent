@@ -1,5 +1,7 @@
 import type { Marks } from "./timing.ts";
 
+export const MOST_TURNS = 50; // about ten minutes, and older ones leave the page
+
 export type Turn = {
   id: number;
   question: string;
@@ -8,8 +10,9 @@ export type Turn = {
 };
 
 export function addTurn(turns: Turn[], question: string) {
-  const newTurn: Turn = { id: turns.length, question, answer: "", marks: null };
-  return [...turns, newTurn];
+  const newestId = turns.at(-1)?.id ?? -1;
+  const newTurn: Turn = { id: newestId + 1, question, answer: "", marks: null };
+  return [...turns, newTurn].slice(-MOST_TURNS);
 }
 
 export function addSentence(turns: Turn[], sentence: string) {

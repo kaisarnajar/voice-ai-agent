@@ -11,6 +11,7 @@ class StandInAudio {
   outputLatency = 0.05;
   state = "running";
   resumes = 0;
+  volumes = 0; // those that are still connected
   createAnalyser = () => ({
     fftSize: 2048,
     connect() {},
@@ -21,7 +22,9 @@ class StandInAudio {
     const change = (volume: number, time: number) =>
       this.volumeChanges.push([volume, time]);
     const gain = { setValueAtTime: change, linearRampToValueAtTime: change };
-    return { gain, connect() {} };
+    const connect = () => (this.volumes += 1);
+    const disconnect = () => (this.volumes -= 1);
+    return { gain, connect, disconnect };
   }
   createBufferSource() {
     const start = (time: number) => this.starts.push(time);
@@ -208,4 +211,22 @@ test("a second stop has nothing left to report", () => {
   audio.wait(0.25);
   speaker.stop();
   assert.equal(speaker.stop(), 0);
+});
+
+test("the old volume leaves only after the fade", () => {
+  const { speaker, audio, pieces } = startSpeaker();
+  speaker.stop();
+  pieces[0].onended?.(); // the last one may still be fading out
+  assert.equal(audio.volumes, 2);
+
+  pieces[1].onended?.();
+  assert.equal(audio.volumes, 1);
+});
+
+test("a stop without sound makes no new volume", () => {
+  const { speaker, audio, pieces } = startSpeaker();
+  pieces[0].onended?.();
+  pieces[1].onended?.();
+  speaker.stop();
+  assert.equal(audio.volumes, 1);
 });
